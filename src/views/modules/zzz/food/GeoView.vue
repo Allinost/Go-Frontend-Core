@@ -55,6 +55,12 @@
         </div>
         <div v-else class="geo-empty"><NkEmpty description="点击左侧搜索结果" /></div>
 
+        <div class="geo-preview">
+          <div class="geo-muted">瓦片预览 z13</div>
+          <img v-if="tilePreview && !tileError" :src="tilePreview" alt="map tile" @error="tileError = true" />
+          <div v-else class="geo-empty"><NkEmpty description="瓦片暂不可用（检查 tile-server 的 run 模式）" /></div>
+        </div>
+
         <div class="geo-divider" />
         <div class="geo-inline">
           <NkInput v-model.number="lat" size="sm" type="number" placeholder="纬度" />
@@ -93,6 +99,7 @@ const places = ref<GeoPlace[]>([])
 const selected = ref<GeoPlace | null>(null)
 const searching = ref(false)
 const reversing = ref(false)
+const tileError = ref(false)
 const lat = ref(39.9087)
 const lng = ref(116.3975)
 const reverseResult = ref<GeoGeocodeResult | null>(null)
@@ -116,6 +123,21 @@ const cityName = computed(() => {
   const code = city.value || province.value
   return [...provinces.value, ...cities.value].find((r) => r.code === code)?.name || ''
 })
+const previewPoint = computed<GeoPoint>(() => selected.value?.location || { lat: 39.9087, lng: 116.3975 })
+const tilePreview = computed(() => {
+  const template = provider.value?.tile_url
+  if (!template) return ''
+  const z = 13
+  const { x, y } = latLngToTile(previewPoint.value.lat, previewPoint.value.lng, z)
+  return template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))
+})
+function latLngToTile(lat: number, lng: number, z: number) {
+  const n = 2 ** z
+  const x = Math.floor(((lng + 180) / 360) * n)
+  const rad = (lat * Math.PI) / 180
+  const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n)
+  return { x, y }
+}
 
 async function loadProvider() {
   try { provider.value = (await getGeoProvider()).data } catch (e: any) { NKMessage.error(e.message) }
@@ -154,6 +176,7 @@ function selectPlace(p: GeoPlace) {
   selected.value = p
   lat.value = p.location.lat
   lng.value = p.location.lng
+  tileError.value = false
 }
 async function reverse() {
   if (!lat.value || !lng.value) { NKMessage.warning('请输入经纬度'); return }
@@ -197,4 +220,6 @@ onMounted(() => {
 .geo-selected { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .geo-divider { height: 1px; background: $nk-color-neutral-100; margin: 14px 0; }
 .geo-reverse { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; margin-top: 8px; }
+.geo-preview { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.geo-preview img { width: 100%; max-width: 320px; height: auto; border-radius: 8px; border: 1px solid $nk-color-neutral-100; }
 </style>
