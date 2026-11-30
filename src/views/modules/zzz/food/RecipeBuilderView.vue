@@ -24,6 +24,9 @@
       <NkButton size="sm" @click="openItem">+ 食材/调料</NkButton>
       <NkButton size="sm" @click="openSubrecipe">+ 子菜谱</NkButton>
       <NkButton size="sm" variant="ghost" type="danger" @click="removeSelected">删除选中</NkButton>
+      <NkButton size="sm" variant="ghost" :disabled="historyIndex <= 0" @click="undo">撤销</NkButton>
+      <NkButton size="sm" variant="ghost" :disabled="historyIndex >= history.length - 1" @click="redo">重做</NkButton>
+      <NkButton size="sm" variant="ghost" @click="autoLayout">自动布局</NkButton>
       <div class="rb-spacer" />
       <span class="rb-muted">连线类型</span>
       <NkSelect v-model="edgeMode" :options="edgeTypeOptions" size="sm" style="width: 130px" />
@@ -228,6 +231,9 @@ const selectedNode = ref<RecipeNode | null>(null)
 type BuilderEdge = Omit<RecipeEdge, 'id'> & { id?: string }
 const selectedEdge = ref<BuilderEdge | null>(null)
 const ctxMenu = reactive({ visible: false, x: 0, y: 0, type: 'node' as 'node' | 'edge' })
+const history = ref<string[]>([])
+const historyIndex = ref(-1)
+let restoringHistory = false
 const nodeForm = reactive<any>({ name: '', utensil_id: null, function_id: null, duration_seconds: 0, item_id: null, ref_id: null, quantity: 0, unit: '', price: 0 })
 const edgeForm = reactive<any>({ edge_type: 'flow', label: '' })
 const stepForm = reactive<any>({ utensil_id: null, function_id: null, name: '', duration_seconds: 0 })
@@ -265,6 +271,119 @@ function nodeAttrs(type: string) {
     end: { fill: '#f0f0f0', stroke: '#8c8c8c' },
   }
   return palette[type] || palette.step
+}
+
+function snapshotState(): string {
+  return JSON.stringify({ nodes: collectNodes(), edges: collectEdges(), items: items.value })
+}
+function pushHistory() {
+  if (restoringHistory || !x6Graph) return
+  const snap = snapshotState()
+  if (history.value[historyIndex.value] === snap) return
+  history.value = history.value.slice(0, historyIndex.value + 1)
+  history.value.push(snap)
+  if (history.value.length > 60) history.value.shift()
+  historyIndex.value = history.value.length - 1
+}
+function resetHistory() {
+  if (!x6Graph) return
+  history.value = [snapshotState()]
+  historyIndex.value = 0
+}
+function applyHistory(snap: string) {
+  restoringHistory = true
+  try {
+    const data = JSON.parse(snap)
+    nodes.value = data.nodes || []
+    edges.value = data.edges || []
+    items.value = data.items || []
+    selectedNode.value = null
+    selectedEdge.value = null
+    renderGraph()
+  } finally {
+    restoringHistory = false
+  }
+}
+function undo() {
+  if (historyIndex.value <= 0) return
+  historyIndex.value -= 1
+  applyHistory(history.value[historyIndex.value])
+}
+function redo() {
+  if (historyIndex.value >= history.value.length - 1) return
+  historyIndex.value += 1
+  applyHistory(history.value[historyIndex.value])
+}
+
+// autoLayout 按流程拓扑分层排列节点，食材节点放在其步骤下方。
+function autoLayout() {
+  const ns = collectNodes()
+  const es = collectEdges()
+  const flowAdj = new Map<string, string[]>()
+  const indeg = new Map<string, number>()
+  const inputTarget = new Map<string, string>()
+  for (const n of ns) {
+    flowAdj.set(n.node_key, [])
+    indeg.set(n.node_key, 0)
+  }
+  for (const e of es) {
+    if (e.edge_type === 'input') {
+      inputTarget.set(e.from_node_key, e.to_node_key)
+      continue
+    }
+    if (!flowAdj.has(e.from_node_key) || !indeg.has(e.to_node_key)) continue
+    flowAdj.get(e.from_node_key)!.push(e.to_node_key)
+    indeg.set(e.to_node_key, (indeg.get(e.to_node_key) || 0) + 1)
+  }
+  const byKey = new Map(ns.map((n) => [n.node_key, n]))
+  const level = new Map<string, number>()
+  const queue: string[] = []
+  for (const n of ns) {
+    if (n.node_type === 'item') continue
+    if ((indeg.get(n.node_key) || 0) === 0) {
+      level.set(n.node_key, 0)
+      queue.push(n.node_key)
+    }
+  }
+  while (queue.length) {
+    const key = queue.shift()!
+    const nextLevel = (level.get(key) || 0) + 1
+    for (const to of flowAdj.get(key) || []) {
+      level.set(to, Math.max(level.get(to) || 0, nextLevel))
+      indeg.set(to, (indeg.get(to) || 0) - 1)
+      if ((indeg.get(to) || 0) === 0) queue.push(to)
+    }
+  }
+  const levelCount = new Map<number, number>()
+  for (const n of ns) {
+    if (n.node_type === 'item') continue
+    const lv = level.get(n.node_key) || 0
+    const row = levelCount.get(lv) || 0
+    n.x = 60 + lv * 240
+    n.y = 80 + row * 120
+    levelCount.set(lv, row + 1)
+  }
+  const itemRows = new Map<string, number>()
+  for (const n of ns) {
+    if (n.node_type !== 'item') continue
+    const target = inputTarget.get(n.node_key)
+    const t = target ? byKey.get(target) : undefined
+    if (t) {
+      const row = itemRows.get(t.node_key) || 0
+      n.x = t.x
+      n.y = t.y + 90 + row * 70
+      itemRows.set(t.node_key, row + 1)
+    } else {
+      const row = levelCount.get(0) || 0
+      n.x = 60
+      n.y = 80 + row * 120
+      levelCount.set(0, row + 1)
+    }
+  }
+  nodes.value = ns
+  renderGraph()
+  pushHistory()
+  NKMessage.success('已自动布局，记得保存')
 }
 
 function renderGraph() {
@@ -334,6 +453,7 @@ function createGraph() {
     },
   })
   x6Graph.use(new Selection({ enabled: true, rubberband: true, showNodeSelectionBox: true }))
+  x6Graph.on('node:moved', () => pushHistory())
   x6Graph.on('edge:connected', ({ edge }) => {
     const src = edge.getSourceCell()
     const tgt = edge.getTargetCell()
@@ -355,6 +475,7 @@ function createGraph() {
         edge_type: type,
         label: type === 'input' ? '食材' : type === 'subflow' ? '子流程' : '',
       })
+      pushHistory()
     }
   })
   x6Graph.on('node:click', ({ node }) => {
@@ -415,6 +536,17 @@ function onKeydown(e: KeyboardEvent) {
     return
   }
   if (typing) return
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault()
+    if (e.shiftKey) redo()
+    else undo()
+    return
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+    e.preventDefault()
+    redo()
+    return
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
     e.preventDefault()
     duplicateNode()
@@ -490,6 +622,7 @@ function applyNode() {
     if (r) n.name = r.name
   }
   renderGraph()
+  pushHistory()
   NKMessage.success('节点已更新，记得保存')
 }
 
@@ -504,6 +637,7 @@ function applyEdge() {
     ;(cell as any).setLabels(edgeForm.label ? [edgeForm.label] : [])
     ;(cell as any).attr('line/stroke', edgeForm.edge_type === 'input' ? '#52c41a' : edgeForm.edge_type === 'subflow' ? '#fa8c16' : '#8c8c8c')
   }
+  pushHistory()
   NKMessage.success('连线已更新，记得保存')
 }
 
@@ -514,6 +648,7 @@ function removeSelectedEdge() {
   if (cell) x6Graph.removeCell(cell)
   edges.value = edges.value.filter((e) => !(e.from_node_key === selected.from_node_key && e.to_node_key === selected.to_node_key && e.edge_type === selected.edge_type))
   selectedEdge.value = null
+  pushHistory()
 }
 
 function duplicateNode() {
@@ -540,6 +675,7 @@ function duplicateNode() {
   }
   selectedNode.value = copy
   renderGraph()
+  pushHistory()
   NKMessage.success('节点已复制，记得保存')
 }
 
@@ -555,6 +691,7 @@ function deleteNode() {
   items.value = items.value.filter((i) => i.node_key !== n.node_key)
   selectedNode.value = null
   renderGraph()
+  pushHistory()
   NKMessage.success('节点已删除，记得保存')
 }
 
@@ -592,6 +729,7 @@ function addStep() {
   nodes.value.push(node)
   stepDialog.value = false
   renderGraph()
+  pushHistory()
 }
 
 async function loadFunctions() {
@@ -618,6 +756,7 @@ function addItem() {
   items.value.push({ node_key: key, item_id: fi.id, quantity: itemForm.quantity, unit: itemForm.unit || fi.unit, price: itemForm.price || fi.default_price, note: '' })
   itemDialog.value = false
   renderGraph()
+  pushHistory()
 }
 function openSubrecipe() {
   subRecipeID.value = null
@@ -632,6 +771,7 @@ function addSubrecipe() {
   })
   subDialog.value = false
   renderGraph()
+  pushHistory()
 }
 
 function removeSelected() {
@@ -643,6 +783,7 @@ function removeSelected() {
   nodes.value = nodes.value.filter((n) => !removedKeys.has(n.node_key))
   edges.value = edges.value.filter((e) => !removedKeys.has(e.from_node_key) && !removedKeys.has(e.to_node_key))
   items.value = items.value.filter((i) => !i.node_key || !removedKeys.has(i.node_key))
+  pushHistory()
 }
 
 function collectNodes(): RecipeNode[] {
@@ -678,6 +819,7 @@ async function save(): Promise<boolean> {
     edges.value = res.data.edges || []
     items.value = res.data.items || items.value
     renderGraph()
+    resetHistory()
     NKMessage.success(`已保存，总耗时 ${formatDuration(res.data.total_duration_seconds)}`)
     return true
   } catch (e: any) {
@@ -764,6 +906,7 @@ async function restore(v: RecipeVersion) {
     edges.value = res.data.edges || []
     items.value = res.data.items || []
     renderGraph()
+    resetHistory()
     versionDialog.value = false
     NKMessage.success(`已恢复 v${v.version_no}`)
   } catch (e: any) { NKMessage.error(e.message) }
@@ -805,6 +948,7 @@ async function load() {
     await nextTick()
     createGraph()
     renderGraph()
+    resetHistory()
   } catch (e: any) {
     NKMessage.error(e.message || '加载菜谱失败')
   }

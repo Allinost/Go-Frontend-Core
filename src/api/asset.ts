@@ -7,6 +7,8 @@ import type {
   AssetItem,
   AssetLedger,
   AssetOverview,
+  AssetIAValuation,
+  AssetReconciliation,
   BillSummary,
   ChartTrend,
   PaginatedResp,
@@ -44,6 +46,14 @@ export function updateAssetAccount(id: number, data: Partial<UpsertAccountPayloa
 
 export function deleteAssetAccount(id: number): Promise<ApiResponse<void>> {
   return deleteResponse(`/zzz-asset/accounts/${id}`)
+}
+
+export function getAssetAccountIAValuation(id: number): Promise<ApiResponse<AssetIAValuation>> {
+  return getResponse(`/zzz-asset/accounts/${id}/ia-valuation`)
+}
+
+export function getAssetReconciliation(): Promise<ApiResponse<AssetReconciliation>> {
+  return getResponse('/zzz-asset/reconciliation')
 }
 
 export function listAssetItems(params?: {

@@ -90,6 +90,34 @@
         </NkCard>
 
         <NkCard class="asset-card asset-card--wide">
+          <div class="asset-card__title">ia 对账</div>
+          <div v-if="!reconciliation?.linked_count" class="asset-muted">暂无关联 ia 的账户</div>
+          <template v-else>
+            <div class="asset-bill-stats">
+              <div><span>已关联</span><strong>{{ reconciliation.linked_count }}</strong></div>
+              <div><span>一致</span><strong>{{ reconciliation.matched_count }}</strong></div>
+              <div><span>差异</span><strong :class="reconciliation.diff_count ? 'asset-danger' : ''">{{ reconciliation.diff_count }}</strong></div>
+              <div><span>缺失</span><strong>{{ reconciliation.missing_count }}</strong></div>
+            </div>
+            <div class="asset-table-wrap">
+              <table class="asset-table">
+                <thead><tr><th>资产账户</th><th>ia 账户</th><th>资产余额</th><th>ia 市值</th><th>差异</th><th>状态</th></tr></thead>
+                <tbody>
+                  <tr v-for="r in reconciliation.items" :key="r.asset_account_id">
+                    <td>{{ r.asset_name }}</td>
+                    <td>{{ r.ia_account_name || r.ia_account_id }}</td>
+                    <td>{{ money(r.asset_balance) }}</td>
+                    <td>{{ money(r.ia_value) }}</td>
+                    <td :class="r.status === 'diff' ? 'asset-danger' : ''">{{ money(r.difference) }}</td>
+                    <td><NkTag size="sm" :type="r.status === 'ok' ? 'success' : r.status === 'diff' ? 'danger' : 'neutral'">{{ r.status }}</NkTag></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+        </NkCard>
+
+        <NkCard class="asset-card asset-card--wide">
           <div class="asset-card__title">近 12 个月趋势</div>
           <div class="asset-trend">
             <div v-for="p in trend?.points || []" :key="p.period" class="asset-trend__item">
@@ -115,18 +143,19 @@
         <NkCard>
           <div class="asset-table-wrap">
             <table class="asset-table">
-              <thead><tr><th>名称</th><th>类型</th><th>币种</th><th>余额</th><th>计入</th><th>流动性</th><th>操作</th></tr></thead>
+              <thead><tr><th>名称</th><th>类型</th><th>ia</th><th>币种</th><th>余额</th><th>计入</th><th>流动性</th><th>操作</th></tr></thead>
               <tbody>
                 <tr v-for="a in accounts" :key="a.id">
                   <td>{{ a.name }}<div class="asset-muted">{{ a.institution }}</div></td>
                   <td><NkTag size="sm">{{ accountTypeLabel(a.account_type) }}</NkTag></td>
+                  <td><NkTag v-if="a.ia_account_id" size="sm" type="success">已关联</NkTag><span v-else class="asset-muted">—</span></td>
                   <td>{{ a.currency }}</td>
                   <td>{{ money(a.balance) }}</td>
                   <td>{{ a.include_in_assets ? '是' : '否' }}</td>
                   <td>{{ liquidityLabel(a.liquidity_class) }}</td>
                   <td><NkButton size="sm" variant="ghost" @click="openAccount(a)">编辑</NkButton><NkButton size="sm" variant="ghost" type="danger" @click="removeAccount(a)">删除</NkButton></td>
                 </tr>
-                <tr v-if="accounts.length === 0"><td colspan="7" class="asset-empty"><NkEmpty description="暂无账户" /></td></tr>
+                <tr v-if="accounts.length === 0"><td colspan="8" class="asset-empty"><NkEmpty description="暂无账户" /></td></tr>
               </tbody>
             </table>
           </div>
@@ -169,6 +198,10 @@
           <NkInput v-model="ledgerMonth" size="sm" placeholder="2026-11" style="width: 120px" @change="loadLedger" />
           <NkButton size="sm" @click="loadLedger">查询</NkButton>
           <NkButton size="sm" variant="ghost" @click="exportLedger">导出 CSV</NkButton>
+          <NkTag v-if="ledgerCategoryID" size="sm" type="success">
+            分类：{{ categoryName(ledgerCategoryID) }}
+            <a class="asset-link" @click="clearLedgerCategory">清除</a>
+          </NkTag>
           <div class="asset-toolbar__spacer" />
           <NkButton size="sm" type="primary" @click="openLedger()">记一笔</NkButton>
         </div>
@@ -206,13 +239,13 @@
           <div class="asset-bill-grid">
             <div>
               <div class="asset-muted">直接分类</div>
-              <div v-for="row in bill?.by_category || []" :key="row.entry_type + row.name" class="asset-list-row">
+              <div v-for="row in bill?.by_category || []" :key="row.entry_type + row.name" class="asset-list-row asset-list-row--click" @click="drillCategory(row)">
                 <span>{{ row.name }}</span><span>{{ money(row.amount) }}</span>
               </div>
             </div>
             <div>
               <div class="asset-muted">父级汇总</div>
-              <div v-for="row in bill?.category_rollup || []" :key="row.entry_type + row.name" class="asset-list-row">
+              <div v-for="row in bill?.category_rollup || []" :key="row.entry_type + row.name" class="asset-list-row asset-list-row--click" @click="drillCategory(row)">
                 <span>{{ row.name }}</span><span>{{ money(row.amount) }}</span>
               </div>
             </div>
@@ -269,6 +302,20 @@
         <NkInput v-model.number="accountForm.balance" type="number" placeholder="余额" />
         <NkSelect v-model="accountForm.liquidity_class" :options="liquidityOptions" />
         <NkSelect v-model="accountForm.ia_account_id" :options="iaAccountOptions" placeholder="关联投资分析账户" />
+        <div v-if="accountForm.id && accountForm.ia_account_id" class="asset-ia-box">
+          <div class="asset-muted">关联 ia 账户估值</div>
+          <div v-if="iaValuation && !iaValuation.missing" class="asset-ia-box__values">
+            <span>市值 {{ money(iaValuation.total_value) }}</span>
+            <span>成本 {{ money(iaValuation.total_cost) }}</span>
+            <span>盈亏 {{ money(iaValuation.total_pnl) }}</span>
+            <span>持仓 {{ iaValuation.positions }}</span>
+          </div>
+          <div v-else-if="iaValuation?.missing" class="asset-warn">ia 账户暂无估值数据</div>
+          <div class="food-inline">
+            <NkButton size="sm" variant="ghost" :loading="iaValuationLoading" @click="loadIAValuation(accountForm.id)">读取 ia 估值</NkButton>
+            <NkButton v-if="iaValuation && !iaValuation.missing" size="sm" @click="applyIAValuation">同步到余额</NkButton>
+          </div>
+        </div>
         <label class="asset-check"><NkSwitch v-model="accountForm.include_in_assets" size="sm" /> 计入资产</label>
         <NkInput v-model="accountForm.note" placeholder="备注" />
       </div>
@@ -326,14 +373,16 @@ import { NKMessage } from '@nkui/vue'
 import {
   createAssetAccount, createAssetItem, createAssetLedger, createRetirementPlan,
   deleteAssetAccount, deleteAssetItem, deleteAssetLedger, deleteRetirementPlan,
-  exportAssetLedger, generateSnapshot, getAssetOverview, getChartTrend, getMonthlyBill,
+  exportAssetLedger, generateSnapshot, getAssetAccountIAValuation, getAssetOverview,
+  getAssetReconciliation, getChartTrend, getMonthlyBill,
   listAssetAccounts, listAssetCategories, listAssetItems, listAssetLedger,
   listRetirementPlans, simulateRetirementPlan, updateAssetAccount, updateAssetItem,
   updateRetirementPlan,
 } from '@/api/asset'
 import { listAccounts as listIAAccounts } from '@/api/ia'
 import type {
-  AssetAccount, AssetCategory, AssetItem, AssetLedger, AssetOverview, BillSummary,
+  AssetAccount, AssetCategory, AssetItem, AssetLedger, AssetOverview, BillSummary, BillCategory,
+  AssetIAValuation, AssetReconciliation,
   ChartTrend, RetirementPlan, RetirementSimulation,
 } from '@/types/asset'
 
@@ -355,6 +404,7 @@ const ledger = ref<AssetLedger[]>([])
 const ledgerTotal = ref(0)
 const ledgerPage = ref(1)
 const ledgerMonth = ref(new Date().toISOString().slice(0, 7))
+const ledgerCategoryID = ref<number | null>(null)
 const accountKeyword = ref('')
 const itemKeyword = ref('')
 const bill = ref<BillSummary | null>(null)
@@ -393,6 +443,9 @@ const ledgerDialog = ref(false)
 const planDialog = ref(false)
 const accountForm = reactive<any>({ id: 0, name: '', account_type: 'bank_card', institution: '', currency: 'CNY', balance: 0, include_in_assets: true, liquidity_class: 'liquid', ia_account_id: '', note: '' })
 const iaAccounts = ref<{ id: string; name: string }[]>([])
+const iaValuation = ref<AssetIAValuation | null>(null)
+const iaValuationLoading = ref(false)
+const reconciliation = ref<AssetReconciliation | null>(null)
 const iaAccountOptions = computed(() => [
   { label: '不关联', value: '' },
   ...iaAccounts.value.map((a) => ({ label: a.name, value: a.id })),
@@ -413,6 +466,7 @@ async function loadAll() {
     categories.value = cat.data || []
     plans.value = pl.data || []
     void loadIAAccounts()
+    void loadReconciliation()
     await Promise.all([loadLedger(), loadBill(), loadTrend()])
   } catch (e: any) {
     NKMessage.error(e.message || '加载资产失败')
@@ -432,6 +486,20 @@ async function loadIAAccounts() {
     iaAccounts.value = []
   }
 }
+async function loadReconciliation() {
+  try { reconciliation.value = (await getAssetReconciliation()).data } catch { reconciliation.value = null }
+}
+async function loadIAValuation(accountID: number) {
+  if (!accountID) return
+  iaValuationLoading.value = true
+  try { iaValuation.value = (await getAssetAccountIAValuation(accountID)).data } catch (e: any) { NKMessage.error(e.message) }
+  finally { iaValuationLoading.value = false }
+}
+function applyIAValuation() {
+  if (!iaValuation.value || iaValuation.value.missing) return
+  accountForm.balance = iaValuation.value.total_value
+  NKMessage.success('已填入 ia 市值，保存后生效')
+}
 async function loadItems() {
   try { items.value = (await listAssetItems({ keyword: itemKeyword.value })).data || [] } catch (e: any) { NKMessage.error(e.message) }
 }
@@ -440,17 +508,29 @@ async function loadLedger() {
     const [year, month] = ledgerMonth.value.split('-').map(Number)
     const from = `${ledgerMonth.value}-01`
     const to = new Date(year, month, 0).toISOString().slice(0, 10)
-    const res = await listAssetLedger({ page: ledgerPage.value, page_size: 20, from, to })
+    const res = await listAssetLedger({ page: ledgerPage.value, page_size: 20, from, to, category_id: ledgerCategoryID.value || undefined })
     ledger.value = res.data.items || []
     ledgerTotal.value = res.data.total || 0
   } catch (e: any) { NKMessage.error(e.message) }
+}
+function drillCategory(row: BillCategory) {
+  if (!row.category_id) { NKMessage.warning('该分类无法钻取'); return }
+  ledgerCategoryID.value = row.category_id
+  ledgerPage.value = 1
+  activeTab.value = 'ledger'
+  void loadLedger()
+}
+function clearLedgerCategory() {
+  ledgerCategoryID.value = null
+  ledgerPage.value = 1
+  void loadLedger()
 }
 async function exportLedger() {
   try {
     const [year, month] = ledgerMonth.value.split('-').map(Number)
     const from = `${ledgerMonth.value}-01`
     const to = new Date(year, month, 0).toISOString().slice(0, 10)
-    const blob = await exportAssetLedger({ from, to })
+    const blob = await exportAssetLedger({ from, to, category_id: ledgerCategoryID.value || undefined })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -471,10 +551,12 @@ async function loadTrend() {
 }
 
 function openAccount(a?: AssetAccount) {
+  iaValuation.value = null
   Object.assign(accountForm, a
     ? { ...a, ia_account_id: a.ia_account_id || '' }
     : { id: 0, name: '', account_type: 'bank_card', institution: '', currency: 'CNY', balance: 0, include_in_assets: true, liquidity_class: 'liquid', ia_account_id: '', note: '' })
   accountDialog.value = true
+  if (a?.id && a.ia_account_id) void loadIAValuation(a.id)
 }
 async function saveAccount() {
   try {
@@ -659,6 +741,9 @@ onMounted(loadAll)
 .asset-bar { height: 8px; border-radius: 999px; background: $nk-color-neutral-100; overflow: hidden; }
 .asset-bar span { display: block; height: 100%; border-radius: 999px; background: $nk-color-primary-500; }
 .asset-currency-row, .asset-list-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed $nk-color-neutral-100; font-size: $nk-font-size-sm; }
+.asset-list-row--click { cursor: pointer; border-radius: 6px; padding-left: 6px; padding-right: 6px; }
+.asset-list-row--click:hover { background: $nk-color-neutral-50; }
+.asset-link { color: $nk-color-primary-600; cursor: pointer; margin-left: 6px; text-decoration: underline; }
 .asset-warn { margin-top: 8px; color: #d46b08; font-size: $nk-font-size-sm; }
 .asset-trend { display: flex; align-items: flex-end; gap: 6px; height: 140px; padding-top: 8px; }
 .asset-trend__item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
@@ -678,6 +763,8 @@ onMounted(loadAll)
 .asset-table th, .asset-table td { padding: 10px 8px; border-bottom: 1px solid $nk-color-neutral-100; text-align: left; vertical-align: top; }
 .asset-table th { color: $nk-color-neutral-500; font-weight: $nk-font-weight-medium; white-space: nowrap; }
 .asset-muted { color: $nk-color-neutral-500; font-size: 12px; margin-top: 2px; }
+.asset-ia-box { border: 1px dashed $nk-color-neutral-200; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.asset-ia-box__values { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: $nk-color-neutral-700; }
 .asset-empty { text-align: center; padding: 30px 0; }
 .asset-pagination { margin-top: 12px; display: flex; justify-content: flex-end; }
 .asset-bill-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }

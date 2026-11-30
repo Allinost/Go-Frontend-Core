@@ -104,6 +104,43 @@ export interface AssetOverview {
   missing_fx?: string[]
 }
 
+export interface AssetIAValuation {
+  asset_account_id: number
+  ia_account_id: string
+  ia_account_name: string
+  currency: string
+  total_cost: number
+  total_value: number
+  total_pnl: number
+  pnl_ratio: number
+  cash_balance: number
+  positions: number
+  missing: boolean
+}
+
+export interface AssetReconciliationItem {
+  asset_account_id: number
+  asset_name: string
+  ia_account_id: string
+  ia_account_name: string
+  currency: string
+  asset_balance: number
+  ia_value: number
+  difference: number
+  status: 'ok' | 'diff' | 'missing'
+}
+
+export interface AssetReconciliation {
+  items: AssetReconciliationItem[]
+  linked_count: number
+  matched_count: number
+  diff_count: number
+  missing_count: number
+  asset_total: number
+  ia_total: number
+  unlinked_ia_accounts: string[]
+}
+
 export interface BillCategory {
   category_id?: number
   name: string
