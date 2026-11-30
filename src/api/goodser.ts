@@ -17,6 +17,8 @@ import type {
   BundlePreviewReq, BundlePreviewResp, StatsOverview,
   BundlePool, CreateBundlePoolReq, UpdateBundlePoolReq,
   ExportRequest, ExportPreview, ExportJob, ExportTemplate, ExportTemplateReq,
+  RecognitionJob, RecognitionConfirmReq, RecognitionApplyReq,
+  EmbeddingStats, EmbeddingRebuildResult,
 } from '@/types/goodser'
 
 // Inventories
@@ -361,4 +363,52 @@ export function updateExportTemplate(id: string, data: ExportTemplateReq) {
 
 export function deleteExportTemplate(id: string) {
   return deleteResponse<any>(`zzz-goodser/export-templates/${id}`)
+}
+
+// ---- 拍照识别 ----
+export function createRecognition(inventoryId: string, file: File, mode = 'multi') {
+  const form = new FormData()
+  form.append('image', file)
+  form.append('mode', mode)
+  return request
+    .post<ApiResponse<RecognitionJob>>(`zzz-goodser/inventories/${inventoryId}/recognitions`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 180000,
+    })
+    .then((res) => res.data)
+}
+
+export function getRecognition(jobId: string) {
+  return getResponse<RecognitionJob>(`zzz-goodser/recognitions/${jobId}`)
+}
+
+export function loadRecognitions(inventoryId: string, limit = 20) {
+  return getResponse<RecognitionJob[]>(`zzz-goodser/inventories/${inventoryId}/recognitions`, { limit })
+}
+
+export function confirmRecognitionItem(
+  jobId: string,
+  itemId: number,
+  data: RecognitionConfirmReq,
+) {
+  return postResponse<RecognitionJob>(`zzz-goodser/recognitions/${jobId}/items/${itemId}/confirm`, data)
+}
+
+export function applyRecognition(jobId: string, data: RecognitionApplyReq) {
+  return postResponse<RecognitionJob>(`zzz-goodser/recognitions/${jobId}/apply`, data)
+}
+
+// ---- 向量索引 ----
+export function getEmbeddingStats(inventoryId: string) {
+  return getResponse<EmbeddingStats>(`zzz-goodser/inventories/${inventoryId}/embeddings/stats`)
+}
+
+export function rebuildEmbeddings(inventoryId: string) {
+  return request
+    .post<ApiResponse<EmbeddingRebuildResult>>(
+      `zzz-goodser/inventories/${inventoryId}/embeddings/rebuild`,
+      null,
+      { timeout: 600000 },
+    )
+    .then((res) => res.data)
 }

@@ -33,6 +33,12 @@
         :inventory-id="currentInventoryId"
       />
 
+      <!-- ==================== 拍照识别 Tab ==================== -->
+      <RecognitionTab
+        v-if="activeTab === 'recognition'"
+        :inventory-id="currentInventoryId"
+      />
+
       <!-- ==================== 组合包 Tab ==================== -->
       <CombosTab
         v-if="activeTab === 'combos'"
@@ -123,6 +129,7 @@ import ReturnsTab from './components/ReturnsTab.vue'
 import StatsTab from './components/StatsTab.vue'
 import SeriesTab from './components/SeriesTab.vue'
 import CatalogsTab from './components/CatalogsTab.vue'
+import RecognitionTab from './components/RecognitionTab.vue'
 import CombosTab from './components/CombosTab.vue'
 import BundlesTab from './components/BundlesTab.vue'
 import LogsTab from './components/LogsTab.vue'
@@ -137,6 +144,7 @@ const tabs = [
   { label: '商品列表', value: 'products' },
   { label: '系列视图', value: 'series' },
   { label: '谷子图鉴', value: 'catalogs' },
+  { label: '拍照识别', value: 'recognition' },
   { label: '组合包', value: 'combos' },
   { label: '捆', value: 'bundles' },
   { label: '统计', value: 'stats' },

@@ -904,3 +904,98 @@ export interface ExportTemplateReq {
   config: Partial<ExportRequest>
   is_default?: boolean
 }
+
+// ---- 拍照识别 / 向量索引 ----
+export type RecognitionMode = 'multi' | 'similarity'
+export type RecognitionStatus = 'pending' | 'processing' | 'succeeded' | 'failed' | 'applied'
+
+export interface RecognitionBox {
+  x: number
+  y: number
+  w: number
+  h: number
+  score: number
+}
+
+export interface RecognitionCandidate {
+  product_id?: string
+  source_type?: string
+  source_id?: string
+  name?: string
+  code?: string
+  image_url?: string
+  score: number
+}
+
+export interface RecognitionItem {
+  id: number
+  job_id?: string
+  box?: RecognitionBox | null
+  crop_url?: string
+  product_id?: string | null
+  catalog_item_id?: string | null
+  quantity: number
+  confidence: number
+  matched_by?: string
+  alternatives?: RecognitionCandidate[] | null
+  confirmed: boolean
+}
+
+export interface RecognitionGroup {
+  product_id: string
+  name?: string
+  code?: string
+  image_url?: string
+  quantity: number
+  score: number
+  item_ids: number[]
+}
+
+export interface RecognitionJob {
+  id: string
+  inventory_id: string
+  image_url: string
+  mode: RecognitionMode | string
+  status: RecognitionStatus
+  result?: {
+    model?: Record<string, any>
+    groups?: RecognitionGroup[]
+    applied_at?: string
+  } | null
+  error?: string | null
+  items?: RecognitionItem[]
+  groups?: RecognitionGroup[]
+  created_at?: string
+  finished_at?: string
+}
+
+export interface RecognitionConfirmReq {
+  product_id?: string
+  quantity?: number
+  confirmed?: boolean
+}
+
+export interface RecognitionApplyItem {
+  item_id: number
+  product_id?: string
+  quantity?: number
+  confirmed?: boolean
+}
+
+export interface RecognitionApplyReq {
+  items: RecognitionApplyItem[]
+}
+
+export interface EmbeddingStats {
+  products: number
+  products_with_image: number
+  embeddings: number
+}
+
+export interface EmbeddingRebuildResult {
+  total: number
+  indexed: number
+  failed: number
+  model?: string
+  dim?: number
+}
