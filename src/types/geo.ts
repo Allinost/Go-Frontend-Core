@@ -39,6 +39,13 @@ export interface GeoMetrics {
   provider_errors: number
 }
 
+export interface GeoTileStatus {
+  ready: boolean
+  status_code?: number
+  error?: string
+  url?: string
+}
+
 export interface GeoPlace {
   id: string
   name: string

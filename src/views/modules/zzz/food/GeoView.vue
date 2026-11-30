@@ -3,6 +3,8 @@
     <div class="geo-toolbar">
       <span class="geo-muted">自部署 OSM</span>
       <NkTag size="sm" :type="provider?.provider === 'osm' ? 'success' : 'neutral'">{{ provider?.provider || 'unknown' }}</NkTag>
+      <NkTag size="sm" :type="tileStatus?.ready ? 'success' : 'neutral'">瓦片{{ tileStatus?.ready ? '就绪' : '未就绪' }}</NkTag>
+      <NkButton size="sm" variant="ghost" @click="loadTileStatus">刷新瓦片状态</NkButton>
       <span v-if="provider?.tile_url" class="geo-muted">底图 {{ provider.tile_url }}</span>
       <span v-if="metrics" class="geo-muted">
         调用 {{ metrics.provider_calls }} · 错误 {{ metrics.provider_errors }} ·
@@ -81,12 +83,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { NKMessage } from '@nkui/vue'
 import {
-  getGeoMetrics, getGeoProvider, listGeoRegions, navigationURL, reverseGeocode, searchGeoPOI,
+  getGeoMetrics, getGeoProvider, getGeoTileStatus, listGeoRegions, navigationURL, reverseGeocode, searchGeoPOI,
 } from '@/api/geo'
-import type { GeoGeocodeResult, GeoMetrics, GeoPlace, GeoPoint, GeoProviderInfo, GeoRegion } from '@/types/geo'
+import type { GeoGeocodeResult, GeoMetrics, GeoPlace, GeoPoint, GeoProviderInfo, GeoRegion, GeoTileStatus } from '@/types/geo'
 
 const provider = ref<GeoProviderInfo | null>(null)
 const metrics = ref<GeoMetrics | null>(null)
+const tileStatus = ref<GeoTileStatus | null>(null)
 const provinces = ref<GeoRegion[]>([])
 const cities = ref<GeoRegion[]>([])
 const districts = ref<GeoRegion[]>([])
@@ -145,6 +148,9 @@ async function loadProvider() {
 async function loadMetrics() {
   try { metrics.value = (await getGeoMetrics()).data } catch { metrics.value = null }
 }
+async function loadTileStatus() {
+  try { tileStatus.value = (await getGeoTileStatus()).data; tileError.value = !tileStatus.value?.ready } catch { tileStatus.value = null }
+}
 async function loadProvinces() {
   try { provinces.value = (await listGeoRegions()).data || [] } catch (e: any) { NKMessage.error(e.message) }
 }
@@ -199,6 +205,7 @@ async function navigateTo(point: GeoPoint, name: string) {
 onMounted(() => {
   void loadProvider()
   void loadMetrics()
+  void loadTileStatus()
   void loadProvinces()
 })
 </script>

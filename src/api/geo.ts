@@ -9,6 +9,7 @@ import type {
   GeoProviderInfo,
   GeoRegion,
   GeoRoute,
+  GeoTileStatus,
 } from '@/types/geo'
 
 export function getGeoProvider(): Promise<ApiResponse<GeoProviderInfo>> {
@@ -17,6 +18,10 @@ export function getGeoProvider(): Promise<ApiResponse<GeoProviderInfo>> {
 
 export function getGeoMetrics(): Promise<ApiResponse<GeoMetrics>> {
   return getResponse('/geo/metrics')
+}
+
+export function getGeoTileStatus(): Promise<ApiResponse<GeoTileStatus>> {
+  return getResponse('/geo/tile-status')
 }
 
 export function listGeoRegions(parent?: string): Promise<ApiResponse<GeoRegion[]>> {
