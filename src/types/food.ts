@@ -200,6 +200,13 @@ export interface FoodRecipePayload {
   is_template?: boolean
 }
 
+export interface RecipeCategory {
+  id: number
+  parent_id?: number | null
+  name: string
+  sort_order?: number
+}
+
 export interface RecipeNode {
   id?: number
   recipe_id?: number

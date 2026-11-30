@@ -168,6 +168,7 @@
         <div class="asset-toolbar">
           <NkInput v-model="ledgerMonth" size="sm" placeholder="2026-11" style="width: 120px" @change="loadLedger" />
           <NkButton size="sm" @click="loadLedger">查询</NkButton>
+          <NkButton size="sm" variant="ghost" @click="exportLedger">导出 CSV</NkButton>
           <div class="asset-toolbar__spacer" />
           <NkButton size="sm" type="primary" @click="openLedger()">记一笔</NkButton>
         </div>
@@ -325,7 +326,7 @@ import { NKMessage } from '@nkui/vue'
 import {
   createAssetAccount, createAssetItem, createAssetLedger, createRetirementPlan,
   deleteAssetAccount, deleteAssetItem, deleteAssetLedger, deleteRetirementPlan,
-  generateSnapshot, getAssetOverview, getChartTrend, getMonthlyBill,
+  exportAssetLedger, generateSnapshot, getAssetOverview, getChartTrend, getMonthlyBill,
   listAssetAccounts, listAssetCategories, listAssetItems, listAssetLedger,
   listRetirementPlans, simulateRetirementPlan, updateAssetAccount, updateAssetItem,
   updateRetirementPlan,
@@ -442,6 +443,21 @@ async function loadLedger() {
     const res = await listAssetLedger({ page: ledgerPage.value, page_size: 20, from, to })
     ledger.value = res.data.items || []
     ledgerTotal.value = res.data.total || 0
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function exportLedger() {
+  try {
+    const [year, month] = ledgerMonth.value.split('-').map(Number)
+    const from = `${ledgerMonth.value}-01`
+    const to = new Date(year, month, 0).toISOString().slice(0, 10)
+    const blob = await exportAssetLedger({ from, to })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `asset-ledger-${ledgerMonth.value}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+    NKMessage.success('已导出当前月份流水')
   } catch (e: any) { NKMessage.error(e.message) }
 }
 async function loadBill() {

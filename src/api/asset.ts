@@ -1,4 +1,5 @@
 import { getResponse, postResponse, putResponse, deleteResponse } from './request'
+import request from './request'
 import type { ApiResponse } from '@/types/api'
 import type {
   AssetAccount,
@@ -77,6 +78,18 @@ export function listAssetLedger(params?: {
   keyword?: string
 }): Promise<ApiResponse<PaginatedResp<AssetLedger>>> {
   return getResponse('/zzz-asset/ledger', params)
+}
+
+export function exportAssetLedger(params?: {
+  from?: string
+  to?: string
+  category_id?: number
+  account_id?: number
+  entry_type?: string
+  source?: string
+  keyword?: string
+}): Promise<Blob> {
+  return request.get('/zzz-asset/ledger/export', { params, responseType: 'blob' }).then((res) => res.data)
 }
 
 export function createAssetLedger(data: UpsertLedgerPayload): Promise<ApiResponse<AssetLedger>> {

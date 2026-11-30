@@ -57,6 +57,10 @@ const HTTP_STATUS_MESSAGES: Record<number, string> = {
 
 request.interceptors.response.use(
   (response: AxiosResponse<ApiResponse>) => {
+    // 文件下载（blob）不套用业务 envelope 校验
+    if (response.config.responseType === 'blob') {
+      return response
+    }
     const data = response.data
     if (data.code !== 0) {
       return Promise.reject(new Error(data.message || '请求失败'))

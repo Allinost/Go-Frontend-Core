@@ -150,7 +150,9 @@
       <!-- 菜谱 -->
       <div v-else-if="activeTab === 'recipes'">
         <div class="food-toolbar">
-          <NkInput v-model="recipeKeyword" size="sm" placeholder="搜索菜谱" clearable @keyup.enter="loadRecipes" />
+          <NkInput v-model="recipeKeyword" size="sm" placeholder="搜索菜谱/食材/厨具" clearable @keyup.enter="loadRecipes" />
+          <NkSelect v-model="recipeCategoryID" :options="recipeCategoryOptions" size="sm" placeholder="分类" style="width: 150px" @change="loadRecipes" />
+          <NkSelect v-model="recipeTemplateFilter" :options="recipeTemplateOptions" size="sm" style="width: 130px" @change="loadRecipes" />
           <NkButton size="sm" @click="loadRecipes">搜索</NkButton>
           <div class="food-spacer" />
           <NkButton size="sm" type="primary" @click="openRecipe()">新建菜谱</NkButton>
@@ -164,8 +166,11 @@
             <div class="food-muted">{{ r.description || '暂无描述' }}</div>
             <div class="food-recipe-card__meta">基准份数 {{ r.base_servings }} · 耗时 {{ formatDuration(r.total_duration_seconds) }} · 成本 ¥{{ r.total_cost }}</div>
             <div class="food-muted">v{{ r.version_no }} {{ r.is_template ? ' · 模板' : '' }}</div>
-            <div class="food-inline" style="margin-top: 8px">
+            <div class="food-inline" style="margin-top: 8px; flex-wrap: wrap">
               <NkButton size="sm" @click="$router.push(`/modules/zzz/food/recipes/${r.id}/builder`)">打开构建器</NkButton>
+              <NkButton size="sm" variant="ghost" @click="duplicateRecipe(r)">复制</NkButton>
+              <NkButton v-if="!r.is_template" size="sm" variant="ghost" @click="saveAsTemplate(r)">存为模板</NkButton>
+              <NkButton v-else size="sm" variant="ghost" @click="createFromTemplate(r)">从模板创建</NkButton>
               <NkButton size="sm" variant="ghost" type="danger" @click="removeRecipe(r)">删除</NkButton>
             </div>
           </NkCard>
@@ -276,11 +281,11 @@ import {
   createFoodBranch, createFoodMerchant, createFoodOffer, createFoodRecipe,
   createStoredValue, createStoredValueTxn, deleteFoodMerchant, deleteFoodOffer,
   deleteFoodRecipe, listFoodMerchants, listFoodOffers, listFoodRecipes,
-  listStoredValues, listStoredValueTxns, lowPriceCalendar, todayRecommendations,
-  updateFoodMerchant, updateFoodOffer,
+  listRecipeCategories, listStoredValues, listStoredValueTxns, lowPriceCalendar,
+  todayRecommendations, updateFoodMerchant, updateFoodOffer, updateFoodRecipe, copyFoodRecipe,
 } from '@/api/food'
 import type {
-  CalendarDay, FoodBranch, FoodMerchant, FoodOffer, FoodRecipe, StoredValue, StoredValueTxn,
+  CalendarDay, FoodBranch, FoodMerchant, FoodOffer, FoodRecipe, RecipeCategory, StoredValue, StoredValueTxn,
 } from '@/types/food'
 
 const tabs = [
@@ -313,6 +318,18 @@ const txnDrawer = ref(false)
 const txnCard = ref<StoredValue | null>(null)
 const recipes = ref<FoodRecipe[]>([])
 const recipeKeyword = ref('')
+const recipeCategories = ref<RecipeCategory[]>([])
+const recipeCategoryID = ref<number | ''>('')
+const recipeTemplateFilter = ref<'all' | 'only' | 'none'>('all')
+const recipeCategoryOptions = computed(() => [
+  { label: '全部分类', value: '' },
+  ...recipeCategories.value.map((c) => ({ label: c.name, value: c.id })),
+])
+const recipeTemplateOptions = [
+  { label: '全部菜谱', value: 'all' },
+  { label: '仅模板', value: 'only' },
+  { label: '非模板', value: 'none' },
+]
 
 const dayPartOptions = [
   { label: '早餐', value: 'breakfast' }, { label: '午餐', value: 'lunch' },
@@ -352,7 +369,7 @@ const recipeForm = reactive<any>({ name: '', base_servings: 1, description: '' }
 async function loadAll() {
   loading.value = true
   try {
-    await Promise.all([loadMerchants(), loadToday(), loadCalendar(), loadOffers(), loadStored(), loadRecipes()])
+    await Promise.all([loadMerchants(), loadToday(), loadCalendar(), loadOffers(), loadStored(), loadRecipes(), loadRecipeCategories()])
   } catch (e: any) {
     NKMessage.error(e.message || '加载美食失败')
   } finally {
@@ -389,10 +406,39 @@ async function loadOffers() {
 async function loadStored() {
   try { storedValues.value = (await listStoredValues()).data || [] } catch (e: any) { NKMessage.error(e.message) }
 }
+async function loadRecipeCategories() {
+  try { recipeCategories.value = (await listRecipeCategories()).data || [] } catch { recipeCategories.value = [] }
+}
 async function loadRecipes() {
   try {
-    const res = await listFoodRecipes({ keyword: recipeKeyword.value, page_size: 100 })
+    const params: Record<string, any> = { keyword: recipeKeyword.value, page_size: 100 }
+    if (recipeCategoryID.value !== '') params.category_id = recipeCategoryID.value
+    if (recipeTemplateFilter.value !== 'all') params.is_template = recipeTemplateFilter.value === 'only'
+    const res = await listFoodRecipes(params)
     recipes.value = res.data.items || []
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function duplicateRecipe(r: FoodRecipe) {
+  try {
+    await copyFoodRecipe(r.id)
+    await loadRecipes()
+    NKMessage.success('已复制菜谱')
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function saveAsTemplate(r: FoodRecipe) {
+  try {
+    const copied = await copyFoodRecipe(r.id)
+    await updateFoodRecipe(copied.data.id, { name: `${r.name} 模板`, is_template: true })
+    await loadRecipes()
+    NKMessage.success('已保存为模板')
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function createFromTemplate(r: FoodRecipe) {
+  try {
+    const copied = await copyFoodRecipe(r.id)
+    await updateFoodRecipe(copied.data.id, { name: r.name.replace(/ 模板$/, '') + ' 副本', is_template: false })
+    await loadRecipes()
+    NKMessage.success('已从模板创建草稿')
   } catch (e: any) { NKMessage.error(e.message) }
 }
 

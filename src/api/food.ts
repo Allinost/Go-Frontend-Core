@@ -17,6 +17,7 @@ import type {
   FoodUtensilFunction,
   PaginatedResp,
   RecipeEdge,
+  RecipeCategory,
   RecipeGraph,
   RecipeItem,
   RecipeNode,
@@ -132,12 +133,26 @@ export function listFoodRecipes(params?: {
   page_size?: number
   keyword?: string
   status?: string
+  category_id?: number
+  is_template?: boolean
 }): Promise<ApiResponse<PaginatedResp<FoodRecipe>>> {
   return getResponse('/zzz-food/recipes', params)
 }
 
+export function listRecipeCategories(): Promise<ApiResponse<RecipeCategory[]>> {
+  return getResponse('/zzz-food/recipe-categories')
+}
+
 export function createFoodRecipe(data: FoodRecipePayload): Promise<ApiResponse<FoodRecipe>> {
   return postResponse('/zzz-food/recipes', data)
+}
+
+export function updateFoodRecipe(id: number, data: Partial<FoodRecipePayload>): Promise<ApiResponse<FoodRecipe>> {
+  return putResponse(`/zzz-food/recipes/${id}`, data)
+}
+
+export function copyFoodRecipe(id: number): Promise<ApiResponse<FoodRecipe>> {
+  return postResponse(`/zzz-food/recipes/${id}/copy`)
 }
 
 export function deleteFoodRecipe(id: number): Promise<ApiResponse<void>> {
