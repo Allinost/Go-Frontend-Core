@@ -5,7 +5,7 @@
         <h3 class="recognition__title">拍照识别</h3>
         <p class="recognition__subtitle">
           上传一张谷子照片，自动匹配库中商品。当前检测为整图单框，建议一次只拍一件；
-          YOLO 权重就位后会自动支持多件同框。
+          YOLO 权重就位后会自动支持多件同框。视觉服务更换模型后请先点「重建索引」。
         </p>
       </div>
       <div class="recognition__actions">
