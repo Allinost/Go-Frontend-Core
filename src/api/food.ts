@@ -77,6 +77,10 @@ export function createFoodOffer(data: CreateOfferPayload): Promise<ApiResponse<F
   return postResponse('/zzz-food/offers', data)
 }
 
+export function updateFoodOffer(id: number, data: Partial<CreateOfferPayload>): Promise<ApiResponse<FoodOffer>> {
+  return putResponse(`/zzz-food/offers/${id}`, data)
+}
+
 export function deleteFoodOffer(id: number): Promise<ApiResponse<void>> {
   return deleteResponse(`/zzz-food/offers/${id}`)
 }

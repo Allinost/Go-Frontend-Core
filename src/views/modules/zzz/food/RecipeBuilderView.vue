@@ -79,6 +79,21 @@
       </aside>
     </div>
 
+    <div
+      v-if="ctxMenu.visible"
+      class="rb-ctx"
+      :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }"
+      @click.stop
+    >
+      <template v-if="ctxMenu.type === 'node'">
+        <button class="rb-ctx__item" @click="ctxCopy">复制节点</button>
+        <button class="rb-ctx__item rb-ctx__item--danger" @click="ctxDelete">删除节点</button>
+      </template>
+      <template v-else>
+        <button class="rb-ctx__item rb-ctx__item--danger" @click="ctxDelete">删除连线</button>
+      </template>
+    </div>
+
     <div class="rb-legend">
       <span><i class="rb-dot rb-dot--start" /> 起点/终点</span>
       <span><i class="rb-dot rb-dot--step" /> 厨具步骤</span>
@@ -212,6 +227,7 @@ const servingOptions = [
 const selectedNode = ref<RecipeNode | null>(null)
 type BuilderEdge = Omit<RecipeEdge, 'id'> & { id?: string }
 const selectedEdge = ref<BuilderEdge | null>(null)
+const ctxMenu = reactive({ visible: false, x: 0, y: 0, type: 'node' as 'node' | 'edge' })
 const nodeForm = reactive<any>({ name: '', utensil_id: null, function_id: null, duration_seconds: 0, item_id: null, ref_id: null, quantity: 0, unit: '', price: 0 })
 const edgeForm = reactive<any>({ edge_type: 'flow', label: '' })
 const stepForm = reactive<any>({ utensil_id: null, function_id: null, name: '', duration_seconds: 0 })
@@ -355,7 +371,66 @@ function createGraph() {
   x6Graph.on('blank:click', () => {
     selectedNode.value = null
     selectedEdge.value = null
+    ctxMenu.visible = false
   })
+  x6Graph.on('node:contextmenu', ({ e, node }: any) => {
+    e.preventDefault()
+    const n = nodes.value.find((x) => x.node_key === node.id)
+    if (!n) return
+    selectNode(n)
+    ctxMenu.visible = true
+    ctxMenu.type = 'node'
+    ctxMenu.x = e.clientX
+    ctxMenu.y = e.clientY
+  })
+  x6Graph.on('edge:contextmenu', ({ e, edge }: any) => {
+    e.preventDefault()
+    const item = edges.value.find((x) => x.from_node_key === edge.getSourceCellId() && x.to_node_key === edge.getTargetCellId())
+    if (!item) return
+    selectedNode.value = null
+    selectedEdge.value = { ...item, id: edge.id }
+    ctxMenu.visible = true
+    ctxMenu.type = 'edge'
+    ctxMenu.x = e.clientX
+    ctxMenu.y = e.clientY
+  })
+}
+
+function ctxCopy() {
+  ctxMenu.visible = false
+  duplicateNode()
+}
+function ctxDelete() {
+  ctxMenu.visible = false
+  if (ctxMenu.type === 'edge') removeSelectedEdge()
+  else deleteNode()
+}
+
+function onKeydown(e: KeyboardEvent) {
+  const el = document.activeElement as HTMLElement | null
+  const typing = !!el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable)
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault()
+    save()
+    return
+  }
+  if (typing) return
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+    e.preventDefault()
+    duplicateNode()
+    return
+  }
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    e.preventDefault()
+    if (selectedNode.value) deleteNode()
+    else if (selectedEdge.value) removeSelectedEdge()
+    else removeSelected()
+  }
+  if (e.key === 'Escape') {
+    ctxMenu.visible = false
+    selectedNode.value = null
+    selectedEdge.value = null
+  }
 }
 
 function selectNode(n: RecipeNode) {
@@ -735,8 +810,15 @@ async function load() {
   }
 }
 
-onMounted(load)
-onBeforeUnmount(() => { x6Graph?.dispose(); x6Graph = null })
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  load()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  x6Graph?.dispose()
+  x6Graph = null
+})
 </script>
 
 <style lang="scss" scoped>
@@ -766,6 +848,10 @@ onBeforeUnmount(() => { x6Graph?.dispose(); x6Graph = null })
 .rb-dot--sub { background: #fff7e6; border: 1px solid #fa8c16; }
 .rb-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .rb-version { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px dashed $nk-color-neutral-100; }
+.rb-ctx { position: fixed; z-index: 3000; min-width: 130px; padding: 4px; background: #fff; border: 1px solid $nk-color-neutral-200; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+.rb-ctx__item { display: block; width: 100%; padding: 7px 10px; border: 0; background: transparent; text-align: left; font-size: 12px; cursor: pointer; border-radius: 6px; }
+.rb-ctx__item:hover { background: $nk-color-neutral-50; }
+.rb-ctx__item--danger { color: #cf1322; }
 .rb-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .rb-table th, .rb-table td { padding: 8px 6px; border-bottom: 1px solid $nk-color-neutral-100; text-align: left; }
 .rb-table th { color: $nk-color-neutral-500; font-weight: 500; }

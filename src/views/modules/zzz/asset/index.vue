@@ -39,15 +39,40 @@
       <div v-if="activeTab === 'overview'" class="asset-grid">
         <NkCard class="asset-card">
           <div class="asset-card__title">流动性</div>
-          <div v-for="row in overview?.by_liquidity || []" :key="row.class" class="asset-bar-row">
-            <span class="asset-bar-row__label">{{ liquidityLabel(row.class) }}</span>
-            <div class="asset-bar"><span :style="{ width: barWidth(row.amount, overview?.total_assets || 0) }" /></div>
-            <span class="asset-bar-row__value">{{ money(row.amount) }}</span>
+          <div class="asset-donut-wrap">
+            <div class="asset-donut" :style="{ background: liquidityDonut }">
+              <div class="asset-donut__hole">
+                <span>净资产</span>
+                <strong>{{ money(overview?.net_worth) }}</strong>
+              </div>
+            </div>
+            <div class="asset-donut__legend">
+              <div v-for="row in overview?.by_liquidity || []" :key="row.class" class="asset-legend-row">
+                <i :style="{ background: liquidityColor(row.class) }" />
+                <span>{{ liquidityLabel(row.class) }}</span>
+                <strong>{{ money(row.amount) }}</strong>
+              </div>
+            </div>
           </div>
         </NkCard>
 
         <NkCard class="asset-card">
           <div class="asset-card__title">账户类型</div>
+          <div class="asset-stack">
+            <span
+              v-for="row in accountStack"
+              :key="row.key"
+              :style="{ width: row.percent + '%', background: row.color }"
+              :title="`${row.name} ${money(row.amount)}`"
+            />
+          </div>
+          <div class="asset-stack__legend">
+            <div v-for="row in accountStack" :key="row.key" class="asset-legend-row">
+              <i :style="{ background: row.color }" />
+              <span>{{ row.name }}</span>
+              <strong>{{ money(row.amount) }}</strong>
+            </div>
+          </div>
           <div v-for="row in overview?.by_account_type || []" :key="row.key" class="asset-bar-row">
             <span class="asset-bar-row__label">{{ row.name || row.key }}</span>
             <div class="asset-bar"><span :style="{ width: barWidth(row.amount, overview?.total_assets || 0) }" /></div>
@@ -506,6 +531,38 @@ async function snapshot() {
   try { await generateSnapshot(); NKMessage.success('快照已生成'); await loadTrend() } catch (e: any) { NKMessage.error(e.message) }
 }
 
+const LIQUIDITY_COLORS: Record<string, string> = {
+  liquid: '#1677ff', short_term: '#52c41a', long_term: '#fa8c16', fixed: '#722ed1', liability: '#cf1322',
+}
+const ACCOUNT_COLORS = ['#1677ff', '#52c41a', '#fa8c16', '#722ed1', '#13c2c2', '#eb2f96', '#cf1322']
+
+function liquidityColor(v: string) { return LIQUIDITY_COLORS[v] || '#8c8c8c' }
+
+const liquidityDonut = computed(() => {
+  const rows = overview.value?.by_liquidity || []
+  const total = rows.reduce((sum, r) => sum + Math.max(0, r.amount), 0)
+  if (total <= 0) return 'conic-gradient(#f0f0f0 0 100%)'
+  let start = 0
+  const parts: string[] = []
+  for (const row of rows) {
+    const percent = (Math.max(0, row.amount) / total) * 100
+    const end = start + percent
+    parts.push(`${liquidityColor(row.class)} ${start}% ${end}%`)
+    start = end
+  }
+  return `conic-gradient(${parts.join(',')})`
+})
+
+const accountStack = computed(() => {
+  const rows = overview.value?.by_account_type || []
+  const total = rows.reduce((sum, r) => sum + Math.max(0, r.amount), 0)
+  return rows.map((row, i) => ({
+    ...row,
+    percent: total > 0 ? (Math.max(0, row.amount) / total) * 100 : 0,
+    color: ACCOUNT_COLORS[i % ACCOUNT_COLORS.length],
+  }))
+})
+
 const retirePoints = computed(() => {
   if (!sim.value?.curve?.length) return ''
   const curve = sim.value.curve
@@ -549,6 +606,18 @@ onMounted(loadAll)
 .asset-card { padding: 14px; }
 .asset-card--wide { grid-column: 1 / -1; }
 .asset-card__title { margin-bottom: 12px; font-weight: $nk-font-weight-semibold; color: $nk-color-neutral-800; }
+.asset-donut-wrap { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.asset-donut { width: 132px; height: 132px; border-radius: 50%; position: relative; flex-shrink: 0; }
+.asset-donut__hole { position: absolute; inset: 22px; border-radius: 50%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.asset-donut__hole span { color: $nk-color-neutral-500; font-size: 11px; }
+.asset-donut__hole strong { font-size: 16px; }
+.asset-donut__legend { flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 6px; }
+.asset-stack { display: flex; height: 16px; border-radius: 8px; overflow: hidden; background: $nk-color-neutral-100; margin-bottom: 10px; }
+.asset-stack span { display: block; height: 100%; }
+.asset-stack__legend { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.asset-legend-row { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.asset-legend-row i { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.asset-legend-row strong { margin-left: auto; }
 .asset-bar-row { display: grid; grid-template-columns: 90px 1fr 100px; gap: 8px; align-items: center; margin: 8px 0; font-size: $nk-font-size-sm; }
 .asset-bar-row__label { color: $nk-color-neutral-600; }
 .asset-bar-row__value { text-align: right; }

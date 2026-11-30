@@ -115,7 +115,10 @@
                 <td><NkTag size="sm">{{ channelLabel(o.channel) }}</NkTag></td>
                 <td><strong>¥{{ o.price }}</strong><div v-if="o.original_price" class="food-muted"><del>¥{{ o.original_price }}</del></div></td>
                 <td class="food-rules">{{ ruleText(o) }}</td>
-                <td><NkButton size="sm" variant="ghost" type="danger" @click="removeOffer(o)">删除</NkButton></td>
+                <td>
+                  <NkButton size="sm" variant="ghost" @click="openOffer(o)">编辑</NkButton>
+                  <NkButton size="sm" variant="ghost" type="danger" @click="removeOffer(o)">删除</NkButton>
+                </td>
               </tr>
               <tr v-if="offers.length === 0"><td colspan="6" class="food-empty"><NkEmpty description="暂无优惠" /></td></tr>
             </tbody>
@@ -214,7 +217,7 @@
     </NkDialog>
 
     <!-- 优惠弹窗 -->
-    <NkDialog v-model:visible="offerDialog" title="新建优惠" :width="560">
+    <NkDialog v-model:visible="offerDialog" :title="offerForm.id ? '编辑优惠' : '新建优惠'" :width="560">
       <div class="food-form">
         <NkSelect v-model="offerForm.merchant_id" :options="merchantOptions" placeholder="店铺" filterable />
         <NkInput v-model="offerForm.title" placeholder="优惠标题" />
@@ -274,7 +277,7 @@ import {
   createStoredValue, createStoredValueTxn, deleteFoodMerchant, deleteFoodOffer,
   deleteFoodRecipe, listFoodMerchants, listFoodOffers, listFoodRecipes,
   listStoredValues, listStoredValueTxns, lowPriceCalendar, todayRecommendations,
-  updateFoodMerchant,
+  updateFoodMerchant, updateFoodOffer,
 } from '@/api/food'
 import type {
   CalendarDay, FoodBranch, FoodMerchant, FoodOffer, FoodRecipe, StoredValue, StoredValueTxn,
@@ -428,15 +431,29 @@ async function saveBranch() {
     NKMessage.success('分店已添加')
   } catch (e: any) { NKMessage.error(e.message) }
 }
-function openOffer() {
-  Object.assign(offerForm, { merchant_id: merchants.value[0]?.id || null, title: '', platform: '', price: 0, original_price: 0, channel: 'groupbuy', valid_from: '', valid_to: '' })
-  Object.assign(offerRule, { weekday: [1,2,3,4,5], day_part: ['lunch','dinner'], day_scope: 'workday' })
+function openOffer(o?: FoodOffer) {
+  const rule = o?.rules?.[0]
+  Object.assign(offerForm, o ? {
+    id: o.id, merchant_id: o.merchant_id, branch_id: o.branch_id, title: o.title,
+    platform: o.platform, price: o.price, original_price: o.original_price, channel: o.channel,
+    valid_from: o.valid_from ? String(o.valid_from).slice(0, 10) : '',
+    valid_to: o.valid_to ? String(o.valid_to).slice(0, 10) : '',
+  } : {
+    id: 0, merchant_id: merchants.value[0]?.id || null, branch_id: null, title: '', platform: '',
+    price: 0, original_price: 0, channel: 'groupbuy', valid_from: '', valid_to: '',
+  })
+  Object.assign(offerRule, {
+    weekday: rule?.weekday?.length ? rule.weekday : [1, 2, 3, 4, 5],
+    day_part: rule?.day_part?.length ? rule.day_part : ['lunch', 'dinner'],
+    day_scope: rule?.day_scope || 'workday',
+  })
   offerDialog.value = true
 }
 async function saveOffer() {
   if (!offerForm.merchant_id || !offerForm.title) { NKMessage.error('请选择店铺并填写标题'); return }
   try {
-    await createFoodOffer({ ...offerForm, rules: [offerRule] })
+    if (offerForm.id) await updateFoodOffer(offerForm.id, { ...offerForm, rules: [offerRule] })
+    else await createFoodOffer({ ...offerForm, rules: [offerRule] })
     offerDialog.value = false
     await loadOffers()
     NKMessage.success('优惠已保存')
