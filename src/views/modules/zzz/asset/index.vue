@@ -118,7 +118,10 @@
         </NkCard>
 
         <NkCard class="asset-card asset-card--wide">
-          <div class="asset-card__title">近 12 个月趋势</div>
+          <div class="asset-card__title asset-card__title--row">
+            <span>近 12 个月趋势</span>
+            <NkButton v-if="trend?.points?.length" size="sm" variant="ghost" @click="exportTrendChart">导出 SVG</NkButton>
+          </div>
           <div class="asset-trend">
             <div v-for="p in trend?.points || []" :key="p.period" class="asset-trend__item">
               <div class="asset-trend__bars">
@@ -274,7 +277,10 @@
           <NkButton size="sm" style="margin-top: 12px" @click="openPlan()">新建方案</NkButton>
         </NkCard>
         <NkCard class="asset-card asset-card--wide">
-          <div class="asset-card__title">曲线</div>
+          <div class="asset-card__title asset-card__title--row">
+            <span>曲线</span>
+            <NkButton v-if="sim" size="sm" variant="ghost" @click="exportRetirementChart">导出 SVG</NkButton>
+          </div>
           <div v-if="sim" class="asset-retire">
             <div class="asset-bill-stats">
               <div><span>退休时资产</span><strong>{{ money(sim.assets_at_retirement) }}</strong></div>
@@ -540,6 +546,51 @@ async function exportLedger() {
     NKMessage.success('已导出当前月份流水')
   } catch (e: any) { NKMessage.error(e.message) }
 }
+function downloadSvg(svg: string, filename: string) {
+  const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+function exportRetirementChart() {
+  const el = document.querySelector('.asset-svg') as SVGSVGElement | null
+  if (!el) { NKMessage.warning('暂无可导出的曲线'); return }
+  const clone = el.cloneNode(true) as SVGSVGElement
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+  clone.setAttribute('width', '600')
+  clone.setAttribute('height', '180')
+  clone.style.background = '#ffffff'
+  downloadSvg(new XMLSerializer().serializeToString(clone), `retirement-${Date.now()}.svg`)
+  NKMessage.success('已导出退休曲线 SVG')
+}
+function exportTrendChart() {
+  const points = trend.value?.points || []
+  if (!points.length) { NKMessage.warning('暂无趋势数据'); return }
+  const width = 720
+  const height = 260
+  const padding = 36
+  const max = Math.max(1, ...points.map((p) => Math.max(p.net_worth, p.expense)))
+  const step = (width - padding * 2) / Math.max(1, points.length)
+  const barWidth = Math.min(18, step * 0.28)
+  const bars = points.map((p, i) => {
+    const x = padding + i * step + step / 2
+    const netH = ((height - padding * 2) * Math.max(0, p.net_worth)) / max
+    const expH = ((height - padding * 2) * Math.max(0, p.expense)) / max
+    return `<rect x="${x - barWidth - 2}" y="${height - padding - netH}" width="${barWidth}" height="${netH}" fill="#1677ff"/>` +
+      `<rect x="${x + 2}" y="${height - padding - expH}" width="${barWidth}" height="${expH}" fill="#ff7a45"/>` +
+      `<text x="${x}" y="${height - 10}" font-size="10" text-anchor="middle" fill="#8c8c8c">${p.period.slice(5)}</text>`
+  }).join('')
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
+    `<rect width="100%" height="100%" fill="#ffffff"/>` +
+    `<text x="${padding}" y="20" font-size="12" fill="#262626">净资产（蓝） / 支出（橙）</text>` +
+    `<line x1="${padding}" y1="${height - padding}" x2="${width - padding}" y2="${height - padding}" stroke="#e5e5e5"/>` +
+    bars + `</svg>`
+  downloadSvg(svg, `asset-trend-${Date.now()}.svg`)
+  NKMessage.success('已导出趋势图 SVG')
+}
 async function loadBill() {
   try {
     const [year, month] = ledgerMonth.value.split('-').map(Number)
@@ -723,6 +774,7 @@ onMounted(loadAll)
 .asset-card { padding: 14px; }
 .asset-card--wide { grid-column: 1 / -1; }
 .asset-card__title { margin-bottom: 12px; font-weight: $nk-font-weight-semibold; color: $nk-color-neutral-800; }
+.asset-card__title--row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .asset-donut-wrap { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
 .asset-donut { width: 132px; height: 132px; border-radius: 50%; position: relative; flex-shrink: 0; }
 .asset-donut__hole { position: absolute; inset: 22px; border-radius: 50%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
