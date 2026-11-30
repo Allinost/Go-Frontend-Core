@@ -70,6 +70,8 @@ export interface FoodOffer {
   district?: string
   rating?: number
   available?: boolean
+  lat?: number | null
+  lng?: number | null
   next_dates?: string[]
   created_at: string
   updated_at: string

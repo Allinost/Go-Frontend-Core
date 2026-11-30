@@ -19,6 +19,26 @@ export interface GeoProviderInfo {
   tile_url?: string
 }
 
+export interface GeoMetrics {
+  provider: string
+  started_at: string
+  uptime_seconds: number
+  geocode_total: number
+  geocode_cache_hits: number
+  reverse_total: number
+  reverse_cache_hits: number
+  poi_total: number
+  poi_cache_hits: number
+  distance_total: number
+  distance_cache_hits: number
+  distance_fallback: number
+  route_total: number
+  route_cache_hits: number
+  route_fallback: number
+  provider_calls: number
+  provider_errors: number
+}
+
 export interface GeoPlace {
   id: string
   name: string

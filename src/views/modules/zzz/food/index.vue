@@ -102,12 +102,14 @@
           <NkSelect v-model="offerChannel" :options="channelOptions" placeholder="渠道" clearable size="sm" style="width: 130px" @change="loadOffers" />
           <NkSelect v-model="offerDayPart" :options="dayPartOptions" placeholder="餐段" clearable size="sm" style="width: 130px" @change="loadOffers" />
           <NkButton size="sm" @click="loadOffers">查询</NkButton>
+          <NkButton size="sm" variant="ghost" :loading="locating" @click="sortByDistance">定位并排序</NkButton>
+          <NkButton v-if="myLocation" size="sm" variant="ghost" @click="clearDistance">清除距离</NkButton>
           <div class="food-spacer" />
           <NkButton size="sm" type="primary" @click="openOffer()">新建优惠</NkButton>
         </div>
         <NkCard>
           <table class="food-table">
-            <thead><tr><th>优惠</th><th>店铺</th><th>渠道</th><th>价格</th><th>规则</th><th>操作</th></tr></thead>
+            <thead><tr><th>优惠</th><th>店铺</th><th>渠道</th><th>价格</th><th>规则</th><th>距离</th><th>操作</th></tr></thead>
             <tbody>
               <tr v-for="o in offers" :key="o.id">
                 <td>{{ o.title }}<div class="food-muted">{{ o.platform }}</div></td>
@@ -115,12 +117,13 @@
                 <td><NkTag size="sm">{{ channelLabel(o.channel) }}</NkTag></td>
                 <td><strong>¥{{ o.price }}</strong><div v-if="o.original_price" class="food-muted"><del>¥{{ o.original_price }}</del></div></td>
                 <td class="food-rules">{{ ruleText(o) }}</td>
+                <td>{{ distanceText(o.id) }}</td>
                 <td>
                   <NkButton size="sm" variant="ghost" @click="openOffer(o)">编辑</NkButton>
                   <NkButton size="sm" variant="ghost" type="danger" @click="removeOffer(o)">删除</NkButton>
                 </td>
               </tr>
-              <tr v-if="offers.length === 0"><td colspan="6" class="food-empty"><NkEmpty description="暂无优惠" /></td></tr>
+              <tr v-if="offers.length === 0"><td colspan="7" class="food-empty"><NkEmpty description="暂无优惠" /></td></tr>
             </tbody>
           </table>
           <div class="food-pagination"><NkPagination v-model="offerPage" :total="offerTotal" :page-size="20" @change="loadOffers" /></div>
@@ -291,6 +294,8 @@ import type {
   CalendarDay, FoodBranch, FoodMerchant, FoodOffer, FoodRecipe, RecipeCategory, StoredValue, StoredValueTxn,
 } from '@/types/food'
 import GeoView from './GeoView.vue'
+import { measureDistance } from '@/api/geo'
+import type { GeoPoint } from '@/types/geo'
 
 const tabs = [
   { label: '今日推荐', value: 'today' },
@@ -317,6 +322,9 @@ const offerChannel = ref('')
 const offerDayPart = ref('')
 const offerPage = ref(1)
 const offerTotal = ref(0)
+const myLocation = ref<GeoPoint | null>(null)
+const offerDistances = ref<Record<number, number>>({})
+const locating = ref(false)
 const storedValues = ref<StoredValue[]>([])
 const txns = ref<StoredValueTxn[]>([])
 const txnDrawer = ref(false)
@@ -407,6 +415,52 @@ async function loadOffers() {
     offers.value = res.data.items || []
     offerTotal.value = res.data.total || 0
   } catch (e: any) { NKMessage.error(e.message) }
+}
+function distanceText(id: number) {
+  const meters = offerDistances.value[id]
+  if (meters == null) return '—'
+  return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${meters} m`
+}
+function locateMe(): Promise<GeoPoint> {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) { reject(new Error('浏览器不支持定位')); return }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      (err) => reject(new Error(err.message || '定位失败')),
+      { timeout: 8000 },
+    )
+  })
+}
+async function sortByDistance() {
+  locating.value = true
+  try {
+    if (!myLocation.value) myLocation.value = await locateMe()
+    const origin = myLocation.value
+    if (!origin) throw new Error('定位失败')
+    const candidates = offers.value.filter((o) => o.lat != null && o.lng != null)
+    if (!candidates.length) { NKMessage.warning('当前优惠没有门店坐标'); return }
+    const res = await measureDistance(
+      candidates.map((o) => ({ lat: o.lat as number, lng: o.lng as number })),
+      origin,
+      'driving',
+    )
+    const map: Record<number, number> = {}
+    for (const d of res.data || []) {
+      const offer = candidates[d.origin_index]
+      if (offer) map[offer.id] = d.distance_meters
+    }
+    offerDistances.value = map
+    offers.value = [...offers.value].sort(
+      (a, b) => (map[a.id] ?? Number.MAX_SAFE_INTEGER) - (map[b.id] ?? Number.MAX_SAFE_INTEGER),
+    )
+    NKMessage.success('已按距离排序')
+  } catch (e: any) { NKMessage.error(e.message || '距离计算失败') }
+  finally { locating.value = false }
+}
+function clearDistance() {
+  myLocation.value = null
+  offerDistances.value = {}
+  void loadOffers()
 }
 async function loadStored() {
   try { storedValues.value = (await listStoredValues()).data || [] } catch (e: any) { NKMessage.error(e.message) }

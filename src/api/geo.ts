@@ -2,6 +2,7 @@ import { getResponse, postResponse } from './request'
 import type { ApiResponse } from '@/types/api'
 import type {
   GeoGeocodeResult,
+  GeoMetrics,
   GeoNavigation,
   GeoPlace,
   GeoPoint,
@@ -12,6 +13,10 @@ import type {
 
 export function getGeoProvider(): Promise<ApiResponse<GeoProviderInfo>> {
   return getResponse('/geo/provider')
+}
+
+export function getGeoMetrics(): Promise<ApiResponse<GeoMetrics>> {
+  return getResponse('/geo/metrics')
 }
 
 export function listGeoRegions(parent?: string): Promise<ApiResponse<GeoRegion[]>> {
@@ -46,4 +51,16 @@ export function navigationURL(params: {
 
 export function planRoute(origin: GeoPoint, destination: GeoPoint, mode = 'driving'): Promise<ApiResponse<GeoRoute>> {
   return postResponse('/geo/route', { origin, destination, mode })
+}
+
+export interface GeoDistance {
+  origin_index: number
+  dest_index: number
+  distance_meters: number
+  duration_seconds: number
+  source: string
+}
+
+export function measureDistance(origins: GeoPoint[], destination: GeoPoint, mode = 'driving'): Promise<ApiResponse<GeoDistance[]>> {
+  return postResponse('/geo/distance', { origins, destination, mode })
 }

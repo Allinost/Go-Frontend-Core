@@ -4,6 +4,11 @@
       <span class="geo-muted">自部署 OSM</span>
       <NkTag size="sm" :type="provider?.provider === 'osm' ? 'success' : 'neutral'">{{ provider?.provider || 'unknown' }}</NkTag>
       <span v-if="provider?.tile_url" class="geo-muted">底图 {{ provider.tile_url }}</span>
+      <span v-if="metrics" class="geo-muted">
+        调用 {{ metrics.provider_calls }} · 错误 {{ metrics.provider_errors }} ·
+        缓存命中 {{ metrics.geocode_cache_hits + metrics.reverse_cache_hits + metrics.poi_cache_hits }} ·
+        降级 {{ metrics.distance_fallback + metrics.route_fallback }}
+      </span>
     </div>
 
     <div class="geo-grid">
@@ -70,11 +75,12 @@
 import { computed, onMounted, ref } from 'vue'
 import { NKMessage } from '@nkui/vue'
 import {
-  getGeoProvider, listGeoRegions, navigationURL, reverseGeocode, searchGeoPOI,
+  getGeoMetrics, getGeoProvider, listGeoRegions, navigationURL, reverseGeocode, searchGeoPOI,
 } from '@/api/geo'
-import type { GeoGeocodeResult, GeoPlace, GeoPoint, GeoProviderInfo, GeoRegion } from '@/types/geo'
+import type { GeoGeocodeResult, GeoMetrics, GeoPlace, GeoPoint, GeoProviderInfo, GeoRegion } from '@/types/geo'
 
 const provider = ref<GeoProviderInfo | null>(null)
+const metrics = ref<GeoMetrics | null>(null)
 const provinces = ref<GeoRegion[]>([])
 const cities = ref<GeoRegion[]>([])
 const districts = ref<GeoRegion[]>([])
@@ -114,6 +120,9 @@ const cityName = computed(() => {
 async function loadProvider() {
   try { provider.value = (await getGeoProvider()).data } catch (e: any) { NKMessage.error(e.message) }
 }
+async function loadMetrics() {
+  try { metrics.value = (await getGeoMetrics()).data } catch { metrics.value = null }
+}
 async function loadProvinces() {
   try { provinces.value = (await listGeoRegions()).data || [] } catch (e: any) { NKMessage.error(e.message) }
 }
@@ -139,7 +148,7 @@ async function search() {
     selected.value = null
     if (places.value.length === 0) NKMessage.warning('没有找到地点')
   } catch (e: any) { NKMessage.error(e.message) }
-  finally { searching.value = false }
+  finally { searching.value = false; void loadMetrics() }
 }
 function selectPlace(p: GeoPlace) {
   selected.value = p
@@ -150,7 +159,7 @@ async function reverse() {
   if (!lat.value || !lng.value) { NKMessage.warning('请输入经纬度'); return }
   reversing.value = true
   try { reverseResult.value = (await reverseGeocode(lat.value, lng.value)).data } catch (e: any) { NKMessage.error(e.message) }
-  finally { reversing.value = false }
+  finally { reversing.value = false; void loadMetrics() }
 }
 async function openNavigation(p: GeoPlace) {
   await navigateTo(p.location, p.name)
@@ -166,6 +175,7 @@ async function navigateTo(point: GeoPoint, name: string) {
 
 onMounted(() => {
   void loadProvider()
+  void loadMetrics()
   void loadProvinces()
 })
 </script>
