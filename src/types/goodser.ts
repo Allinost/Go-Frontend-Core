@@ -990,6 +990,7 @@ export interface EmbeddingStats {
   products: number
   products_with_image: number
   embeddings: number
+  models?: Record<string, number>
 }
 
 export interface EmbeddingRebuildResult {

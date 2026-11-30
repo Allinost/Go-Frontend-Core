@@ -9,9 +9,10 @@
         </p>
       </div>
       <div class="recognition__actions">
-        <NkTag size="sm" :type="stats.embeddings > 0 ? 'success' : 'warning'">
-          向量索引 {{ stats.embeddings }} / {{ stats.products_with_image }}
+        <NkTag size="sm" :type="hasMixedModels ? 'warning' : (stats.embeddings > 0 ? 'success' : 'warning')">
+          向量索引 {{ stats.embeddings }} / {{ stats.products_with_image }}<template v-if="indexModel"> · {{ indexModel }}</template>
         </NkTag>
+        <NkTag v-if="hasMixedModels" size="sm" type="warning">存在旧模型向量，请重建</NkTag>
         <NkButton size="sm" variant="ghost" :loading="rebuilding" @click="rebuildIndex">重建索引</NkButton>
         <NkButton size="sm" variant="ghost" :loading="historyLoading" @click="loadHistory">刷新历史</NkButton>
       </div>
@@ -217,6 +218,8 @@ const confirmedQuantity = computed(() =>
 const canApply = computed(
   () => confirmedCount.value > 0 && job.value?.status === 'succeeded' && !applying.value,
 )
+const indexModel = computed(() => Object.keys(stats.value.models || {}).join(' / '))
+const hasMixedModels = computed(() => Object.keys(stats.value.models || {}).length > 1)
 
 function pickFile() {
   fileInput.value?.click()
