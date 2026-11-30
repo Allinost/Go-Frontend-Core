@@ -176,6 +176,9 @@
           </NkCard>
         </div>
       </div>
+
+      <!-- 地图 -->
+      <GeoView v-else-if="activeTab === 'geo'" />
     </template>
 
     <!-- 储值流水抽屉 -->
@@ -287,6 +290,7 @@ import {
 import type {
   CalendarDay, FoodBranch, FoodMerchant, FoodOffer, FoodRecipe, RecipeCategory, StoredValue, StoredValueTxn,
 } from '@/types/food'
+import GeoView from './GeoView.vue'
 
 const tabs = [
   { label: '今日推荐', value: 'today' },
@@ -295,6 +299,7 @@ const tabs = [
   { label: '优惠', value: 'offers' },
   { label: '储值', value: 'stored' },
   { label: '菜谱', value: 'recipes' },
+  { label: '地图', value: 'geo' },
 ]
 const activeTab = ref('today')
 const loading = ref(false)
