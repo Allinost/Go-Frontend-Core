@@ -267,6 +267,7 @@
         <NkSelect v-model="accountForm.currency" :options="currencyOptions" />
         <NkInput v-model.number="accountForm.balance" type="number" placeholder="余额" />
         <NkSelect v-model="accountForm.liquidity_class" :options="liquidityOptions" />
+        <NkSelect v-model="accountForm.ia_account_id" :options="iaAccountOptions" placeholder="关联投资分析账户" />
         <label class="asset-check"><NkSwitch v-model="accountForm.include_in_assets" size="sm" /> 计入资产</label>
         <NkInput v-model="accountForm.note" placeholder="备注" />
       </div>
@@ -329,6 +330,7 @@ import {
   listRetirementPlans, simulateRetirementPlan, updateAssetAccount, updateAssetItem,
   updateRetirementPlan,
 } from '@/api/asset'
+import { listAccounts as listIAAccounts } from '@/api/ia'
 import type {
   AssetAccount, AssetCategory, AssetItem, AssetLedger, AssetOverview, BillSummary,
   ChartTrend, RetirementPlan, RetirementSimulation,
@@ -388,7 +390,12 @@ const accountDialog = ref(false)
 const itemDialog = ref(false)
 const ledgerDialog = ref(false)
 const planDialog = ref(false)
-const accountForm = reactive<any>({ id: 0, name: '', account_type: 'bank_card', institution: '', currency: 'CNY', balance: 0, include_in_assets: true, liquidity_class: 'liquid', note: '' })
+const accountForm = reactive<any>({ id: 0, name: '', account_type: 'bank_card', institution: '', currency: 'CNY', balance: 0, include_in_assets: true, liquidity_class: 'liquid', ia_account_id: '', note: '' })
+const iaAccounts = ref<{ id: string; name: string }[]>([])
+const iaAccountOptions = computed(() => [
+  { label: '不关联', value: '' },
+  ...iaAccounts.value.map((a) => ({ label: a.name, value: a.id })),
+])
 const itemForm = reactive<any>({ id: 0, name: '', item_type: 'stored_value', vendor: '', amount: 0, balance: 0, cycle: 'monthly', next_renew_at: '', note: '' })
 const ledgerForm = reactive<any>({ entry_type: 'expense', amount: 0, category_id: null, occurred_at: '', note: '' })
 const planForm = reactive<any>({ id: 0, name: '基准方案', current_age: 30, retire_age: 60, net_worth: 1000000, monthly_expense: 8000, monthly_saving: 10000, expected_return: 0.05, inflation: 0.03, pension: 3000, scenario: 'base', note: '' })
@@ -404,6 +411,7 @@ async function loadAll() {
     items.value = it.data || []
     categories.value = cat.data || []
     plans.value = pl.data || []
+    void loadIAAccounts()
     await Promise.all([loadLedger(), loadBill(), loadTrend()])
   } catch (e: any) {
     NKMessage.error(e.message || '加载资产失败')
@@ -414,6 +422,14 @@ async function loadAll() {
 
 async function loadAccounts() {
   try { accounts.value = (await listAssetAccounts({ keyword: accountKeyword.value })).data || [] } catch (e: any) { NKMessage.error(e.message) }
+}
+async function loadIAAccounts() {
+  try {
+    const res = await listIAAccounts({ page: 1, page_size: 100 })
+    iaAccounts.value = (res.data?.items || []).map((a: any) => ({ id: a.id, name: a.name }))
+  } catch {
+    iaAccounts.value = []
+  }
 }
 async function loadItems() {
   try { items.value = (await listAssetItems({ keyword: itemKeyword.value })).data || [] } catch (e: any) { NKMessage.error(e.message) }
@@ -439,13 +455,16 @@ async function loadTrend() {
 }
 
 function openAccount(a?: AssetAccount) {
-  Object.assign(accountForm, a ? { ...a } : { id: 0, name: '', account_type: 'bank_card', institution: '', currency: 'CNY', balance: 0, include_in_assets: true, liquidity_class: 'liquid', note: '' })
+  Object.assign(accountForm, a
+    ? { ...a, ia_account_id: a.ia_account_id || '' }
+    : { id: 0, name: '', account_type: 'bank_card', institution: '', currency: 'CNY', balance: 0, include_in_assets: true, liquidity_class: 'liquid', ia_account_id: '', note: '' })
   accountDialog.value = true
 }
 async function saveAccount() {
   try {
-    if (accountForm.id) await updateAssetAccount(accountForm.id, accountForm)
-    else await createAssetAccount(accountForm)
+    const payload = { ...accountForm, ia_account_id: accountForm.ia_account_id || null }
+    if (accountForm.id) await updateAssetAccount(accountForm.id, payload)
+    else await createAssetAccount(payload)
     accountDialog.value = false
     await loadAll()
     NKMessage.success('已保存')

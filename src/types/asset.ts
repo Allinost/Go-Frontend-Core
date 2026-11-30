@@ -31,7 +31,7 @@ export interface AssetAccount {
   repay_day?: number | null
   include_in_assets: boolean
   liquidity_class: string
-  ia_account_id?: number | null
+  ia_account_id?: string | null
   status: string
   note: string
   deleted: boolean
