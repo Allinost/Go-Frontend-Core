@@ -437,6 +437,7 @@ async function sortByDistance() {
     if (!myLocation.value) myLocation.value = await locateMe()
     const origin = myLocation.value
     if (!origin) throw new Error('定位失败')
+    localStorage.setItem('food-my-location', JSON.stringify(origin))
     const candidates = offers.value.filter((o) => o.lat != null && o.lng != null)
     if (!candidates.length) { NKMessage.warning('当前优惠没有门店坐标'); return }
     const res = await measureDistance(
@@ -460,6 +461,7 @@ async function sortByDistance() {
 function clearDistance() {
   myLocation.value = null
   offerDistances.value = {}
+  localStorage.removeItem('food-my-location')
   void loadOffers()
 }
 async function loadStored() {
@@ -644,7 +646,18 @@ function formatDuration(sec: number) {
 }
 function dateTime(v?: string) { return v ? v.replace('T', ' ').slice(0, 16) : '-' }
 
-onMounted(loadAll)
+onMounted(() => {
+  try {
+    const raw = localStorage.getItem('food-my-location')
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (typeof parsed?.lat === 'number' && typeof parsed?.lng === 'number') {
+        myLocation.value = { lat: parsed.lat, lng: parsed.lng }
+      }
+    }
+  } catch { /* ignore */ }
+  loadAll()
+})
 </script>
 
 <style lang="scss" scoped>
