@@ -138,17 +138,10 @@
             <div class="food-muted">本金 {{ s.principal }} · 赠送 {{ s.bonus }}</div>
             <div class="food-inline" style="margin-top: 8px">
               <NkButton size="sm" @click="openTxn(s)">充值/消费</NkButton>
-              <NkButton size="sm" variant="ghost" @click="loadTxns(s)">流水</NkButton>
+              <NkButton size="sm" variant="ghost" @click="openHistory(s)">流水</NkButton>
             </div>
           </NkCard>
         </div>
-        <NkCard v-if="txns.length" class="food-txns">
-          <div class="food-card-title">流水</div>
-          <div v-for="t in txns" :key="t.id" class="food-list-row">
-            <span>{{ dateTime(t.occurred_at) }} · {{ txnLabel(t.txn_type) }}</span>
-            <span>{{ t.amount }} → 余额 {{ t.balance_after }}</span>
-          </div>
-        </NkCard>
       </div>
 
       <!-- 菜谱 -->
@@ -176,6 +169,22 @@
         </div>
       </div>
     </template>
+
+    <!-- 储值流水抽屉 -->
+    <NkDrawer v-model:visible="txnDrawer" title="储值流水" size="md">
+      <div class="food-txn-head">
+        <div>
+          <strong>{{ txnCard?.card_name }}</strong>
+          <div class="food-muted">{{ txnCard?.merchant_name }} · 余额 {{ txnCard?.balance }}</div>
+        </div>
+        <NkButton size="sm" @click="txnCard && openTxn(txnCard)">充值/消费</NkButton>
+      </div>
+      <div v-if="txns.length === 0" class="food-empty"><NkEmpty description="暂无流水" /></div>
+      <div v-for="t in txns" :key="t.id" class="food-list-row">
+        <span>{{ dateTime(t.occurred_at) }} · {{ txnLabel(t.txn_type) }}</span>
+        <span>{{ t.amount }} → 余额 {{ t.balance_after }}</span>
+      </div>
+    </NkDrawer>
 
     <!-- 店铺弹窗 -->
     <NkDialog v-model:visible="merchantDialog" :title="merchantForm.id ? '编辑店铺' : '新建店铺'" :width="500">
@@ -297,6 +306,8 @@ const offerPage = ref(1)
 const offerTotal = ref(0)
 const storedValues = ref<StoredValue[]>([])
 const txns = ref<StoredValueTxn[]>([])
+const txnDrawer = ref(false)
+const txnCard = ref<StoredValue | null>(null)
 const recipes = ref<FoodRecipe[]>([])
 const recipeKeyword = ref('')
 
@@ -451,8 +462,14 @@ async function saveStored() {
 async function loadTxns(s: StoredValue) {
   try { txns.value = (await listStoredValueTxns(s.id)).data || [] } catch (e: any) { NKMessage.error(e.message) }
 }
+async function openHistory(s: StoredValue) {
+  txnCard.value = s
+  txnDrawer.value = true
+  await loadTxns(s)
+}
 function openTxn(s: StoredValue) {
   txnCardID.value = s.id
+  txnCard.value = s
   Object.assign(txnForm, { txn_type: 'consume', amount: 0, note: '' })
   txnDialog.value = true
 }
@@ -461,6 +478,11 @@ async function saveTxn() {
     await createStoredValueTxn(txnCardID.value, txnForm)
     txnDialog.value = false
     await loadStored()
+    if (txnCard.value) {
+      const fresh = storedValues.value.find((s) => s.id === txnCard.value?.id)
+      if (fresh) txnCard.value = fresh
+      await loadTxns(txnCard.value)
+    }
     NKMessage.success('已提交')
   } catch (e: any) { NKMessage.error(e.message) }
 }
@@ -535,7 +557,7 @@ onMounted(loadAll)
 .food-table th { color: $nk-color-neutral-500; font-weight: $nk-font-weight-medium; white-space: nowrap; }
 .food-rules { max-width: 220px; color: $nk-color-neutral-600; font-size: 12px; }
 .food-pagination { display: flex; justify-content: flex-end; margin-top: 12px; }
-.food-txns { margin-top: 12px; padding: 14px; }
+.food-txn-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid $nk-color-neutral-100; margin-bottom: 8px; }
 .food-card-title { font-weight: $nk-font-weight-semibold; margin-bottom: 8px; }
 .food-list-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed $nk-color-neutral-100; font-size: 12px; }
 .food-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

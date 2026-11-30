@@ -206,7 +206,11 @@
           <div class="asset-card__title">退休方案</div>
           <div v-for="p in plans" :key="p.id" class="asset-plan" :class="{ 'asset-plan--active': sim?.plan_id === p.id }" @click="selectPlan(p)">
             <div><strong>{{ p.name }}</strong><div class="asset-muted">{{ p.current_age }} → {{ p.retire_age }} 岁</div></div>
-            <div class="asset-muted">{{ money(p.net_worth) }}</div>
+            <div class="asset-plan__right">
+              <span class="asset-muted">{{ money(p.net_worth) }}</span>
+              <NkButton size="sm" variant="ghost" @click.stop="openPlan(p)">编辑</NkButton>
+              <NkButton size="sm" variant="ghost" type="danger" @click.stop="removePlan(p)">删除</NkButton>
+            </div>
           </div>
           <NkButton size="sm" style="margin-top: 12px" @click="openPlan()">新建方案</NkButton>
         </NkCard>
@@ -272,7 +276,7 @@
     </NkDialog>
 
     <!-- 退休弹窗 -->
-    <NkDialog v-model:visible="planDialog" title="新建退休方案" :width="520">
+    <NkDialog v-model:visible="planDialog" :title="planForm.id ? '编辑退休方案' : '新建退休方案'" :width="520">
       <div class="asset-form">
         <NkInput v-model="planForm.name" placeholder="方案名称" />
         <NkInput v-model.number="planForm.current_age" type="number" placeholder="当前年龄" />
@@ -298,6 +302,7 @@ import {
   generateSnapshot, getAssetOverview, getChartTrend, getMonthlyBill,
   listAssetAccounts, listAssetCategories, listAssetItems, listAssetLedger,
   listRetirementPlans, simulateRetirementPlan, updateAssetAccount, updateAssetItem,
+  updateRetirementPlan,
 } from '@/api/asset'
 import type {
   AssetAccount, AssetCategory, AssetItem, AssetLedger, AssetOverview, BillSummary,
@@ -361,7 +366,7 @@ const planDialog = ref(false)
 const accountForm = reactive<any>({ id: 0, name: '', account_type: 'bank_card', institution: '', currency: 'CNY', balance: 0, include_in_assets: true, liquidity_class: 'liquid', note: '' })
 const itemForm = reactive<any>({ id: 0, name: '', item_type: 'stored_value', vendor: '', amount: 0, balance: 0, cycle: 'monthly', next_renew_at: '', note: '' })
 const ledgerForm = reactive<any>({ entry_type: 'expense', amount: 0, category_id: null, occurred_at: '', note: '' })
-const planForm = reactive<any>({ name: '基准方案', current_age: 30, retire_age: 60, net_worth: 1000000, monthly_expense: 8000, monthly_saving: 10000, expected_return: 0.05, inflation: 0.03, pension: 3000 })
+const planForm = reactive<any>({ id: 0, name: '基准方案', current_age: 30, retire_age: 60, net_worth: 1000000, monthly_expense: 8000, monthly_saving: 10000, expected_return: 0.05, inflation: 0.03, pension: 3000, scenario: 'base', note: '' })
 
 async function loadAll() {
   loading.value = true
@@ -461,15 +466,30 @@ async function removeLedger(l: AssetLedger) {
   try { await deleteAssetLedger(l.id); await loadAll() } catch (e: any) { NKMessage.error(e.message) }
 }
 
-function openPlan() {
-  Object.assign(planForm, { name: '基准方案', current_age: 30, retire_age: 60, net_worth: 1000000, monthly_expense: 8000, monthly_saving: 10000, expected_return: 0.05, inflation: 0.03, pension: 3000 })
+function openPlan(p?: RetirementPlan) {
+  Object.assign(planForm, p ? {
+    id: p.id, name: p.name, current_age: p.current_age, retire_age: p.retire_age,
+    net_worth: p.net_worth, monthly_expense: p.monthly_expense, monthly_saving: p.monthly_saving,
+    expected_return: p.expected_return, inflation: p.inflation, pension: p.pension,
+    scenario: p.scenario, note: p.note,
+  } : {
+    id: 0, name: '基准方案', current_age: 30, retire_age: 60, net_worth: 1000000,
+    monthly_expense: 8000, monthly_saving: 10000, expected_return: 0.05, inflation: 0.03,
+    pension: 3000, scenario: 'base', note: '',
+  })
   planDialog.value = true
 }
 async function savePlan() {
   try {
-    const res = await createRetirementPlan(planForm)
+    const res = planForm.id
+      ? await updateRetirementPlan(planForm.id, planForm)
+      : await createRetirementPlan(planForm)
     planDialog.value = false
-    plans.value = [res.data, ...plans.value]
+    if (planForm.id) {
+      plans.value = plans.value.map((p) => (p.id === res.data.id ? res.data : p))
+    } else {
+      plans.value = [res.data, ...plans.value]
+    }
     await selectPlan(res.data)
     NKMessage.success('已保存并模拟')
   } catch (e: any) { NKMessage.error(e.message) }
@@ -565,6 +585,7 @@ onMounted(loadAll)
 .asset-check { display: flex; align-items: center; gap: 8px; font-size: $nk-font-size-sm; color: $nk-color-neutral-600; }
 .asset-plan { display: flex; justify-content: space-between; gap: 8px; padding: 10px; border: 1px solid $nk-color-neutral-100; border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
 .asset-plan--active { border-color: $nk-color-primary-500; background: rgba(22, 119, 255, 0.04); }
+.asset-plan__right { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .asset-retire { display: flex; flex-direction: column; gap: 8px; }
 .asset-svg { width: 100%; height: 180px; background: $nk-color-neutral-50; border-radius: 8px; }
 @media (max-width: 900px) {
