@@ -1,0 +1,546 @@
+<template>
+  <div class="food-page">
+    <div class="food-header">
+      <div>
+        <h2 class="food-title">美食管理</h2>
+        <div class="food-subtitle">团购外卖 · 今日推荐 · 低价日历 · 储值 · 菜谱</div>
+      </div>
+      <div class="food-actions">
+        <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
+      </div>
+    </div>
+
+    <NkTabs v-model="activeTab" :items="tabs" />
+
+    <NkLoading v-if="loading" />
+
+    <template v-else>
+      <!-- 今日推荐 -->
+      <div v-if="activeTab === 'today'">
+        <div class="food-toolbar">
+          <NkSelect v-model="todayDayPart" :options="dayPartOptions" placeholder="餐段" clearable size="sm" style="width: 140px" @change="loadToday" />
+          <NkInput v-model="todayDate" placeholder="2026-11-29" size="sm" style="width: 150px" @change="loadToday" />
+          <NkButton size="sm" @click="loadToday">推荐</NkButton>
+        </div>
+        <div v-if="today.length === 0" class="food-empty"><NkEmpty description="今天没有符合条件的优惠" /></div>
+        <div v-else class="food-rec-grid">
+          <NkCard v-for="o in today" :key="o.id" class="food-rec-card">
+            <div class="food-rec-card__head">
+              <strong>{{ o.title }}</strong>
+              <NkTag size="sm" type="success">{{ o.rating?.toFixed(1) }}</NkTag>
+            </div>
+            <div class="food-muted">{{ o.merchant_name }} · {{ o.branch_name || '全部门店' }}</div>
+            <div class="food-rec-card__price"><span>¥{{ o.price }}</span><del v-if="o.original_price">¥{{ o.original_price }}</del></div>
+            <div class="food-inline">
+              <NkTag size="sm">{{ channelLabel(o.channel) }}</NkTag>
+              <NkTag size="sm" type="info">{{ o.platform }}</NkTag>
+            </div>
+            <div class="food-muted">未来可用：{{ (o.next_dates || []).join('、') || '-' }}</div>
+            <a v-if="o.purchase_url" :href="o.purchase_url" target="_blank" rel="noopener noreferrer" class="food-link">购买链接</a>
+          </NkCard>
+        </div>
+      </div>
+
+      <!-- 低价日历 -->
+      <div v-else-if="activeTab === 'calendar'">
+        <div class="food-toolbar">
+          <NkInput v-model="calendarFrom" placeholder="开始 YYYY-MM-DD" size="sm" style="width: 160px" />
+          <NkInput v-model="calendarTo" placeholder="结束 YYYY-MM-DD" size="sm" style="width: 160px" />
+          <NkButton size="sm" @click="loadCalendar">查询</NkButton>
+        </div>
+        <div class="food-calendar">
+          <div v-for="d in calendar" :key="d.date" class="food-day" :class="{ 'food-day--empty': !d.available }">
+            <div class="food-day__date">{{ d.date.slice(5) }}</div>
+            <div class="food-day__week">周{{ ['一','二','三','四','五','六','日'][d.weekday - 1] }}</div>
+            <template v-if="d.available">
+              <div class="food-day__price">¥{{ d.price }}</div>
+              <div class="food-day__title">{{ d.title }}</div>
+              <div class="food-muted">{{ d.merchant }}</div>
+              <div class="food-day__platform">{{ d.platform }}</div>
+            </template>
+            <div v-else class="food-muted">无可用</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 店铺 -->
+      <div v-else-if="activeTab === 'merchants'">
+        <div class="food-toolbar">
+          <NkInput v-model="merchantKeyword" size="sm" placeholder="搜索店铺" clearable @keyup.enter="loadMerchants" />
+          <NkButton size="sm" @click="loadMerchants">搜索</NkButton>
+          <div class="food-spacer" />
+          <NkButton size="sm" type="primary" @click="openMerchant()">新建店铺</NkButton>
+        </div>
+        <NkCard>
+          <table class="food-table">
+            <thead><tr><th>店铺</th><th>分类</th><th>评分</th><th>优缺点</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr v-for="m in merchants" :key="m.id">
+                <td>{{ m.name }}<div class="food-muted">{{ m.address_default }}</div></td>
+                <td>{{ m.category || '-' }}</td>
+                <td><NkTag size="sm">{{ m.rating?.toFixed(1) }}</NkTag></td>
+                <td>
+                  <NkTag v-for="p in m.pros || []" :key="p" size="sm" type="success" style="margin: 1px 4px 1px 0">{{ p }}</NkTag>
+                  <NkTag v-for="c in m.cons || []" :key="c" size="sm" type="danger" style="margin: 1px 4px 1px 0">{{ c }}</NkTag>
+                </td>
+                <td>
+                  <NkButton size="sm" variant="ghost" @click="openBranch(m)">添加分店</NkButton>
+                  <NkButton size="sm" variant="ghost" @click="openMerchant(m)">编辑</NkButton>
+                  <NkButton size="sm" variant="ghost" type="danger" @click="removeMerchant(m)">删除</NkButton>
+                </td>
+              </tr>
+              <tr v-if="merchants.length === 0"><td colspan="5" class="food-empty"><NkEmpty description="暂无店铺" /></td></tr>
+            </tbody>
+          </table>
+        </NkCard>
+      </div>
+
+      <!-- 优惠 -->
+      <div v-else-if="activeTab === 'offers'">
+        <div class="food-toolbar">
+          <NkInput v-model="offerKeyword" size="sm" placeholder="搜索优惠" clearable @keyup.enter="loadOffers" />
+          <NkSelect v-model="offerChannel" :options="channelOptions" placeholder="渠道" clearable size="sm" style="width: 130px" @change="loadOffers" />
+          <NkSelect v-model="offerDayPart" :options="dayPartOptions" placeholder="餐段" clearable size="sm" style="width: 130px" @change="loadOffers" />
+          <NkButton size="sm" @click="loadOffers">查询</NkButton>
+          <div class="food-spacer" />
+          <NkButton size="sm" type="primary" @click="openOffer()">新建优惠</NkButton>
+        </div>
+        <NkCard>
+          <table class="food-table">
+            <thead><tr><th>优惠</th><th>店铺</th><th>渠道</th><th>价格</th><th>规则</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr v-for="o in offers" :key="o.id">
+                <td>{{ o.title }}<div class="food-muted">{{ o.platform }}</div></td>
+                <td>{{ o.merchant_name }}<div class="food-muted">{{ o.branch_name || '全部门店' }}</div></td>
+                <td><NkTag size="sm">{{ channelLabel(o.channel) }}</NkTag></td>
+                <td><strong>¥{{ o.price }}</strong><div v-if="o.original_price" class="food-muted"><del>¥{{ o.original_price }}</del></div></td>
+                <td class="food-rules">{{ ruleText(o) }}</td>
+                <td><NkButton size="sm" variant="ghost" type="danger" @click="removeOffer(o)">删除</NkButton></td>
+              </tr>
+              <tr v-if="offers.length === 0"><td colspan="6" class="food-empty"><NkEmpty description="暂无优惠" /></td></tr>
+            </tbody>
+          </table>
+          <div class="food-pagination"><NkPagination v-model="offerPage" :total="offerTotal" :page-size="20" @change="loadOffers" /></div>
+        </NkCard>
+      </div>
+
+      <!-- 储值 -->
+      <div v-else-if="activeTab === 'stored'">
+        <div class="food-toolbar">
+          <div class="food-spacer" />
+          <NkButton size="sm" type="primary" @click="openStored()">新建储值卡</NkButton>
+        </div>
+        <div class="food-rec-grid">
+          <NkCard v-for="s in storedValues" :key="s.id" class="food-stored-card">
+            <div class="food-rec-card__head"><strong>{{ s.card_name }}</strong><NkTag size="sm">{{ s.status }}</NkTag></div>
+            <div class="food-muted">{{ s.merchant_name }} · {{ s.branch_name || '全部门店' }}</div>
+            <div class="food-stored-card__balance">{{ s.currency }} {{ s.balance }}</div>
+            <div class="food-muted">本金 {{ s.principal }} · 赠送 {{ s.bonus }}</div>
+            <div class="food-inline" style="margin-top: 8px">
+              <NkButton size="sm" @click="openTxn(s)">充值/消费</NkButton>
+              <NkButton size="sm" variant="ghost" @click="loadTxns(s)">流水</NkButton>
+            </div>
+          </NkCard>
+        </div>
+        <NkCard v-if="txns.length" class="food-txns">
+          <div class="food-card-title">流水</div>
+          <div v-for="t in txns" :key="t.id" class="food-list-row">
+            <span>{{ dateTime(t.occurred_at) }} · {{ txnLabel(t.txn_type) }}</span>
+            <span>{{ t.amount }} → 余额 {{ t.balance_after }}</span>
+          </div>
+        </NkCard>
+      </div>
+
+      <!-- 菜谱 -->
+      <div v-else-if="activeTab === 'recipes'">
+        <div class="food-toolbar">
+          <NkInput v-model="recipeKeyword" size="sm" placeholder="搜索菜谱" clearable @keyup.enter="loadRecipes" />
+          <NkButton size="sm" @click="loadRecipes">搜索</NkButton>
+          <div class="food-spacer" />
+          <NkButton size="sm" type="primary" @click="openRecipe()">新建菜谱</NkButton>
+        </div>
+        <div class="food-rec-grid">
+          <NkCard v-for="r in recipes" :key="r.id" class="food-recipe-card">
+            <div class="food-rec-card__head">
+              <strong>{{ r.name }}</strong>
+              <NkTag size="sm" :type="r.status === 'published' ? 'success' : 'neutral'">{{ r.status }}</NkTag>
+            </div>
+            <div class="food-muted">{{ r.description || '暂无描述' }}</div>
+            <div class="food-recipe-card__meta">基准份数 {{ r.base_servings }} · 耗时 {{ formatDuration(r.total_duration_seconds) }} · 成本 ¥{{ r.total_cost }}</div>
+            <div class="food-muted">v{{ r.version_no }} {{ r.is_template ? ' · 模板' : '' }}</div>
+            <div class="food-inline" style="margin-top: 8px">
+              <NkButton size="sm" @click="$router.push(`/modules/zzz/food/recipes/${r.id}/builder`)">打开构建器</NkButton>
+              <NkButton size="sm" variant="ghost" type="danger" @click="removeRecipe(r)">删除</NkButton>
+            </div>
+          </NkCard>
+        </div>
+      </div>
+    </template>
+
+    <!-- 店铺弹窗 -->
+    <NkDialog v-model:visible="merchantDialog" :title="merchantForm.id ? '编辑店铺' : '新建店铺'" :width="500">
+      <div class="food-form">
+        <NkInput v-model="merchantForm.name" placeholder="店铺名称" />
+        <NkInput v-model="merchantForm.category" placeholder="分类" />
+        <NkInput v-model.number="merchantForm.rating" type="number" placeholder="评分 0-5" />
+        <NkInput v-model="merchantForm.address_default" placeholder="默认地址" />
+        <NkInput v-model="merchantPros" placeholder="优点，逗号分隔" />
+        <NkInput v-model="merchantCons" placeholder="缺点，逗号分隔" />
+      </div>
+      <template #footer><NkButton size="sm" type="primary" @click="saveMerchant">保存</NkButton></template>
+    </NkDialog>
+
+    <!-- 分店弹窗 -->
+    <NkDialog v-model:visible="branchDialog" title="添加分店" :width="500">
+      <div class="food-form">
+        <NkInput v-model="branchForm.name" placeholder="分店名称" />
+        <NkInput v-model="branchForm.province" placeholder="省" />
+        <NkInput v-model="branchForm.city" placeholder="市" />
+        <NkInput v-model="branchForm.district" placeholder="区" />
+        <NkInput v-model="branchForm.address" placeholder="地址" />
+        <NkInput v-model.number="branchForm.lat" type="number" placeholder="纬度" />
+        <NkInput v-model.number="branchForm.lng" type="number" placeholder="经度" />
+      </div>
+      <template #footer><NkButton size="sm" type="primary" @click="saveBranch">保存</NkButton></template>
+    </NkDialog>
+
+    <!-- 优惠弹窗 -->
+    <NkDialog v-model:visible="offerDialog" title="新建优惠" :width="560">
+      <div class="food-form">
+        <NkSelect v-model="offerForm.merchant_id" :options="merchantOptions" placeholder="店铺" filterable />
+        <NkInput v-model="offerForm.title" placeholder="优惠标题" />
+        <NkInput v-model="offerForm.platform" placeholder="平台，如美团" />
+        <NkInput v-model.number="offerForm.price" type="number" placeholder="团购价" />
+        <NkInput v-model.number="offerForm.original_price" type="number" placeholder="原价" />
+        <NkSelect v-model="offerForm.channel" :options="channelOptions" />
+        <NkInput v-model="offerForm.valid_from" placeholder="有效期开始 YYYY-MM-DD" />
+        <NkInput v-model="offerForm.valid_to" placeholder="有效期结束 YYYY-MM-DD" />
+        <NkSelect v-model="offerRule.weekday" :options="weekdayOptions" multiple placeholder="周几" />
+        <NkSelect v-model="offerRule.day_part" :options="dayPartOptions" multiple placeholder="餐段" />
+        <NkSelect v-model="offerRule.day_scope" :options="dayScopeOptions" />
+      </div>
+      <template #footer><NkButton size="sm" type="primary" @click="saveOffer">保存</NkButton></template>
+    </NkDialog>
+
+    <!-- 储值弹窗 -->
+    <NkDialog v-model:visible="storedDialog" title="新建储值卡" :width="500">
+      <div class="food-form">
+        <NkSelect v-model="storedForm.merchant_id" :options="merchantOptions" placeholder="店铺" filterable />
+        <NkInput v-model="storedForm.card_name" placeholder="卡名称" />
+        <NkInput v-model.number="storedForm.principal" type="number" placeholder="本金" />
+        <NkInput v-model.number="storedForm.bonus" type="number" placeholder="赠送" />
+        <NkInput v-model="storedForm.currency" placeholder="币种 CNY" />
+        <NkInput v-model="storedForm.expire_at" placeholder="有效期 YYYY-MM-DD" />
+      </div>
+      <template #footer><NkButton size="sm" type="primary" @click="saveStored">保存</NkButton></template>
+    </NkDialog>
+
+    <!-- 储值流水弹窗 -->
+    <NkDialog v-model:visible="txnDialog" title="储值操作" :width="460">
+      <div class="food-form">
+        <NkSelect v-model="txnForm.txn_type" :options="txnTypeOptions" />
+        <NkInput v-model.number="txnForm.amount" type="number" placeholder="金额" />
+        <NkInput v-model="txnForm.note" placeholder="备注" />
+      </div>
+      <template #footer><NkButton size="sm" type="primary" @click="saveTxn">提交</NkButton></template>
+    </NkDialog>
+
+    <!-- 菜谱弹窗 -->
+    <NkDialog v-model:visible="recipeDialog" title="新建菜谱" :width="460">
+      <div class="food-form">
+        <NkInput v-model="recipeForm.name" placeholder="菜谱名称" />
+        <NkInput v-model.number="recipeForm.base_servings" type="number" placeholder="基准份数" />
+        <NkInput v-model="recipeForm.description" placeholder="描述" />
+      </div>
+      <template #footer><NkButton size="sm" type="primary" @click="saveRecipe">保存</NkButton></template>
+    </NkDialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { NKMessage } from '@nkui/vue'
+import {
+  createFoodBranch, createFoodMerchant, createFoodOffer, createFoodRecipe,
+  createStoredValue, createStoredValueTxn, deleteFoodMerchant, deleteFoodOffer,
+  deleteFoodRecipe, listFoodMerchants, listFoodOffers, listFoodRecipes,
+  listStoredValues, listStoredValueTxns, lowPriceCalendar, todayRecommendations,
+  updateFoodMerchant,
+} from '@/api/food'
+import type {
+  CalendarDay, FoodBranch, FoodMerchant, FoodOffer, FoodRecipe, StoredValue, StoredValueTxn,
+} from '@/types/food'
+
+const tabs = [
+  { label: '今日推荐', value: 'today' },
+  { label: '低价日历', value: 'calendar' },
+  { label: '店铺', value: 'merchants' },
+  { label: '优惠', value: 'offers' },
+  { label: '储值', value: 'stored' },
+  { label: '菜谱', value: 'recipes' },
+]
+const activeTab = ref('today')
+const loading = ref(false)
+const today = ref<FoodOffer[]>([])
+const todayDayPart = ref('')
+const todayDate = ref(new Date().toISOString().slice(0, 10))
+const calendar = ref<CalendarDay[]>([])
+const calendarFrom = ref(new Date().toISOString().slice(0, 10))
+const calendarTo = ref(new Date(Date.now() + 29 * 86400000).toISOString().slice(0, 10))
+const merchants = ref<FoodMerchant[]>([])
+const merchantKeyword = ref('')
+const offers = ref<FoodOffer[]>([])
+const offerKeyword = ref('')
+const offerChannel = ref('')
+const offerDayPart = ref('')
+const offerPage = ref(1)
+const offerTotal = ref(0)
+const storedValues = ref<StoredValue[]>([])
+const txns = ref<StoredValueTxn[]>([])
+const recipes = ref<FoodRecipe[]>([])
+const recipeKeyword = ref('')
+
+const dayPartOptions = [
+  { label: '早餐', value: 'breakfast' }, { label: '午餐', value: 'lunch' },
+  { label: '晚餐', value: 'dinner' }, { label: '夜宵', value: 'late_night' },
+]
+const channelOptions = [
+  { label: '团购', value: 'groupbuy' }, { label: '外卖', value: 'delivery' }, { label: '到店', value: 'dinein' },
+]
+const dayScopeOptions = [
+  { label: '不限', value: 'any' }, { label: '工作日', value: 'workday' },
+  { label: '周末', value: 'weekend' }, { label: '节假日', value: 'holiday' },
+]
+const weekdayOptions = [1, 2, 3, 4, 5, 6, 7].map((v) => ({ label: `周${['一','二','三','四','五','六','日'][v - 1]}`, value: v }))
+const txnTypeOptions = [
+  { label: '充值', value: 'recharge' }, { label: '消费', value: 'consume' },
+  { label: '退款', value: 'refund' }, { label: '退卡', value: 'withdraw' }, { label: '调整', value: 'adjust' },
+]
+const merchantOptions = computed(() => merchants.value.map((m) => ({ label: m.name, value: m.id })))
+
+const merchantDialog = ref(false)
+const branchDialog = ref(false)
+const offerDialog = ref(false)
+const storedDialog = ref(false)
+const txnDialog = ref(false)
+const recipeDialog = ref(false)
+const merchantForm = reactive<any>({ id: 0, name: '', category: '', rating: 0, address_default: '' })
+const merchantPros = ref('')
+const merchantCons = ref('')
+const branchForm = reactive<any>({ merchant_id: 0, name: '', province: '', city: '', district: '', address: '', lat: null, lng: null })
+const offerForm = reactive<any>({ merchant_id: null, title: '', platform: '', price: 0, original_price: 0, channel: 'groupbuy', valid_from: '', valid_to: '' })
+const offerRule = reactive<any>({ weekday: [1,2,3,4,5], day_part: ['lunch','dinner'], day_scope: 'workday' })
+const storedForm = reactive<any>({ merchant_id: null, card_name: '', principal: 0, bonus: 0, currency: 'CNY', expire_at: '' })
+const txnForm = reactive<any>({ txn_type: 'consume', amount: 0, note: '' })
+const txnCardID = ref(0)
+const recipeForm = reactive<any>({ name: '', base_servings: 1, description: '' })
+
+async function loadAll() {
+  loading.value = true
+  try {
+    await Promise.all([loadMerchants(), loadToday(), loadCalendar(), loadOffers(), loadStored(), loadRecipes()])
+  } catch (e: any) {
+    NKMessage.error(e.message || '加载美食失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadToday() {
+  try {
+    today.value = (await todayRecommendations({ date: todayDate.value, day_part: todayDayPart.value })).data || []
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function loadCalendar() {
+  try {
+    calendar.value = (await lowPriceCalendar({ from: calendarFrom.value, to: calendarTo.value })).data || []
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function loadMerchants() {
+  try {
+    const res = await listFoodMerchants({ keyword: merchantKeyword.value, page_size: 100 })
+    merchants.value = res.data.items || []
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function loadOffers() {
+  try {
+    const res = await listFoodOffers({
+      page: offerPage.value, page_size: 20, keyword: offerKeyword.value,
+      channel: offerChannel.value, day_part: offerDayPart.value,
+    })
+    offers.value = res.data.items || []
+    offerTotal.value = res.data.total || 0
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function loadStored() {
+  try { storedValues.value = (await listStoredValues()).data || [] } catch (e: any) { NKMessage.error(e.message) }
+}
+async function loadRecipes() {
+  try {
+    const res = await listFoodRecipes({ keyword: recipeKeyword.value, page_size: 100 })
+    recipes.value = res.data.items || []
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+
+function openMerchant(m?: FoodMerchant) {
+  Object.assign(merchantForm, m ? { ...m } : { id: 0, name: '', category: '', rating: 0, address_default: '' })
+  merchantPros.value = (m?.pros || []).join(',')
+  merchantCons.value = (m?.cons || []).join(',')
+  merchantDialog.value = true
+}
+async function saveMerchant() {
+  const payload = {
+    ...merchantForm,
+    pros: merchantPros.value.split(',').map((s) => s.trim()).filter(Boolean),
+    cons: merchantCons.value.split(',').map((s) => s.trim()).filter(Boolean),
+  }
+  try {
+    if (merchantForm.id) await updateFoodMerchant(merchantForm.id, payload)
+    else await createFoodMerchant(payload)
+    merchantDialog.value = false
+    await loadMerchants()
+    NKMessage.success('已保存')
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function removeMerchant(m: FoodMerchant) {
+  if (!confirm(`删除店铺 ${m.name}？`)) return
+  try { await deleteFoodMerchant(m.id); await loadMerchants() } catch (e: any) { NKMessage.error(e.message) }
+}
+function openBranch(m: FoodMerchant) {
+  Object.assign(branchForm, { merchant_id: m.id, name: m.name + ' 分店', province: '', city: '', district: '', address: '', lat: null, lng: null })
+  branchDialog.value = true
+}
+async function saveBranch() {
+  try {
+    await createFoodBranch(branchForm)
+    branchDialog.value = false
+    NKMessage.success('分店已添加')
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+function openOffer() {
+  Object.assign(offerForm, { merchant_id: merchants.value[0]?.id || null, title: '', platform: '', price: 0, original_price: 0, channel: 'groupbuy', valid_from: '', valid_to: '' })
+  Object.assign(offerRule, { weekday: [1,2,3,4,5], day_part: ['lunch','dinner'], day_scope: 'workday' })
+  offerDialog.value = true
+}
+async function saveOffer() {
+  if (!offerForm.merchant_id || !offerForm.title) { NKMessage.error('请选择店铺并填写标题'); return }
+  try {
+    await createFoodOffer({ ...offerForm, rules: [offerRule] })
+    offerDialog.value = false
+    await loadOffers()
+    NKMessage.success('优惠已保存')
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function removeOffer(o: FoodOffer) {
+  if (!confirm(`删除优惠 ${o.title}？`)) return
+  try { await deleteFoodOffer(o.id); await loadOffers() } catch (e: any) { NKMessage.error(e.message) }
+}
+function openStored() {
+  Object.assign(storedForm, { merchant_id: merchants.value[0]?.id || null, card_name: '', principal: 0, bonus: 0, currency: 'CNY', expire_at: '' })
+  storedDialog.value = true
+}
+async function saveStored() {
+  if (!storedForm.merchant_id || !storedForm.card_name) { NKMessage.error('请选择店铺并填写卡名称'); return }
+  try {
+    await createStoredValue(storedForm)
+    storedDialog.value = false
+    await loadStored()
+    NKMessage.success('储值卡已保存')
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function loadTxns(s: StoredValue) {
+  try { txns.value = (await listStoredValueTxns(s.id)).data || [] } catch (e: any) { NKMessage.error(e.message) }
+}
+function openTxn(s: StoredValue) {
+  txnCardID.value = s.id
+  Object.assign(txnForm, { txn_type: 'consume', amount: 0, note: '' })
+  txnDialog.value = true
+}
+async function saveTxn() {
+  try {
+    await createStoredValueTxn(txnCardID.value, txnForm)
+    txnDialog.value = false
+    await loadStored()
+    NKMessage.success('已提交')
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+function openRecipe() {
+  Object.assign(recipeForm, { name: '', base_servings: 1, description: '' })
+  recipeDialog.value = true
+}
+async function saveRecipe() {
+  if (!recipeForm.name) { NKMessage.error('菜谱名称不能为空'); return }
+  try {
+    await createFoodRecipe(recipeForm)
+    recipeDialog.value = false
+    await loadRecipes()
+    NKMessage.success('菜谱已保存')
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function removeRecipe(r: FoodRecipe) {
+  if (!confirm(`删除菜谱 ${r.name}？`)) return
+  try { await deleteFoodRecipe(r.id); await loadRecipes() } catch (e: any) { NKMessage.error(e.message) }
+}
+
+function ruleText(o: FoodOffer): string {
+  const r = o.rules?.[0]
+  if (!r) return '不限'
+  const weekdays = (r.weekday || []).map((v) => `周${['一','二','三','四','五','六','日'][v - 1]}`).join('、')
+  const parts = (r.day_part || []).map((v) => dayPartOptions.find((x) => x.value === v)?.label || v).join('、')
+  const scope = dayScopeOptions.find((x) => x.value === r.day_scope)?.label || r.day_scope
+  return [weekdays || '每天', parts, scope].filter(Boolean).join(' · ')
+}
+function channelLabel(v: string) { return channelOptions.find((x) => x.value === v)?.label || v }
+function txnLabel(v: string) { return txnTypeOptions.find((x) => x.value === v)?.label || v }
+function formatDuration(sec: number) {
+  if (!sec) return '0 分钟'
+  const h = Math.floor(sec / 3600)
+  const m = Math.round((sec % 3600) / 60)
+  return h ? `${h} 小时 ${m} 分钟` : `${m} 分钟`
+}
+function dateTime(v?: string) { return v ? v.replace('T', ' ').slice(0, 16) : '-' }
+
+onMounted(loadAll)
+</script>
+
+<style lang="scss" scoped>
+.food-page { display: flex; flex-direction: column; gap: 16px; }
+.food-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.food-title { margin: 0; font-size: $nk-font-size-xl; font-weight: $nk-font-weight-semibold; color: $nk-color-neutral-900; }
+.food-subtitle { margin-top: 4px; color: $nk-color-neutral-500; font-size: $nk-font-size-sm; }
+.food-actions { display: flex; gap: 8px; }
+.food-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.food-spacer { flex: 1; }
+.food-muted { color: $nk-color-neutral-500; font-size: 12px; }
+.food-inline { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.food-link { color: $nk-color-primary-600; font-size: 12px; }
+.food-empty { text-align: center; padding: 30px 0; }
+.food-rec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.food-rec-card, .food-stored-card, .food-recipe-card { padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+.food-rec-card__head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.food-rec-card__price { font-size: 18px; font-weight: $nk-font-weight-bold; color: #cf1322; }
+.food-rec-card__price del { margin-left: 8px; font-size: 12px; color: $nk-color-neutral-400; font-weight: normal; }
+.food-stored-card__balance { font-size: 22px; font-weight: $nk-font-weight-bold; color: $nk-color-primary-600; }
+.food-recipe-card__meta { font-size: 12px; color: $nk-color-neutral-600; }
+.food-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.food-day { min-height: 130px; padding: 10px; border: 1px solid $nk-color-neutral-100; border-radius: 8px; background: #fff; display: flex; flex-direction: column; gap: 4px; }
+.food-day--empty { background: $nk-color-neutral-50; opacity: 0.7; }
+.food-day__date { font-weight: $nk-font-weight-semibold; }
+.food-day__week { color: $nk-color-neutral-500; font-size: 12px; }
+.food-day__price { color: #cf1322; font-weight: $nk-font-weight-bold; font-size: 18px; }
+.food-day__title { font-size: 12px; color: $nk-color-neutral-700; }
+.food-day__platform { font-size: 11px; color: $nk-color-neutral-500; }
+.food-table { width: 100%; border-collapse: collapse; font-size: $nk-font-size-sm; }
+.food-table th, .food-table td { padding: 10px 8px; border-bottom: 1px solid $nk-color-neutral-100; text-align: left; vertical-align: top; }
+.food-table th { color: $nk-color-neutral-500; font-weight: $nk-font-weight-medium; white-space: nowrap; }
+.food-rules { max-width: 220px; color: $nk-color-neutral-600; font-size: 12px; }
+.food-pagination { display: flex; justify-content: flex-end; margin-top: 12px; }
+.food-txns { margin-top: 12px; padding: 14px; }
+.food-card-title { font-weight: $nk-font-weight-semibold; margin-bottom: 8px; }
+.food-list-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed $nk-color-neutral-100; font-size: 12px; }
+.food-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) {
+  .food-calendar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .food-form { grid-template-columns: 1fr; }
+}
+</style>

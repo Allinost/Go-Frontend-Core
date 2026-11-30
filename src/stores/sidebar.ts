@@ -10,7 +10,7 @@ import type {
 
 const STORAGE_KEY = 'go_admin_sidebar_config_v1'
 const DEFAULT_KEY = 'go_admin_sidebar_default_v1'
-const CONFIG_VERSION = 2
+const CONFIG_VERSION = 4
 export const OTHER_GROUP_ID = 'other'
 
 function item(
@@ -52,6 +52,8 @@ function defaultConfig(): SidebarConfig {
         items: [
           item('/modules/zzz/developmentmanager', '项目开发管理', '/modules/zzz/developmentmanager'),
           item('/modules/zzz/ia', '投资分析', '/modules/zzz/ia'),
+          item('/modules/zzz/asset', '资产管理', '/modules/zzz/asset'),
+          item('/modules/zzz/food', '美食管理', '/modules/zzz/food'),
           item('/modules/zzz/goodser', 'Goodser', '/modules/zzz/goodser'),
           item('/modules/zzz/integration', '集成管理', '/modules/zzz/integration'),
           item('/modules/zzz/shopchecker/products', 'ShopChecker', '/modules/zzz/shopchecker/products'),

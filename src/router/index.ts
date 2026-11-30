@@ -73,6 +73,24 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '投资分析' },
       },
       {
+        path: 'modules/zzz/asset',
+        name: 'Asset',
+        component: () => import('@/views/modules/zzz/asset/index.vue'),
+        meta: { title: '资产管理' },
+      },
+      {
+        path: 'modules/zzz/food',
+        name: 'Food',
+        component: () => import('@/views/modules/zzz/food/index.vue'),
+        meta: { title: '美食管理' },
+      },
+      {
+        path: 'modules/zzz/food/recipes/:id/builder',
+        name: 'RecipeBuilder',
+        component: () => import('@/views/modules/zzz/food/RecipeBuilderView.vue'),
+        meta: { title: '菜谱构建器', parent: '/modules/zzz/food' },
+      },
+      {
         path: 'modules/zzz/goodser',
         name: 'Goodser',
         component: () => import('@/views/modules/zzz/goodser/index.vue'),

@@ -54,6 +54,15 @@ src/
 - 构建时默认值通过 Docker build args 注入：`VITE_API_BASE_URL` / `VITE_APP_TITLE` / `VITE_INTRANET_HOST` / `VITE_EASYTIER_HOST`；CI 从仓库 Variables 读取，未配置时使用代码兜底
 
 ## 已接入模块
+- `asset`（资产管理）：`/modules/zzz/asset`
+  - API 封装：`src/api/asset.ts`
+  - 页面：`src/views/modules/zzz/asset/index.vue`
+  - 总览/账户/条目/流水/账单/退休曲线
+- `food`（美食管理）：`/modules/zzz/food`
+  - API 封装：`src/api/food.ts`
+  - 页面：`src/views/modules/zzz/food/index.vue`
+  - 今日推荐/低价日历/店铺/优惠/储值/菜谱列表
+  - 菜谱构建器：`/modules/zzz/food/recipes/:id/builder`，AntV X6 画布，保存/发布/版本/恢复
 - `developmentManager`（项目开发管理）：`/modules/zzz/developmentmanager`
   - API 封装：`src/api/developmentManager.ts`
   - 类型：`src/types/developmentManager.ts`

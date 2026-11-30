@@ -1,0 +1,230 @@
+export interface PaginatedResp<T> {
+  items: T[]
+  has_more: boolean
+  total: number
+}
+
+export interface AssetCategory {
+  id: number
+  parent_id?: number | null
+  kind: string
+  name: string
+  sort_order: number
+  color: string
+  include_in_stats: boolean
+  deleted: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface AssetAccount {
+  id: number
+  name: string
+  account_type: string
+  institution: string
+  currency: string
+  last4: string
+  balance: number
+  available_balance?: number | null
+  credit_limit?: number | null
+  bill_day?: number | null
+  repay_day?: number | null
+  include_in_assets: boolean
+  liquidity_class: string
+  ia_account_id?: number | null
+  status: string
+  note: string
+  deleted: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface AssetItem {
+  id: number
+  category_id?: number | null
+  name: string
+  item_type: string
+  account_id?: number | null
+  vendor: string
+  amount: number
+  balance: number
+  cycle: string
+  next_renew_at?: string | null
+  expire_at?: string | null
+  auto_renew: boolean
+  include_in_assets: boolean
+  liquidity_class: string
+  source_type: string
+  source_ref: string
+  note: string
+  deleted: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface AssetLedger {
+  id: number
+  account_id?: number | null
+  item_id?: number | null
+  entry_type: string
+  category_id?: number | null
+  amount: number
+  currency: string
+  occurred_at: string
+  source: string
+  external_id: string
+  note: string
+  created_at: string
+}
+
+export interface LiquidityStat {
+  class: string
+  amount: number
+}
+
+export interface CategoryStat {
+  key: string
+  name: string
+  amount: number
+}
+
+export interface CurrencyStat {
+  currency: string
+  amount: number
+  in_cny: number
+}
+
+export interface AssetOverview {
+  total_assets: number
+  total_liabilities: number
+  net_worth: number
+  by_liquidity: LiquidityStat[]
+  by_account_type: CategoryStat[]
+  by_currency: CurrencyStat[]
+  missing_fx?: string[]
+}
+
+export interface BillCategory {
+  category_id?: number
+  name: string
+  entry_type?: string
+  amount: number
+}
+
+export interface BillSummary {
+  period: string
+  income: number
+  expense: number
+  balance: number
+  by_category: BillCategory[]
+  category_rollup?: BillCategory[]
+  by_source: BillCategory[]
+}
+
+export interface TrendPoint {
+  period: string
+  total_assets: number
+  total_liabilities: number
+  net_worth: number
+  income: number
+  expense: number
+  net: number
+}
+
+export interface ChartTrend {
+  months: number
+  points: TrendPoint[]
+}
+
+export interface RetirementPlan {
+  id: number
+  name: string
+  current_age: number
+  retire_age: number
+  net_worth: number
+  monthly_expense: number
+  monthly_saving: number
+  expected_return: number
+  inflation: number
+  pension: number
+  scenario: string
+  note: string
+  created_at: string
+  updated_at: string
+}
+
+export interface RetirementPoint {
+  age: number
+  assets: number
+  annual_expense: number
+  annual_pension: number
+  net_withdrawal: number
+  sustainable: boolean
+}
+
+export interface RetirementSimulation {
+  plan_id?: number
+  name: string
+  current_age: number
+  retire_age: number
+  life_expectancy: number
+  target_amount: number
+  assets_at_retirement: number
+  gap: number
+  sustainable_years: number
+  curve: RetirementPoint[]
+  warnings?: string[]
+}
+
+export interface UpsertAccountPayload {
+  name: string
+  account_type: string
+  institution?: string
+  currency?: string
+  balance?: number
+  include_in_assets?: boolean
+  liquidity_class?: string
+  note?: string
+}
+
+export interface UpsertItemPayload {
+  name: string
+  item_type: string
+  category_id?: number | null
+  account_id?: number | null
+  vendor?: string
+  amount?: number
+  balance?: number
+  cycle?: string
+  next_renew_at?: string
+  expire_at?: string
+  auto_renew?: boolean
+  include_in_assets?: boolean
+  liquidity_class?: string
+  note?: string
+}
+
+export interface UpsertLedgerPayload {
+  account_id?: number | null
+  entry_type: string
+  category_id?: number | null
+  amount: number
+  currency?: string
+  occurred_at?: string
+  source?: string
+  note?: string
+}
+
+export interface UpsertRetirementPlanPayload {
+  name: string
+  current_age: number
+  retire_age: number
+  net_worth: number
+  monthly_expense: number
+  monthly_saving: number
+  expected_return: number
+  inflation: number
+  pension: number
+  scenario?: string
+  note?: string
+}

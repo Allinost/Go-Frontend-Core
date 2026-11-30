@@ -1,0 +1,575 @@
+<template>
+  <div class="asset-page">
+    <div class="asset-header">
+      <div>
+        <h2 class="asset-title">资产管理</h2>
+        <div class="asset-subtitle">账户 · 储值续费 · 收支账单 · 资产统计 · 提前退休</div>
+      </div>
+      <div class="asset-actions">
+        <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
+        <NkButton size="sm" @click="snapshot">生成快照</NkButton>
+      </div>
+    </div>
+
+    <div class="asset-stats">
+      <NkCard class="asset-stat">
+        <div class="asset-stat__label">总资产</div>
+        <div class="asset-stat__value">{{ money(overview?.total_assets) }}</div>
+      </NkCard>
+      <NkCard class="asset-stat">
+        <div class="asset-stat__label">总负债</div>
+        <div class="asset-stat__value asset-stat__value--danger">{{ money(overview?.total_liabilities) }}</div>
+      </NkCard>
+      <NkCard class="asset-stat">
+        <div class="asset-stat__label">净资产</div>
+        <div class="asset-stat__value asset-stat__value--primary">{{ money(overview?.net_worth) }}</div>
+      </NkCard>
+      <NkCard class="asset-stat">
+        <div class="asset-stat__label">账户 / 条目</div>
+        <div class="asset-stat__value">{{ accounts.length }} / {{ items.length }}</div>
+      </NkCard>
+    </div>
+
+    <NkTabs v-model="activeTab" :items="tabs" />
+
+    <NkLoading v-if="loading" />
+
+    <template v-else>
+      <!-- 总览 -->
+      <div v-if="activeTab === 'overview'" class="asset-grid">
+        <NkCard class="asset-card">
+          <div class="asset-card__title">流动性</div>
+          <div v-for="row in overview?.by_liquidity || []" :key="row.class" class="asset-bar-row">
+            <span class="asset-bar-row__label">{{ liquidityLabel(row.class) }}</span>
+            <div class="asset-bar"><span :style="{ width: barWidth(row.amount, overview?.total_assets || 0) }" /></div>
+            <span class="asset-bar-row__value">{{ money(row.amount) }}</span>
+          </div>
+        </NkCard>
+
+        <NkCard class="asset-card">
+          <div class="asset-card__title">账户类型</div>
+          <div v-for="row in overview?.by_account_type || []" :key="row.key" class="asset-bar-row">
+            <span class="asset-bar-row__label">{{ row.name || row.key }}</span>
+            <div class="asset-bar"><span :style="{ width: barWidth(row.amount, overview?.total_assets || 0) }" /></div>
+            <span class="asset-bar-row__value">{{ money(row.amount) }}</span>
+          </div>
+        </NkCard>
+
+        <NkCard class="asset-card">
+          <div class="asset-card__title">币种</div>
+          <div v-for="row in overview?.by_currency || []" :key="row.currency" class="asset-currency-row">
+            <span>{{ row.currency }}</span>
+            <span>{{ money(row.amount) }} → {{ money(row.in_cny) }} CNY</span>
+          </div>
+          <div v-if="overview?.missing_fx?.length" class="asset-warn">缺少汇率：{{ overview?.missing_fx?.join('、') }}</div>
+        </NkCard>
+
+        <NkCard class="asset-card asset-card--wide">
+          <div class="asset-card__title">近 12 个月趋势</div>
+          <div class="asset-trend">
+            <div v-for="p in trend?.points || []" :key="p.period" class="asset-trend__item">
+              <div class="asset-trend__bars">
+                <span class="asset-trend__bar asset-trend__bar--asset" :style="{ height: trendHeight(p.net_worth) }" :title="`净资产 ${money(p.net_worth)}`" />
+                <span class="asset-trend__bar asset-trend__bar--expense" :style="{ height: trendHeight(p.expense) }" :title="`支出 ${money(p.expense)}`" />
+              </div>
+              <div class="asset-trend__label">{{ p.period.slice(5) }}</div>
+            </div>
+          </div>
+          <div class="asset-legend"><span class="asset-legend__asset" /> 净资产 <span class="asset-legend__expense" /> 支出</div>
+        </NkCard>
+      </div>
+
+      <!-- 账户 -->
+      <div v-else-if="activeTab === 'accounts'">
+        <div class="asset-toolbar">
+          <NkInput v-model="accountKeyword" size="sm" placeholder="搜索账户" clearable @keyup.enter="loadAccounts" />
+          <NkButton size="sm" @click="loadAccounts">搜索</NkButton>
+          <div class="asset-toolbar__spacer" />
+          <NkButton size="sm" type="primary" @click="openAccount()">新建账户</NkButton>
+        </div>
+        <NkCard>
+          <div class="asset-table-wrap">
+            <table class="asset-table">
+              <thead><tr><th>名称</th><th>类型</th><th>币种</th><th>余额</th><th>计入</th><th>流动性</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr v-for="a in accounts" :key="a.id">
+                  <td>{{ a.name }}<div class="asset-muted">{{ a.institution }}</div></td>
+                  <td><NkTag size="sm">{{ accountTypeLabel(a.account_type) }}</NkTag></td>
+                  <td>{{ a.currency }}</td>
+                  <td>{{ money(a.balance) }}</td>
+                  <td>{{ a.include_in_assets ? '是' : '否' }}</td>
+                  <td>{{ liquidityLabel(a.liquidity_class) }}</td>
+                  <td><NkButton size="sm" variant="ghost" @click="openAccount(a)">编辑</NkButton><NkButton size="sm" variant="ghost" type="danger" @click="removeAccount(a)">删除</NkButton></td>
+                </tr>
+                <tr v-if="accounts.length === 0"><td colspan="7" class="asset-empty"><NkEmpty description="暂无账户" /></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </NkCard>
+      </div>
+
+      <!-- 条目 -->
+      <div v-else-if="activeTab === 'items'">
+        <div class="asset-toolbar">
+          <NkInput v-model="itemKeyword" size="sm" placeholder="搜索条目" clearable @keyup.enter="loadItems" />
+          <NkButton size="sm" @click="loadItems">搜索</NkButton>
+          <div class="asset-toolbar__spacer" />
+          <NkButton size="sm" type="primary" @click="openItem()">新建条目</NkButton>
+        </div>
+        <NkCard>
+          <div class="asset-table-wrap">
+            <table class="asset-table">
+              <thead><tr><th>名称</th><th>类型</th><th>供应商</th><th>金额</th><th>余额</th><th>周期</th><th>下次续费</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr v-for="i in items" :key="i.id">
+                  <td>{{ i.name }}</td>
+                  <td><NkTag size="sm">{{ itemTypeLabel(i.item_type) }}</NkTag></td>
+                  <td>{{ i.vendor || '-' }}</td>
+                  <td>{{ money(i.amount) }}</td>
+                  <td>{{ money(i.balance) }}</td>
+                  <td>{{ i.cycle }}</td>
+                  <td>{{ i.next_renew_at ? dateOnly(i.next_renew_at) : '-' }}</td>
+                  <td><NkButton size="sm" variant="ghost" @click="openItem(i)">编辑</NkButton><NkButton size="sm" variant="ghost" type="danger" @click="removeItem(i)">删除</NkButton></td>
+                </tr>
+                <tr v-if="items.length === 0"><td colspan="8" class="asset-empty"><NkEmpty description="暂无条目" /></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </NkCard>
+      </div>
+
+      <!-- 流水 -->
+      <div v-else-if="activeTab === 'ledger'">
+        <div class="asset-toolbar">
+          <NkInput v-model="ledgerMonth" size="sm" placeholder="2026-11" style="width: 120px" @change="loadLedger" />
+          <NkButton size="sm" @click="loadLedger">查询</NkButton>
+          <div class="asset-toolbar__spacer" />
+          <NkButton size="sm" type="primary" @click="openLedger()">记一笔</NkButton>
+        </div>
+        <NkCard>
+          <div class="asset-table-wrap">
+            <table class="asset-table">
+              <thead><tr><th>时间</th><th>类型</th><th>金额</th><th>分类</th><th>来源</th><th>备注</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr v-for="l in ledger" :key="l.id">
+                  <td>{{ dateTime(l.occurred_at) }}</td>
+                  <td><NkTag size="sm" :type="l.entry_type === 'income' ? 'success' : 'danger'">{{ entryLabel(l.entry_type) }}</NkTag></td>
+                  <td>{{ money(l.amount) }}</td>
+                  <td>{{ categoryName(l.category_id) }}</td>
+                  <td>{{ l.source }}</td>
+                  <td>{{ l.note }}</td>
+                  <td><NkButton size="sm" variant="ghost" type="danger" @click="removeLedger(l)">删除</NkButton></td>
+                </tr>
+                <tr v-if="ledger.length === 0"><td colspan="7" class="asset-empty"><NkEmpty description="暂无流水" /></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="asset-pagination"><NkPagination v-model="ledgerPage" :total="ledgerTotal" :page-size="20" @change="loadLedger" /></div>
+        </NkCard>
+      </div>
+
+      <!-- 账单 -->
+      <div v-else-if="activeTab === 'bills'" class="asset-grid">
+        <NkCard class="asset-card asset-card--wide">
+          <div class="asset-card__title">月度账单 {{ bill?.period }}</div>
+          <div class="asset-bill-stats">
+            <div><span>收入</span><strong>{{ money(bill?.income) }}</strong></div>
+            <div><span>支出</span><strong class="asset-danger">{{ money(bill?.expense) }}</strong></div>
+            <div><span>结余</span><strong>{{ money(bill?.balance) }}</strong></div>
+          </div>
+          <div class="asset-bill-grid">
+            <div>
+              <div class="asset-muted">直接分类</div>
+              <div v-for="row in bill?.by_category || []" :key="row.entry_type + row.name" class="asset-list-row">
+                <span>{{ row.name }}</span><span>{{ money(row.amount) }}</span>
+              </div>
+            </div>
+            <div>
+              <div class="asset-muted">父级汇总</div>
+              <div v-for="row in bill?.category_rollup || []" :key="row.entry_type + row.name" class="asset-list-row">
+                <span>{{ row.name }}</span><span>{{ money(row.amount) }}</span>
+              </div>
+            </div>
+          </div>
+        </NkCard>
+        <NkCard class="asset-card">
+          <div class="asset-card__title">来源</div>
+          <div v-for="row in bill?.by_source || []" :key="row.entry_type + row.name" class="asset-list-row">
+            <span>{{ row.name }}</span><span>{{ money(row.amount) }}</span>
+          </div>
+        </NkCard>
+      </div>
+
+      <!-- 退休 -->
+      <div v-else-if="activeTab === 'retirement'" class="asset-grid">
+        <NkCard class="asset-card">
+          <div class="asset-card__title">退休方案</div>
+          <div v-for="p in plans" :key="p.id" class="asset-plan" :class="{ 'asset-plan--active': sim?.plan_id === p.id }" @click="selectPlan(p)">
+            <div><strong>{{ p.name }}</strong><div class="asset-muted">{{ p.current_age }} → {{ p.retire_age }} 岁</div></div>
+            <div class="asset-muted">{{ money(p.net_worth) }}</div>
+          </div>
+          <NkButton size="sm" style="margin-top: 12px" @click="openPlan()">新建方案</NkButton>
+        </NkCard>
+        <NkCard class="asset-card asset-card--wide">
+          <div class="asset-card__title">曲线</div>
+          <div v-if="sim" class="asset-retire">
+            <div class="asset-bill-stats">
+              <div><span>退休时资产</span><strong>{{ money(sim.assets_at_retirement) }}</strong></div>
+              <div><span>目标资产</span><strong>{{ money(sim.target_amount) }}</strong></div>
+              <div><span>缺口</span><strong :class="sim.gap < 0 ? 'asset-danger' : ''">{{ money(sim.gap) }}</strong></div>
+              <div><span>可支撑</span><strong>{{ sim.sustainable_years }} 年</strong></div>
+            </div>
+            <svg class="asset-svg" viewBox="0 0 600 180" preserveAspectRatio="none">
+              <polyline :points="retirePoints" fill="none" stroke="var(--nk-color-primary-500, #1677ff)" stroke-width="2" />
+            </svg>
+            <div v-for="w in sim.warnings || []" :key="w" class="asset-warn">{{ w }}</div>
+          </div>
+          <NkEmpty v-else description="选择方案查看曲线" />
+        </NkCard>
+      </div>
+    </template>
+
+    <!-- 账户弹窗 -->
+    <NkDialog v-model:visible="accountDialog" :title="accountForm.id ? '编辑账户' : '新建账户'" :width="520">
+      <div class="asset-form">
+        <NkInput v-model="accountForm.name" placeholder="账户名称" />
+        <NkSelect v-model="accountForm.account_type" :options="accountTypeOptions" />
+        <NkInput v-model="accountForm.institution" placeholder="机构" />
+        <NkSelect v-model="accountForm.currency" :options="currencyOptions" />
+        <NkInput v-model.number="accountForm.balance" type="number" placeholder="余额" />
+        <NkSelect v-model="accountForm.liquidity_class" :options="liquidityOptions" />
+        <label class="asset-check"><NkSwitch v-model="accountForm.include_in_assets" size="sm" /> 计入资产</label>
+        <NkInput v-model="accountForm.note" placeholder="备注" />
+      </div>
+      <template #footer><NkButton size="sm" type="primary" @click="saveAccount">保存</NkButton></template>
+    </NkDialog>
+
+    <!-- 条目弹窗 -->
+    <NkDialog v-model:visible="itemDialog" :title="itemForm.id ? '编辑条目' : '新建条目'" :width="520">
+      <div class="asset-form">
+        <NkInput v-model="itemForm.name" placeholder="条目名称" />
+        <NkSelect v-model="itemForm.item_type" :options="itemTypeOptions" />
+        <NkInput v-model="itemForm.vendor" placeholder="供应商" />
+        <NkInput v-model.number="itemForm.amount" type="number" placeholder="金额" />
+        <NkInput v-model.number="itemForm.balance" type="number" placeholder="余额" />
+        <NkSelect v-model="itemForm.cycle" :options="cycleOptions" />
+        <NkInput v-model="itemForm.next_renew_at" placeholder="下次续费 YYYY-MM-DD" />
+        <NkInput v-model="itemForm.note" placeholder="备注" />
+      </div>
+      <template #footer><NkButton size="sm" type="primary" @click="saveItem">保存</NkButton></template>
+    </NkDialog>
+
+    <!-- 流水弹窗 -->
+    <NkDialog v-model:visible="ledgerDialog" title="记一笔" :width="480">
+      <div class="asset-form">
+        <NkSelect v-model="ledgerForm.entry_type" :options="entryOptions" />
+        <NkInput v-model.number="ledgerForm.amount" type="number" placeholder="金额" />
+        <NkSelect v-model="ledgerForm.category_id" :options="categoryOptions" clearable placeholder="分类" />
+        <NkInput v-model="ledgerForm.occurred_at" placeholder="YYYY-MM-DD HH:mm:ss" />
+        <NkInput v-model="ledgerForm.note" placeholder="备注" />
+      </div>
+      <template #footer><NkButton size="sm" type="primary" @click="saveLedger">保存</NkButton></template>
+    </NkDialog>
+
+    <!-- 退休弹窗 -->
+    <NkDialog v-model:visible="planDialog" title="新建退休方案" :width="520">
+      <div class="asset-form">
+        <NkInput v-model="planForm.name" placeholder="方案名称" />
+        <NkInput v-model.number="planForm.current_age" type="number" placeholder="当前年龄" />
+        <NkInput v-model.number="planForm.retire_age" type="number" placeholder="退休年龄" />
+        <NkInput v-model.number="planForm.net_worth" type="number" placeholder="当前净资产" />
+        <NkInput v-model.number="planForm.monthly_expense" type="number" placeholder="月支出" />
+        <NkInput v-model.number="planForm.monthly_saving" type="number" placeholder="月储蓄" />
+        <NkInput v-model.number="planForm.expected_return" type="number" placeholder="预期收益率 0.05" />
+        <NkInput v-model.number="planForm.inflation" type="number" placeholder="通胀率 0.03" />
+        <NkInput v-model.number="planForm.pension" type="number" placeholder="月养老金" />
+      </div>
+      <template #footer><NkButton size="sm" type="primary" @click="savePlan">保存并模拟</NkButton></template>
+    </NkDialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { NKMessage } from '@nkui/vue'
+import {
+  createAssetAccount, createAssetItem, createAssetLedger, createRetirementPlan,
+  deleteAssetAccount, deleteAssetItem, deleteAssetLedger, deleteRetirementPlan,
+  generateSnapshot, getAssetOverview, getChartTrend, getMonthlyBill,
+  listAssetAccounts, listAssetCategories, listAssetItems, listAssetLedger,
+  listRetirementPlans, simulateRetirementPlan, updateAssetAccount, updateAssetItem,
+} from '@/api/asset'
+import type {
+  AssetAccount, AssetCategory, AssetItem, AssetLedger, AssetOverview, BillSummary,
+  ChartTrend, RetirementPlan, RetirementSimulation,
+} from '@/types/asset'
+
+const tabs = [
+  { label: '总览', value: 'overview' },
+  { label: '账户', value: 'accounts' },
+  { label: '条目', value: 'items' },
+  { label: '流水', value: 'ledger' },
+  { label: '账单', value: 'bills' },
+  { label: '退休', value: 'retirement' },
+]
+const activeTab = ref('overview')
+const loading = ref(false)
+const overview = ref<AssetOverview | null>(null)
+const accounts = ref<AssetAccount[]>([])
+const items = ref<AssetItem[]>([])
+const categories = ref<AssetCategory[]>([])
+const ledger = ref<AssetLedger[]>([])
+const ledgerTotal = ref(0)
+const ledgerPage = ref(1)
+const ledgerMonth = ref(new Date().toISOString().slice(0, 7))
+const accountKeyword = ref('')
+const itemKeyword = ref('')
+const bill = ref<BillSummary | null>(null)
+const trend = ref<ChartTrend | null>(null)
+const plans = ref<RetirementPlan[]>([])
+const sim = ref<RetirementSimulation | null>(null)
+
+const accountTypeOptions = [
+  { label: '银行卡', value: 'bank_card' }, { label: '信用卡', value: 'credit_card' },
+  { label: '现金', value: 'cash' }, { label: '投资', value: 'investment' },
+  { label: '储值', value: 'stored_value' }, { label: '其他', value: 'other' },
+]
+const liquidityOptions = [
+  { label: '流动性', value: 'liquid' }, { label: '短期活钱', value: 'short_term' },
+  { label: '长线投资', value: 'long_term' }, { label: '固定资产', value: 'fixed' },
+  { label: '负债', value: 'liability' },
+]
+const currencyOptions = [{ label: 'CNY', value: 'CNY' }, { label: 'USD', value: 'USD' }]
+const itemTypeOptions = [
+  { label: '储值', value: 'stored_value' }, { label: '续费', value: 'renewal' }, { label: '固定资产', value: 'fixed' },
+]
+const cycleOptions = [
+  { label: '每月', value: 'monthly' }, { label: '每季', value: 'quarterly' },
+  { label: '每年', value: 'yearly' }, { label: '一次', value: 'once' },
+]
+const entryOptions = [
+  { label: '收入', value: 'income' }, { label: '支出', value: 'expense' },
+  { label: '转账', value: 'transfer' }, { label: '调整', value: 'revalue' },
+  { label: '费用', value: 'fee' }, { label: '利息', value: 'interest' },
+]
+const categoryOptions = computed(() => categories.value.map((c) => ({ label: `${c.name} (${c.kind})`, value: c.id })))
+
+const accountDialog = ref(false)
+const itemDialog = ref(false)
+const ledgerDialog = ref(false)
+const planDialog = ref(false)
+const accountForm = reactive<any>({ id: 0, name: '', account_type: 'bank_card', institution: '', currency: 'CNY', balance: 0, include_in_assets: true, liquidity_class: 'liquid', note: '' })
+const itemForm = reactive<any>({ id: 0, name: '', item_type: 'stored_value', vendor: '', amount: 0, balance: 0, cycle: 'monthly', next_renew_at: '', note: '' })
+const ledgerForm = reactive<any>({ entry_type: 'expense', amount: 0, category_id: null, occurred_at: '', note: '' })
+const planForm = reactive<any>({ name: '基准方案', current_age: 30, retire_age: 60, net_worth: 1000000, monthly_expense: 8000, monthly_saving: 10000, expected_return: 0.05, inflation: 0.03, pension: 3000 })
+
+async function loadAll() {
+  loading.value = true
+  try {
+    const [ov, acc, it, cat, pl] = await Promise.all([
+      getAssetOverview(), listAssetAccounts(), listAssetItems(), listAssetCategories(), listRetirementPlans(),
+    ])
+    overview.value = ov.data
+    accounts.value = acc.data || []
+    items.value = it.data || []
+    categories.value = cat.data || []
+    plans.value = pl.data || []
+    await Promise.all([loadLedger(), loadBill(), loadTrend()])
+  } catch (e: any) {
+    NKMessage.error(e.message || '加载资产失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadAccounts() {
+  try { accounts.value = (await listAssetAccounts({ keyword: accountKeyword.value })).data || [] } catch (e: any) { NKMessage.error(e.message) }
+}
+async function loadItems() {
+  try { items.value = (await listAssetItems({ keyword: itemKeyword.value })).data || [] } catch (e: any) { NKMessage.error(e.message) }
+}
+async function loadLedger() {
+  try {
+    const [year, month] = ledgerMonth.value.split('-').map(Number)
+    const from = `${ledgerMonth.value}-01`
+    const to = new Date(year, month, 0).toISOString().slice(0, 10)
+    const res = await listAssetLedger({ page: ledgerPage.value, page_size: 20, from, to })
+    ledger.value = res.data.items || []
+    ledgerTotal.value = res.data.total || 0
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function loadBill() {
+  try {
+    const [year, month] = ledgerMonth.value.split('-').map(Number)
+    bill.value = (await getMonthlyBill(year, month)).data
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function loadTrend() {
+  try { trend.value = (await getChartTrend(12)).data } catch (e: any) { NKMessage.error(e.message) }
+}
+
+function openAccount(a?: AssetAccount) {
+  Object.assign(accountForm, a ? { ...a } : { id: 0, name: '', account_type: 'bank_card', institution: '', currency: 'CNY', balance: 0, include_in_assets: true, liquidity_class: 'liquid', note: '' })
+  accountDialog.value = true
+}
+async function saveAccount() {
+  try {
+    if (accountForm.id) await updateAssetAccount(accountForm.id, accountForm)
+    else await createAssetAccount(accountForm)
+    accountDialog.value = false
+    await loadAll()
+    NKMessage.success('已保存')
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function removeAccount(a: AssetAccount) {
+  if (!confirm(`删除账户 ${a.name}？`)) return
+  try { await deleteAssetAccount(a.id); await loadAll() } catch (e: any) { NKMessage.error(e.message) }
+}
+
+function openItem(i?: AssetItem) {
+  Object.assign(itemForm, i ? { ...i } : { id: 0, name: '', item_type: 'stored_value', vendor: '', amount: 0, balance: 0, cycle: 'monthly', next_renew_at: '', note: '' })
+  itemDialog.value = true
+}
+async function saveItem() {
+  try {
+    if (itemForm.id) await updateAssetItem(itemForm.id, itemForm)
+    else await createAssetItem(itemForm)
+    itemDialog.value = false
+    await loadAll()
+    NKMessage.success('已保存')
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function removeItem(i: AssetItem) {
+  if (!confirm(`删除条目 ${i.name}？`)) return
+  try { await deleteAssetItem(i.id); await loadAll() } catch (e: any) { NKMessage.error(e.message) }
+}
+
+function openLedger() {
+  Object.assign(ledgerForm, { entry_type: 'expense', amount: 0, category_id: null, occurred_at: `${ledgerMonth.value}-01 12:00:00`, note: '' })
+  ledgerDialog.value = true
+}
+async function saveLedger() {
+  try {
+    await createAssetLedger(ledgerForm)
+    ledgerDialog.value = false
+    await loadAll()
+    NKMessage.success('已记录')
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function removeLedger(l: AssetLedger) {
+  if (!confirm('删除这条流水？')) return
+  try { await deleteAssetLedger(l.id); await loadAll() } catch (e: any) { NKMessage.error(e.message) }
+}
+
+function openPlan() {
+  Object.assign(planForm, { name: '基准方案', current_age: 30, retire_age: 60, net_worth: 1000000, monthly_expense: 8000, monthly_saving: 10000, expected_return: 0.05, inflation: 0.03, pension: 3000 })
+  planDialog.value = true
+}
+async function savePlan() {
+  try {
+    const res = await createRetirementPlan(planForm)
+    planDialog.value = false
+    plans.value = [res.data, ...plans.value]
+    await selectPlan(res.data)
+    NKMessage.success('已保存并模拟')
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function selectPlan(p: RetirementPlan) {
+  try { sim.value = (await simulateRetirementPlan(p.id)).data } catch (e: any) { NKMessage.error(e.message) }
+}
+async function removePlan(p: RetirementPlan) {
+  if (!confirm(`删除方案 ${p.name}？`)) return
+  try { await deleteRetirementPlan(p.id); plans.value = plans.value.filter((x) => x.id !== p.id); if (sim.value?.plan_id === p.id) sim.value = null } catch (e: any) { NKMessage.error(e.message) }
+}
+
+async function snapshot() {
+  try { await generateSnapshot(); NKMessage.success('快照已生成'); await loadTrend() } catch (e: any) { NKMessage.error(e.message) }
+}
+
+const retirePoints = computed(() => {
+  if (!sim.value?.curve?.length) return ''
+  const curve = sim.value.curve
+  const max = Math.max(...curve.map((p) => Math.max(0, p.assets)), 1)
+  return curve.map((p, i) => `${(i / Math.max(1, curve.length - 1)) * 600},${180 - (Math.max(0, p.assets) / max) * 170}`).join(' ')
+})
+
+function money(v?: number | null) {
+  if (v == null) return '-'
+  return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(v)
+}
+function dateOnly(v?: string | null) { return v ? v.slice(0, 10) : '-' }
+function dateTime(v?: string) { return v ? v.replace('T', ' ').slice(0, 16) : '-' }
+function barWidth(value: number, max: number) { return `${Math.min(100, max > 0 ? (value / max) * 100 : 0)}%` }
+function trendHeight(value: number) {
+  const max = Math.max(...(trend.value?.points || []).map((p) => Math.max(p.net_worth, p.expense)), 1)
+  return `${Math.max(2, (Math.max(0, value) / max) * 100)}%`
+}
+function liquidityLabel(v: string) { return ({ liquid: '流动性', short_term: '短期活钱', long_term: '长线投资', fixed: '固定资产', liability: '负债' } as Record<string, string>)[v] || v }
+function accountTypeLabel(v: string) { return ({ bank_card: '银行卡', credit_card: '信用卡', cash: '现金', investment: '投资', stored_value: '储值', other: '其他' } as Record<string, string>)[v] || v }
+function itemTypeLabel(v: string) { return ({ stored_value: '储值', renewal: '续费', fixed: '固定资产' } as Record<string, string>)[v] || v }
+function entryLabel(v: string) { return ({ income: '收入', expense: '支出', transfer: '转账', revalue: '调整', fee: '费用', interest: '利息' } as Record<string, string>)[v] || v }
+function categoryName(id?: number | null) { return categories.value.find((c) => c.id === id)?.name || '-' }
+
+onMounted(loadAll)
+</script>
+
+<style lang="scss" scoped>
+.asset-page { display: flex; flex-direction: column; gap: 16px; }
+.asset-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.asset-title { margin: 0; font-size: $nk-font-size-xl; font-weight: $nk-font-weight-semibold; color: $nk-color-neutral-900; }
+.asset-subtitle { margin-top: 4px; color: $nk-color-neutral-500; font-size: $nk-font-size-sm; }
+.asset-actions { display: flex; gap: 8px; }
+.asset-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.asset-stat { padding: 14px; }
+.asset-stat__label { color: $nk-color-neutral-500; font-size: $nk-font-size-sm; }
+.asset-stat__value { margin-top: 6px; font-size: 24px; font-weight: $nk-font-weight-bold; color: $nk-color-neutral-900; }
+.asset-stat__value--primary { color: $nk-color-primary-600; }
+.asset-stat__value--danger, .asset-danger { color: #cf1322; }
+.asset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.asset-card { padding: 14px; }
+.asset-card--wide { grid-column: 1 / -1; }
+.asset-card__title { margin-bottom: 12px; font-weight: $nk-font-weight-semibold; color: $nk-color-neutral-800; }
+.asset-bar-row { display: grid; grid-template-columns: 90px 1fr 100px; gap: 8px; align-items: center; margin: 8px 0; font-size: $nk-font-size-sm; }
+.asset-bar-row__label { color: $nk-color-neutral-600; }
+.asset-bar-row__value { text-align: right; }
+.asset-bar { height: 8px; border-radius: 999px; background: $nk-color-neutral-100; overflow: hidden; }
+.asset-bar span { display: block; height: 100%; border-radius: 999px; background: $nk-color-primary-500; }
+.asset-currency-row, .asset-list-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed $nk-color-neutral-100; font-size: $nk-font-size-sm; }
+.asset-warn { margin-top: 8px; color: #d46b08; font-size: $nk-font-size-sm; }
+.asset-trend { display: flex; align-items: flex-end; gap: 6px; height: 140px; padding-top: 8px; }
+.asset-trend__item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+.asset-trend__bars { display: flex; align-items: flex-end; gap: 2px; width: 100%; height: 110px; }
+.asset-trend__bar { flex: 1; border-radius: 3px 3px 0 0; min-height: 2px; }
+.asset-trend__bar--asset { background: $nk-color-primary-500; }
+.asset-trend__bar--expense { background: #ffa39e; }
+.asset-trend__label { font-size: 11px; color: $nk-color-neutral-500; }
+.asset-legend { display: flex; gap: 12px; align-items: center; margin-top: 8px; color: $nk-color-neutral-500; font-size: $nk-font-size-sm; }
+.asset-legend__asset, .asset-legend__expense { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
+.asset-legend__asset { background: $nk-color-primary-500; }
+.asset-legend__expense { background: #ffa39e; margin-left: 8px; }
+.asset-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.asset-toolbar__spacer { flex: 1; }
+.asset-table-wrap { overflow-x: auto; }
+.asset-table { width: 100%; border-collapse: collapse; font-size: $nk-font-size-sm; }
+.asset-table th, .asset-table td { padding: 10px 8px; border-bottom: 1px solid $nk-color-neutral-100; text-align: left; vertical-align: top; }
+.asset-table th { color: $nk-color-neutral-500; font-weight: $nk-font-weight-medium; white-space: nowrap; }
+.asset-muted { color: $nk-color-neutral-500; font-size: 12px; margin-top: 2px; }
+.asset-empty { text-align: center; padding: 30px 0; }
+.asset-pagination { margin-top: 12px; display: flex; justify-content: flex-end; }
+.asset-bill-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.asset-bill-stats > div { padding: 10px; border-radius: 8px; background: $nk-color-neutral-50; display: flex; flex-direction: column; gap: 4px; }
+.asset-bill-stats span { color: $nk-color-neutral-500; font-size: 12px; }
+.asset-bill-stats strong { font-size: 18px; }
+.asset-bill-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.asset-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.asset-check { display: flex; align-items: center; gap: 8px; font-size: $nk-font-size-sm; color: $nk-color-neutral-600; }
+.asset-plan { display: flex; justify-content: space-between; gap: 8px; padding: 10px; border: 1px solid $nk-color-neutral-100; border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
+.asset-plan--active { border-color: $nk-color-primary-500; background: rgba(22, 119, 255, 0.04); }
+.asset-retire { display: flex; flex-direction: column; gap: 8px; }
+.asset-svg { width: 100%; height: 180px; background: $nk-color-neutral-50; border-radius: 8px; }
+@media (max-width: 900px) {
+  .asset-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .asset-grid, .asset-bill-grid { grid-template-columns: 1fr; }
+  .asset-form { grid-template-columns: 1fr; }
+}
+</style>
