@@ -237,6 +237,14 @@ export interface RecipeItem {
   note: string
 }
 
+export interface RecipeScale {
+  recipe_id: number
+  base_servings: number
+  target_servings: number
+  items: RecipeItem[]
+  total_cost: number
+}
+
 export interface RecipeGraph {
   recipe: FoodRecipe
   nodes: RecipeNode[]

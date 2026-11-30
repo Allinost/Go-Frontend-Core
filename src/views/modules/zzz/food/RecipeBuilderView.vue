@@ -11,6 +11,7 @@
         </div>
       </div>
       <div class="rb-actions">
+        <NkSelect v-model="targetServings" :options="servingOptions" size="sm" style="width: 100px" @change="openScale" />
         <NkButton size="sm" variant="ghost" :loading="saving" @click="save">保存</NkButton>
         <NkButton size="sm" variant="ghost" @click="validateGraph">校验</NkButton>
         <NkButton size="sm" variant="ghost" @click="openVersions">版本 v{{ recipe?.version_no || 1 }}</NkButton>
@@ -59,7 +60,11 @@
         <template v-else-if="selectedNode.node_type === 'subrecipe'">
           <NkSelect v-model="nodeForm.ref_id" :options="recipeOptions" size="sm" placeholder="子菜谱" filterable />
         </template>
-        <NkButton size="sm" type="primary" @click="applyNode">应用</NkButton>
+        <div class="rb-inline">
+          <NkButton size="sm" type="primary" @click="applyNode">应用</NkButton>
+          <NkButton size="sm" variant="ghost" @click="duplicateNode">复制</NkButton>
+          <NkButton size="sm" variant="ghost" type="danger" @click="deleteNode">删除</NkButton>
+        </div>
       </aside>
 
       <aside v-else-if="selectedEdge" class="rb-panel">
@@ -109,6 +114,26 @@
       <template #footer><NkButton size="sm" type="primary" @click="addSubrecipe">添加</NkButton></template>
     </NkDialog>
 
+    <!-- 份量换算 -->
+    <NkDialog v-model:visible="scaleDialog" title="份量换算" :width="560">
+      <div class="rb-muted" style="margin-bottom: 8px">
+        基准 {{ scaleData?.base_servings }} 人份 → {{ scaleData?.target_servings }} 人份，
+        总成本 ¥{{ scaleData?.total_cost ?? 0 }}
+      </div>
+      <table class="rb-table">
+        <thead><tr><th>食材/调料</th><th>用量</th><th>单价</th><th>成本</th></tr></thead>
+        <tbody>
+          <tr v-for="i in scaleData?.items || []" :key="i.id || i.item_id">
+            <td>{{ itemName(i.item_id) }}</td>
+            <td>{{ i.quantity }} {{ i.unit }}</td>
+            <td>¥{{ i.price }}</td>
+            <td>¥{{ (i.quantity * i.price).toFixed(2) }}</td>
+          </tr>
+          <tr v-if="!scaleData?.items?.length"><td colspan="4" class="rb-muted">暂无用量数据</td></tr>
+        </tbody>
+      </table>
+    </NkDialog>
+
     <!-- 发布 -->
     <NkDialog v-model:visible="publishDialog" title="发布菜谱" :width="460">
       <div class="rb-form">
@@ -142,13 +167,13 @@ import { Selection } from '@antv/x6-plugin-selection'
 import '@antv/x6/es/index.css'
 import { NKMessage } from '@nkui/vue'
 import {
-  getRecipeGraph, listFoodItems, listFoodRecipes, listRecipeVersions,
+  getRecipeGraph, getRecipeScale, listFoodItems, listFoodRecipes, listRecipeVersions,
   listUtensils, listUtensilFunctions, publishRecipe, restoreRecipeVersion,
   saveRecipeGraph,
 } from '@/api/food'
 import type {
   FoodItem, FoodRecipe, FoodUtensil, FoodUtensilFunction,
-  RecipeEdge, RecipeGraph, RecipeItem, RecipeNode, RecipeVersion,
+  RecipeEdge, RecipeGraph, RecipeItem, RecipeNode, RecipeScale, RecipeVersion,
 } from '@/types/food'
 
 const route = useRoute()
@@ -177,6 +202,13 @@ const versionDialog = ref(false)
 const publishDialog = ref(false)
 const publishNote = ref('')
 const validationErrors = ref<string[]>([])
+const scaleDialog = ref(false)
+const scaleData = ref<RecipeScale | null>(null)
+const targetServings = ref(2)
+const servingOptions = [
+  { label: '1 人份', value: 1 }, { label: '2 人份', value: 2 }, { label: '3 人份', value: 3 },
+  { label: '4 人份', value: 4 }, { label: '6 人份', value: 6 }, { label: '8 人份', value: 8 },
+]
 const selectedNode = ref<RecipeNode | null>(null)
 type BuilderEdge = Omit<RecipeEdge, 'id'> & { id?: string }
 const selectedEdge = ref<BuilderEdge | null>(null)
@@ -409,6 +441,61 @@ function removeSelectedEdge() {
   selectedEdge.value = null
 }
 
+function duplicateNode() {
+  const n = selectedNode.value
+  if (!n) return
+  if (n.node_type === 'start' || n.node_type === 'end') {
+    NKMessage.warning('起点/终点不能复制')
+    return
+  }
+  const key = `${n.node_type}_${Date.now()}`
+  const copy: RecipeNode = {
+    ...n,
+    id: undefined,
+    recipe_id: undefined,
+    node_key: key,
+    x: n.x + 40,
+    y: n.y + 40,
+    config: { ...(n.config || {}) },
+  }
+  nodes.value.push(copy)
+  const sourceItem = items.value.find((i) => i.node_key === n.node_key)
+  if (sourceItem) {
+    items.value.push({ ...sourceItem, id: undefined, recipe_id: undefined, node_key: key, node_id: null })
+  }
+  selectedNode.value = copy
+  renderGraph()
+  NKMessage.success('节点已复制，记得保存')
+}
+
+function deleteNode() {
+  const n = selectedNode.value
+  if (!n) return
+  if (n.node_type === 'start' || n.node_type === 'end') {
+    NKMessage.warning('起点/终点不能删除')
+    return
+  }
+  nodes.value = nodes.value.filter((x) => x.node_key !== n.node_key)
+  edges.value = edges.value.filter((e) => e.from_node_key !== n.node_key && e.to_node_key !== n.node_key)
+  items.value = items.value.filter((i) => i.node_key !== n.node_key)
+  selectedNode.value = null
+  renderGraph()
+  NKMessage.success('节点已删除，记得保存')
+}
+
+async function openScale() {
+  try {
+    scaleData.value = (await getRecipeScale(recipeID, targetServings.value)).data
+    scaleDialog.value = true
+  } catch (e: any) {
+    NKMessage.error(e.message || '份量换算失败')
+  }
+}
+
+function itemName(id: number) {
+  return foodItems.value.find((i) => i.id === id)?.name || `#${id}`
+}
+
 function nextPosition() {
   const n = nodes.value.length
   return { x: 80 + (n % 4) * 220, y: 80 + Math.floor(n / 4) * 130 }
@@ -621,6 +708,7 @@ async function load() {
     ])
     graphData.value = g.data
     recipe.value = g.data.recipe
+    targetServings.value = g.data.recipe.base_servings || 1
     nodes.value = g.data.nodes || []
     edges.value = g.data.edges || []
     items.value = g.data.items || []
@@ -678,5 +766,8 @@ onBeforeUnmount(() => { x6Graph?.dispose(); x6Graph = null })
 .rb-dot--sub { background: #fff7e6; border: 1px solid #fa8c16; }
 .rb-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .rb-version { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px dashed $nk-color-neutral-100; }
+.rb-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.rb-table th, .rb-table td { padding: 8px 6px; border-bottom: 1px solid $nk-color-neutral-100; text-align: left; }
+.rb-table th { color: $nk-color-neutral-500; font-weight: 500; }
 @media (max-width: 800px) { .rb-form { grid-template-columns: 1fr; } }
 </style>

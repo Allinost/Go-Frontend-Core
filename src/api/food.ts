@@ -20,6 +20,7 @@ import type {
   RecipeGraph,
   RecipeItem,
   RecipeNode,
+  RecipeScale,
   RecipeVersion,
   StoredValue,
   StoredValueTxn,
@@ -137,6 +138,10 @@ export function createFoodRecipe(data: FoodRecipePayload): Promise<ApiResponse<F
 
 export function deleteFoodRecipe(id: number): Promise<ApiResponse<void>> {
   return deleteResponse(`/zzz-food/recipes/${id}`)
+}
+
+export function getRecipeScale(id: number, targetServings: number): Promise<ApiResponse<RecipeScale>> {
+  return getResponse(`/zzz-food/recipes/${id}/scale`, { target_servings: targetServings })
 }
 
 export function getRecipeGraph(id: number): Promise<ApiResponse<RecipeGraph>> {
