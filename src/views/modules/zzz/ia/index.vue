@@ -196,7 +196,7 @@ watch(
   padding: 10px 8px;
   border: 1px solid $nk-color-neutral-100;
   border-radius: 10px;
-  background: #fff;
+  background: $nk-color-neutral-0;
   position: sticky;
   top: 12px;
 
