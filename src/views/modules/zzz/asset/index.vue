@@ -37,346 +37,16 @@
 
     <template v-else>
       <!-- 总览 -->
-      <div v-if="activeTab === 'overview'" class="asset-grid">
-        <NkCard class="asset-card">
-          <div class="asset-card__title">流动性</div>
-          <div class="asset-donut-wrap">
-            <div class="asset-donut" :style="{ background: liquidityDonut }">
-              <div class="asset-donut__hole">
-                <span>净资产</span>
-                <strong>{{ money(overview?.net_worth) }}</strong>
-              </div>
-            </div>
-            <div class="asset-donut__legend">
-              <div v-for="row in overview?.by_liquidity || []" :key="row.class" class="asset-legend-row">
-                <i :style="{ background: liquidityColor(row.class) }" />
-                <span>{{ liquidityLabel(row.class) }}</span>
-                <strong>{{ money(row.amount) }}</strong>
-              </div>
-            </div>
-          </div>
-        </NkCard>
+      <OverviewTab v-if="activeTab === 'overview'" />
+      <SubjectsTab v-else-if="activeTab === 'subjects'" />
+      <AccountsTab v-else-if="activeTab === 'accounts'" />
+      <ItemsTab v-else-if="activeTab === 'items'" />
+      <LedgerTab v-else-if="activeTab === 'ledger'" />
+      <BillsTab v-else-if="activeTab === 'bills'" />
+      <RetirementTab v-else-if="activeTab === 'retirement'" />
+      <JournalsTab v-else-if="activeTab === 'journals'" />
+      <TrashTab v-else-if="activeTab === 'trash'" />
 
-        <NkCard class="asset-card">
-          <div class="asset-card__title">账户类型</div>
-          <div class="asset-stack">
-            <span
-              v-for="row in accountStack"
-              :key="row.key"
-              :style="{ width: row.percent + '%', background: row.color }"
-              :title="`${row.name} ${money(row.amount)}`"
-            />
-          </div>
-          <div class="asset-stack__legend">
-            <div v-for="row in accountStack" :key="row.key" class="asset-legend-row">
-              <i :style="{ background: row.color }" />
-              <span>{{ row.name }}</span>
-              <strong>{{ money(row.amount) }}</strong>
-            </div>
-          </div>
-          <div v-for="row in overview?.by_account_type || []" :key="row.key" class="asset-bar-row">
-            <span class="asset-bar-row__label">{{ row.name || row.key }}</span>
-            <div class="asset-bar"><span :style="{ width: barWidth(row.amount, overview?.total_assets || 0) }" /></div>
-            <span class="asset-bar-row__value">{{ money(row.amount) }}</span>
-          </div>
-        </NkCard>
-
-        <NkCard class="asset-card">
-          <div class="asset-card__title">币种</div>
-          <div v-for="row in overview?.by_currency || []" :key="row.currency" class="asset-currency-row">
-            <span>{{ row.currency }}</span>
-            <span>{{ money(row.amount) }} → {{ money(row.in_cny) }} CNY</span>
-          </div>
-          <div v-if="overview?.missing_fx?.length" class="asset-warn">缺少汇率：{{ overview?.missing_fx?.join('、') }}</div>
-        </NkCard>
-
-        <NkCard class="asset-card asset-card--wide">
-          <div class="asset-card__title">ia 对账</div>
-          <div v-if="!reconciliation?.linked_count" class="asset-muted">暂无关联 ia 的账户</div>
-          <template v-else>
-            <div class="asset-bill-stats">
-              <div><span>已关联</span><strong>{{ reconciliation.linked_count }}</strong></div>
-              <div><span>一致</span><strong>{{ reconciliation.matched_count }}</strong></div>
-              <div><span>差异</span><strong :class="reconciliation.diff_count ? 'asset-danger' : ''">{{ reconciliation.diff_count }}</strong></div>
-              <div><span>缺失</span><strong>{{ reconciliation.missing_count }}</strong></div>
-            </div>
-            <div class="asset-table-wrap">
-              <table class="asset-table">
-                <thead><tr><th>资产账户</th><th>ia 账户</th><th>资产余额</th><th>ia 市值</th><th>差异</th><th>状态</th></tr></thead>
-                <tbody>
-                  <tr v-for="r in reconciliation.items" :key="r.asset_account_id">
-                    <td>{{ r.asset_name }}</td>
-                    <td>{{ r.ia_account_name || r.ia_account_id }}</td>
-                    <td>{{ money(r.asset_balance) }}</td>
-                    <td>{{ money(r.ia_value) }}</td>
-                    <td :class="r.status === 'diff' ? 'asset-danger' : ''">{{ money(r.difference) }}</td>
-                    <td><NkTag size="sm" :type="r.status === 'ok' ? 'success' : r.status === 'diff' ? 'danger' : 'neutral'">{{ r.status }}</NkTag></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </template>
-        </NkCard>
-
-        <NkCard class="asset-card asset-card--wide">
-          <div class="asset-card__title asset-card__title--row">
-            <span>近 12 个月趋势</span>
-            <NkButton v-if="trend?.points?.length" size="sm" variant="ghost" @click="exportTrendChart">导出 SVG</NkButton>
-          </div>
-          <div class="asset-trend">
-            <div v-for="p in trend?.points || []" :key="p.period" class="asset-trend__item">
-              <div class="asset-trend__bars">
-                <span class="asset-trend__bar asset-trend__bar--asset" :style="{ height: trendHeight(p.net_worth) }" :title="`净资产 ${money(p.net_worth)}`" />
-                <span class="asset-trend__bar asset-trend__bar--expense" :style="{ height: trendHeight(p.expense) }" :title="`支出 ${money(p.expense)}`" />
-              </div>
-              <div class="asset-trend__label">{{ p.period.slice(5) }}</div>
-            </div>
-          </div>
-          <div class="asset-legend"><span class="asset-legend__asset" /> 净资产 <span class="asset-legend__expense" /> 支出</div>
-        </NkCard>
-      </div>
-
-      <!-- 财务主体 -->
-      <div v-else-if="activeTab === 'subjects'">
-        <div class="asset-toolbar">
-          <span class="asset-muted">个人 / 家庭 / 组织主体树</span>
-          <div class="asset-toolbar__spacer" />
-          <NkButton size="sm" type="primary" @click="openSubject()">新建主体</NkButton>
-        </div>
-        <NkCard>
-          <div class="asset-table-wrap">
-            <table class="asset-table">
-              <thead><tr><th>名称</th><th>类型</th><th>父主体</th><th>币种</th><th>计入统计</th><th>操作</th></tr></thead>
-              <tbody>
-                <tr v-for="s in subjects" :key="s.id">
-                  <td>{{ s.name }}<div class="asset-muted">#{{ s.id }}</div></td>
-                  <td><NkTag size="sm">{{ subjectTypeLabel(s.subject_type) }}</NkTag></td>
-                  <td>{{ subjectParentName(s.parent_id) }}</td>
-                  <td>{{ s.currency }}</td>
-                  <td>{{ s.include_in_stats ? '是' : '否' }}</td>
-                  <td>
-                    <NkButton size="sm" variant="ghost" @click="openSubject(s)">编辑</NkButton>
-                    <NkButton size="sm" variant="ghost" @click="openMembers(s)">成员</NkButton>
-                    <NkButton size="sm" variant="ghost" type="danger" @click="removeSubject(s)">删除</NkButton>
-                  </td>
-                </tr>
-                <tr v-if="subjects.length === 0"><td colspan="6" class="asset-empty"><NkEmpty description="暂无主体" /></td></tr>
-              </tbody>
-            </table>
-          </div>
-        </NkCard>
-      </div>
-
-      <!-- 账户 -->
-      <div v-else-if="activeTab === 'accounts'">
-        <div class="asset-toolbar">
-          <NkInput v-model="accountKeyword" size="sm" placeholder="搜索账户" clearable @keyup.enter="loadAccounts" />
-          <NkButton size="sm" @click="loadAccounts">搜索</NkButton>
-          <div class="asset-toolbar__spacer" />
-          <NkButton size="sm" type="primary" @click="openAccount()">新建账户</NkButton>
-        </div>
-        <NkCard>
-          <div class="asset-table-wrap">
-            <table class="asset-table">
-              <thead><tr><th>名称</th><th>类型</th><th>ia</th><th>币种</th><th>余额</th><th>计入</th><th>流动性</th><th>操作</th></tr></thead>
-              <tbody>
-                <tr v-for="a in accounts" :key="a.id">
-                  <td>{{ a.name }}<div class="asset-muted">{{ a.institution }}</div></td>
-                  <td><NkTag size="sm">{{ accountTypeLabel(a.account_type) }}</NkTag></td>
-                  <td><NkTag v-if="a.ia_account_id" size="sm" type="success">已关联</NkTag><span v-else class="asset-muted">—</span></td>
-                  <td>{{ a.currency }}</td>
-                  <td>{{ money(a.balance) }}</td>
-                  <td>{{ a.include_in_assets ? '是' : '否' }}</td>
-                  <td>{{ liquidityLabel(a.liquidity_class) }}</td>
-                  <td><NkButton size="sm" variant="ghost" @click="openAccount(a)">编辑</NkButton><NkButton size="sm" variant="ghost" type="danger" @click="removeAccount(a)">删除</NkButton></td>
-                </tr>
-                <tr v-if="accounts.length === 0"><td colspan="8" class="asset-empty"><NkEmpty description="暂无账户" /></td></tr>
-              </tbody>
-            </table>
-          </div>
-        </NkCard>
-      </div>
-
-      <!-- 条目 -->
-      <div v-else-if="activeTab === 'items'">
-        <div class="asset-toolbar">
-          <NkInput v-model="itemKeyword" size="sm" placeholder="搜索条目" clearable @keyup.enter="loadItems" />
-          <NkButton size="sm" @click="loadItems">搜索</NkButton>
-          <div class="asset-toolbar__spacer" />
-          <NkButton size="sm" type="primary" @click="openItem()">新建条目</NkButton>
-        </div>
-        <NkCard>
-          <div class="asset-table-wrap">
-            <table class="asset-table">
-              <thead><tr><th>名称</th><th>类型</th><th>供应商</th><th>金额</th><th>余额</th><th>周期</th><th>下次续费</th><th>操作</th></tr></thead>
-              <tbody>
-                <tr v-for="i in items" :key="i.id">
-                  <td>{{ i.name }}</td>
-                  <td><NkTag size="sm">{{ itemTypeLabel(i.item_type) }}</NkTag></td>
-                  <td>{{ i.vendor || '-' }}</td>
-                  <td>{{ money(i.amount) }}</td>
-                  <td>{{ money(i.balance) }}</td>
-                  <td>{{ i.cycle }}</td>
-                  <td>{{ i.next_renew_at ? dateOnly(i.next_renew_at) : '-' }}</td>
-                  <td><NkButton size="sm" variant="ghost" @click="openItem(i)">编辑</NkButton><NkButton size="sm" variant="ghost" type="danger" @click="removeItem(i)">删除</NkButton></td>
-                </tr>
-                <tr v-if="items.length === 0"><td colspan="8" class="asset-empty"><NkEmpty description="暂无条目" /></td></tr>
-              </tbody>
-            </table>
-          </div>
-        </NkCard>
-      </div>
-
-      <!-- 流水 -->
-      <div v-else-if="activeTab === 'ledger'">
-        <div class="asset-toolbar">
-          <NkInput v-model="ledgerMonth" size="sm" placeholder="2026-11" style="width: 120px" @change="loadLedger" />
-          <NkButton size="sm" @click="loadLedger">查询</NkButton>
-          <NkButton size="sm" variant="ghost" @click="exportLedger">导出 CSV</NkButton>
-          <NkTag v-if="ledgerCategoryID" size="sm" type="success">
-            分类：{{ categoryName(ledgerCategoryID) }}
-            <a class="asset-link" @click="clearLedgerCategory">清除</a>
-          </NkTag>
-          <div class="asset-toolbar__spacer" />
-          <NkButton size="sm" type="primary" @click="openLedger()">记一笔</NkButton>
-        </div>
-        <NkCard>
-          <div class="asset-table-wrap">
-            <table class="asset-table">
-              <thead><tr><th>时间</th><th>类型</th><th>金额</th><th>分类</th><th>来源</th><th>备注</th><th>操作</th></tr></thead>
-              <tbody>
-                <tr v-for="l in ledger" :key="l.id">
-                  <td>{{ dateTime(l.occurred_at) }}</td>
-                  <td><NkTag size="sm" :type="l.entry_type === 'income' ? 'success' : 'danger'">{{ entryLabel(l.entry_type) }}</NkTag></td>
-                  <td>{{ money(l.amount) }}</td>
-                  <td>{{ categoryName(l.category_id) }}</td>
-                  <td>{{ l.source }}</td>
-                  <td>{{ l.note }}</td>
-                  <td><NkButton size="sm" variant="ghost" type="danger" @click="removeLedger(l)">删除</NkButton></td>
-                </tr>
-                <tr v-if="ledger.length === 0"><td colspan="7" class="asset-empty"><NkEmpty description="暂无流水" /></td></tr>
-              </tbody>
-            </table>
-          </div>
-          <div class="asset-pagination"><NkPagination v-model="ledgerPage" :total="ledgerTotal" :page-size="20" @change="loadLedger" /></div>
-        </NkCard>
-      </div>
-
-      <!-- 账单 -->
-      <div v-else-if="activeTab === 'bills'" class="asset-grid">
-        <NkCard class="asset-card asset-card--wide">
-          <div class="asset-card__title">月度账单 {{ bill?.period }}</div>
-          <div class="asset-bill-stats">
-            <div><span>收入</span><strong>{{ money(bill?.income) }}</strong></div>
-            <div><span>支出</span><strong class="asset-danger">{{ money(bill?.expense) }}</strong></div>
-            <div><span>结余</span><strong>{{ money(bill?.balance) }}</strong></div>
-          </div>
-          <div class="asset-bill-grid">
-            <div>
-              <div class="asset-muted">直接分类</div>
-              <div v-for="row in bill?.by_category || []" :key="row.entry_type + row.name" class="asset-list-row asset-list-row--click" @click="drillCategory(row)">
-                <span>{{ row.name }}</span><span>{{ money(row.amount) }}</span>
-              </div>
-            </div>
-            <div>
-              <div class="asset-muted">父级汇总</div>
-              <div v-for="row in bill?.category_rollup || []" :key="row.entry_type + row.name" class="asset-list-row asset-list-row--click" @click="drillCategory(row)">
-                <span>{{ row.name }}</span><span>{{ money(row.amount) }}</span>
-              </div>
-            </div>
-          </div>
-        </NkCard>
-        <NkCard class="asset-card">
-          <div class="asset-card__title">来源</div>
-          <div v-for="row in bill?.by_source || []" :key="row.entry_type + row.name" class="asset-list-row">
-            <span>{{ row.name }}</span><span>{{ money(row.amount) }}</span>
-          </div>
-        </NkCard>
-      </div>
-
-      <!-- 退休 -->
-      <div v-else-if="activeTab === 'retirement'" class="asset-grid">
-        <NkCard class="asset-card">
-          <div class="asset-card__title">退休方案</div>
-          <div v-for="p in plans" :key="p.id" class="asset-plan" :class="{ 'asset-plan--active': sim?.plan_id === p.id }" @click="selectPlan(p)">
-            <div><strong>{{ p.name }}</strong><div class="asset-muted">{{ p.current_age }} → {{ p.retire_age }} 岁</div></div>
-            <div class="asset-plan__right">
-              <span class="asset-muted">{{ money(p.net_worth) }}</span>
-              <NkButton size="sm" variant="ghost" @click.stop="openPlan(p)">编辑</NkButton>
-              <NkButton size="sm" variant="ghost" type="danger" @click.stop="removePlan(p)">删除</NkButton>
-            </div>
-          </div>
-          <NkButton size="sm" style="margin-top: 12px" @click="openPlan()">新建方案</NkButton>
-        </NkCard>
-        <NkCard class="asset-card asset-card--wide">
-          <div class="asset-card__title asset-card__title--row">
-            <span>曲线</span>
-            <NkButton v-if="sim" size="sm" variant="ghost" @click="exportRetirementChart">导出 SVG</NkButton>
-          </div>
-          <div v-if="sim" class="asset-retire">
-            <div class="asset-bill-stats">
-              <div><span>退休时资产</span><strong>{{ money(sim.assets_at_retirement) }}</strong></div>
-              <div><span>目标资产</span><strong>{{ money(sim.target_amount) }}</strong></div>
-              <div><span>缺口</span><strong :class="sim.gap < 0 ? 'asset-danger' : ''">{{ money(sim.gap) }}</strong></div>
-              <div><span>可支撑</span><strong>{{ sim.sustainable_years }} 年</strong></div>
-            </div>
-            <svg class="asset-svg" viewBox="0 0 600 180" preserveAspectRatio="none">
-              <polyline :points="retirePoints" fill="none" stroke="var(--nk-color-primary-500, #1677ff)" stroke-width="2" />
-            </svg>
-            <div v-for="w in sim.warnings || []" :key="w" class="asset-warn">{{ w }}</div>
-          </div>
-          <NkEmpty v-else description="选择方案查看曲线" />
-        </NkCard>
-      </div>
-
-      <!-- 复式凭证 -->
-      <div v-else-if="activeTab === 'journals'">
-        <div class="asset-toolbar">
-          <span class="asset-muted">共 {{ journalTotal }} 张凭证</span>
-          <NkButton size="sm" variant="ghost" @click="loadJournals">刷新</NkButton>
-        </div>
-        <div class="asset-table-wrap">
-          <table class="asset-table">
-            <thead><tr><th>日期</th><th>类型</th><th>摘要</th><th>分录</th><th>来源</th><th>状态</th><th>操作</th></tr></thead>
-            <tbody>
-              <tr v-for="j in journals" :key="j.id">
-                <td>{{ (j.occurred_at || '').slice(0, 10) }}</td>
-                <td><NkTag size="sm">{{ journalTypeLabel(j.entry_type) }}</NkTag></td>
-                <td>{{ j.note || j.vendor || '-' }}</td>
-                <td class="asset-muted">{{ journalPostings(j) }}</td>
-                <td>{{ j.source }}</td>
-                <td><NkTag size="sm" :type="j.status === 'posted' ? 'success' : 'neutral'">{{ j.status }}</NkTag></td>
-                <td><NkButton size="sm" variant="ghost" type="danger" @click="removeJournal(j)">删除</NkButton></td>
-              </tr>
-            </tbody>
-          </table>
-          <NkEmpty v-if="!journals.length" description="暂无凭证" />
-        </div>
-      </div>
-
-      <!-- 回收站 -->
-      <div v-else-if="activeTab === 'trash'">
-        <div class="asset-toolbar">
-          <span class="asset-muted">凭证删除后保留 30 天</span>
-          <NkButton size="sm" variant="ghost" @click="purgeTrash">清理过期</NkButton>
-        </div>
-        <div class="asset-table-wrap">
-          <table class="asset-table">
-            <thead><tr><th>凭证 ID</th><th>删除人</th><th>原因</th><th>删除时间</th><th>清理时间</th><th>操作</th></tr></thead>
-            <tbody>
-              <tr v-for="t in trash" :key="t.id">
-                <td>#{{ t.journal_id }}</td>
-                <td>{{ t.deleted_by || '-' }}</td>
-                <td>{{ t.delete_reason || '-' }}</td>
-                <td>{{ (t.deleted_at || '').slice(0, 19).replace('T', ' ') }}</td>
-                <td>{{ (t.purge_after || '').slice(0, 10) }}</td>
-                <td><NkButton size="sm" variant="ghost" @click="restoreTrash(t)">恢复</NkButton></td>
-              </tr>
-            </tbody>
-          </table>
-          <NkEmpty v-if="!trash.length" description="回收站为空" />
-        </div>
-      </div>
     </template>
 
     <!-- 账户弹窗 -->
@@ -499,8 +169,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, provide, reactive, ref } from 'vue'
 import { NKMessage } from '@nkui/vue'
+import OverviewTab from './components/OverviewTab.vue'
+import SubjectsTab from './components/SubjectsTab.vue'
+import AccountsTab from './components/AccountsTab.vue'
+import ItemsTab from './components/ItemsTab.vue'
+import LedgerTab from './components/LedgerTab.vue'
+import BillsTab from './components/BillsTab.vue'
+import RetirementTab from './components/RetirementTab.vue'
+import JournalsTab from './components/JournalsTab.vue'
+import TrashTab from './components/TrashTab.vue'
 import {
   addAssetSubjectMember, createAssetAccount, createAssetItem, createAssetLedger, createAssetSubject,
   createRetirementPlan,
@@ -1054,6 +733,20 @@ function entryLabel(v: string) { return ({ income: '收入', expense: '支出', 
 function categoryName(id?: number | null) { return categories.value.find((c) => c.id === id)?.name || '-' }
 
 onMounted(loadAll)
+// 将 Tab 需要的状态与操作集中提供给子组件，壳只保留弹窗与生命周期。
+provide('assetTabState', reactive({
+  overview, accounts, items, categories, subjects, ledger, ledgerTotal, ledgerPage, ledgerMonth,
+  ledgerCategoryID, accountKeyword, itemKeyword, bill, trend, plans, sim, journals, journalTotal, trash,
+  reconciliation, liquidityDonut, accountStack, retirePoints, categoryOptions,
+  money, dateOnly, dateTime, liquidityColor, liquidityLabel, accountTypeLabel, itemTypeLabel,
+  entryLabel, categoryName, barWidth, trendHeight,
+  loadAll, loadAccounts, loadItems, loadLedger, loadBill, loadTrend, loadJournals, loadTrash,
+  exportLedger, exportTrendChart, exportRetirementChart, drillCategory, clearLedgerCategory,
+  openAccount, removeAccount, openItem, removeItem, openLedger, removeLedger,
+  openPlan, removePlan, selectPlan, openSubject, removeSubject, openMembers,
+  removeJournal, restoreTrash, purgeTrash,
+  journalTypeLabel, journalPostings, subjectTypeLabel, subjectParentName,
+}))
 </script>
 
 <style lang="scss" scoped>
