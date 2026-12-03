@@ -136,6 +136,37 @@
         </NkCard>
       </div>
 
+      <!-- 财务主体 -->
+      <div v-else-if="activeTab === 'subjects'">
+        <div class="asset-toolbar">
+          <span class="asset-muted">个人 / 家庭 / 组织主体树</span>
+          <div class="asset-toolbar__spacer" />
+          <NkButton size="sm" type="primary" @click="openSubject()">新建主体</NkButton>
+        </div>
+        <NkCard>
+          <div class="asset-table-wrap">
+            <table class="asset-table">
+              <thead><tr><th>名称</th><th>类型</th><th>父主体</th><th>币种</th><th>计入统计</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr v-for="s in subjects" :key="s.id">
+                  <td>{{ s.name }}<div class="asset-muted">#{{ s.id }}</div></td>
+                  <td><NkTag size="sm">{{ subjectTypeLabel(s.subject_type) }}</NkTag></td>
+                  <td>{{ subjectParentName(s.parent_id) }}</td>
+                  <td>{{ s.currency }}</td>
+                  <td>{{ s.include_in_stats ? '是' : '否' }}</td>
+                  <td>
+                    <NkButton size="sm" variant="ghost" @click="openSubject(s)">编辑</NkButton>
+                    <NkButton size="sm" variant="ghost" @click="openMembers(s)">成员</NkButton>
+                    <NkButton size="sm" variant="ghost" type="danger" @click="removeSubject(s)">删除</NkButton>
+                  </td>
+                </tr>
+                <tr v-if="subjects.length === 0"><td colspan="6" class="asset-empty"><NkEmpty description="暂无主体" /></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </NkCard>
+      </div>
+
       <!-- 账户 -->
       <div v-else-if="activeTab === 'accounts'">
         <div class="asset-toolbar">
@@ -384,6 +415,44 @@
       <template #footer><NkButton size="sm" type="primary" @click="saveAccount">保存</NkButton></template>
     </NkDialog>
 
+    <!-- 主体弹窗 -->
+    <NkDialog v-model:visible="subjectDialog" :title="subjectForm.id ? '编辑主体' : '新建主体'" :width="480">
+      <div class="asset-form">
+        <NkInput v-model="subjectForm.name" placeholder="主体名称" />
+        <NkSelect v-model="subjectForm.subject_type" :options="subjectTypeOptions" />
+        <NkSelect v-model="subjectForm.parent_id" :options="subjectParentOptions" placeholder="父主体" />
+        <NkSelect v-model="subjectForm.currency" :options="currencyOptions" />
+        <label class="asset-check"><NkSwitch v-model="subjectForm.include_in_stats" size="sm" /> 计入统计</label>
+        <NkInput v-model="subjectForm.note" placeholder="备注" />
+      </div>
+      <template #footer><NkButton size="sm" type="primary" @click="saveSubject">保存</NkButton></template>
+    </NkDialog>
+
+    <!-- 主体成员弹窗 -->
+    <NkDialog v-model:visible="memberDialog" :title="`成员 · ${memberSubject?.name || ''}`" :width="520">
+      <div class="asset-form">
+        <div class="asset-muted">主体有成员后，账户级鉴权自动生效。</div>
+        <div class="food-inline">
+          <NkInput v-model.number="memberForm.user_id" type="number" placeholder="用户 ID" />
+          <NkSelect v-model="memberForm.role" :options="subjectRoleOptions" />
+          <NkButton size="sm" @click="saveMember">添加</NkButton>
+        </div>
+      </div>
+      <div class="asset-table-wrap">
+        <table class="asset-table">
+          <thead><tr><th>用户 ID</th><th>角色</th><th>操作</th></tr></thead>
+          <tbody>
+            <tr v-for="m in members" :key="m.id">
+              <td>{{ m.user_id }}</td>
+              <td><NkTag size="sm">{{ subjectRoleLabel(m.role) }}</NkTag></td>
+              <td><NkButton size="sm" variant="ghost" type="danger" @click="removeMember(m)">移除</NkButton></td>
+            </tr>
+            <tr v-if="members.length === 0"><td colspan="3" class="asset-empty"><NkEmpty description="暂无成员" /></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </NkDialog>
+
     <!-- 条目弹窗 -->
     <NkDialog v-model:visible="itemDialog" :title="itemForm.id ? '编辑条目' : '新建条目'" :width="520">
       <div class="asset-form">
@@ -433,23 +502,28 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { NKMessage } from '@nkui/vue'
 import {
-  createAssetAccount, createAssetItem, createAssetLedger, createRetirementPlan,
-  deleteAssetAccount, deleteAssetItem, deleteAssetJournal, deleteAssetLedger, deleteRetirementPlan,
+  addAssetSubjectMember, createAssetAccount, createAssetItem, createAssetLedger, createAssetSubject,
+  createRetirementPlan,
+  deleteAssetAccount, deleteAssetItem, deleteAssetJournal, deleteAssetLedger, deleteAssetSubject,
+  deleteRetirementPlan,
   exportAssetLedger, generateSnapshot, getAssetAccountIAValuation, getAssetOverview,
   getAssetReconciliation, getChartTrend, getMonthlyBill,
   listAssetAccounts, listAssetCategories, listAssetItems, listAssetJournals, listAssetLedger,
-  listAssetSubjects, listAssetTrash, listRetirementPlans, purgeAssetTrash, restoreAssetJournal,
-  simulateRetirementPlan, syncAssetFxRates, updateAssetAccount, updateAssetItem, updateRetirementPlan,
+  listAssetSubjectMembers, listAssetSubjects, listAssetTrash, listRetirementPlans,
+  purgeAssetTrash, removeAssetSubjectMember, restoreAssetJournal,
+  simulateRetirementPlan, syncAssetFxRates, updateAssetAccount, updateAssetItem, updateAssetSubject,
+  updateRetirementPlan,
 } from '@/api/asset'
 import { listAccounts as listIAAccounts } from '@/api/ia'
 import type {
   AssetAccount, AssetCategory, AssetItem, AssetLedger, AssetOverview, BillSummary, BillCategory,
-  AssetIAValuation, AssetJournal, AssetReconciliation, AssetSubject, AssetTrashEntry,
-  ChartTrend, RetirementPlan, RetirementSimulation,
+  AssetIAValuation, AssetJournal, AssetReconciliation, AssetSubject, AssetSubjectMember,
+  AssetTrashEntry, ChartTrend, RetirementPlan, RetirementSimulation,
 } from '@/types/asset'
 
 const tabs = [
   { label: '总览', value: 'overview' },
+  { label: '主体', value: 'subjects' },
   { label: '账户', value: 'accounts' },
   { label: '条目', value: 'items' },
   { label: '流水', value: 'ledger' },
@@ -521,6 +595,23 @@ const entryOptions = [
   { label: '费用', value: 'fee' }, { label: '利息', value: 'interest' },
 ]
 const categoryOptions = computed(() => categories.value.map((c) => ({ label: `${c.name} (${c.kind})`, value: c.id })))
+
+const subjectDialog = ref(false)
+const subjectForm = reactive<any>({ id: 0, name: '', subject_type: 'person', parent_id: 0, currency: 'CNY', include_in_stats: true, note: '' })
+const subjectTypeOptions = [
+  { label: '个人', value: 'person' }, { label: '家庭', value: 'family' }, { label: '组织', value: 'org' },
+]
+const subjectRoleOptions = [
+  { label: '所有者', value: 'owner' }, { label: '编辑者', value: 'editor' }, { label: '只读', value: 'viewer' },
+]
+const subjectParentOptions = computed(() => [
+  { label: '无父主体', value: 0 },
+  ...subjects.value.filter((s) => s.id !== subjectForm.id).map((s) => ({ label: s.name, value: s.id })),
+])
+const memberDialog = ref(false)
+const memberSubject = ref<AssetSubject | null>(null)
+const members = ref<AssetSubjectMember[]>([])
+const memberForm = reactive({ user_id: 0, role: 'viewer' })
 
 const accountDialog = ref(false)
 const itemDialog = ref(false)
@@ -721,6 +812,66 @@ async function loadBill() {
 }
 async function loadTrend() {
   try { trend.value = (await getChartTrend(12)).data } catch (e: any) { NKMessage.error(e.message) }
+}
+
+function subjectTypeLabel(v: string) {
+  return subjectTypeOptions.find((o) => o.value === v)?.label || v
+}
+function subjectRoleLabel(v: string) {
+  return subjectRoleOptions.find((o) => o.value === v)?.label || v
+}
+function subjectParentName(id?: number | null) {
+  if (!id) return '-'
+  return subjects.value.find((s) => s.id === id)?.name || `#${id}`
+}
+function openSubject(s?: AssetSubject) {
+  Object.assign(subjectForm, s
+    ? { id: s.id, name: s.name, subject_type: s.subject_type, parent_id: s.parent_id || 0, currency: s.currency, include_in_stats: s.include_in_stats, note: s.note }
+    : { id: 0, name: '', subject_type: 'person', parent_id: 0, currency: 'CNY', include_in_stats: true, note: '' })
+  subjectDialog.value = true
+}
+async function saveSubject() {
+  if (!subjectForm.name?.trim()) { NKMessage.warning('主体名称不能为空'); return }
+  try {
+    const payload = { ...subjectForm, parent_id: subjectForm.parent_id || 0 }
+    if (subjectForm.id) await updateAssetSubject(subjectForm.id, payload)
+    else await createAssetSubject(payload)
+    subjectDialog.value = false
+    await loadAll()
+    NKMessage.success('已保存')
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function removeSubject(s: AssetSubject) {
+  if (!confirm(`删除主体 ${s.name}？有子主体或账户时会拒绝。`)) return
+  try { await deleteAssetSubject(s.id); await loadAll(); NKMessage.success('已删除') } catch (e: any) { NKMessage.error(e.message) }
+}
+async function openMembers(s: AssetSubject) {
+  memberSubject.value = s
+  memberForm.user_id = 0
+  memberForm.role = 'viewer'
+  memberDialog.value = true
+  await loadMembers(s.id)
+}
+async function loadMembers(subjectID: number) {
+  try { members.value = (await listAssetSubjectMembers(subjectID)).data || [] } catch (e: any) { NKMessage.error(e.message) }
+}
+async function saveMember() {
+  if (!memberSubject.value) return
+  if (!memberForm.user_id) { NKMessage.warning('请输入用户 ID'); return }
+  try {
+    await addAssetSubjectMember(memberSubject.value.id, { ...memberForm })
+    await loadMembers(memberSubject.value.id)
+    memberForm.user_id = 0
+    NKMessage.success('已添加')
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function removeMember(m: AssetSubjectMember) {
+  if (!memberSubject.value) return
+  try {
+    await removeAssetSubjectMember(memberSubject.value.id, m.user_id)
+    await loadMembers(memberSubject.value.id)
+    NKMessage.success('已移除')
+  } catch (e: any) { NKMessage.error(e.message) }
 }
 
 function openAccount(a?: AssetAccount) {

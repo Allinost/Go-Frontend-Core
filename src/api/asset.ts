@@ -11,7 +11,9 @@ import type {
   AssetJournal,
   AssetReconciliation,
   AssetSubject,
+  AssetSubjectMember,
   AssetTrashEntry,
+  UpsertSubjectPayload,
   BillSummary,
   FxSyncResult,
   ChartTrend,
@@ -30,6 +32,30 @@ export function getAssetOverview(scope?: string, subjectID?: number): Promise<Ap
 
 export function listAssetSubjects(): Promise<ApiResponse<AssetSubject[]>> {
   return getResponse('/zzz-asset/subjects')
+}
+
+export function createAssetSubject(data: UpsertSubjectPayload): Promise<ApiResponse<AssetSubject>> {
+  return postResponse('/zzz-asset/subjects', data)
+}
+
+export function updateAssetSubject(id: number, data: Partial<UpsertSubjectPayload>): Promise<ApiResponse<AssetSubject>> {
+  return putResponse(`/zzz-asset/subjects/${id}`, data)
+}
+
+export function deleteAssetSubject(id: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-asset/subjects/${id}`)
+}
+
+export function listAssetSubjectMembers(id: number): Promise<ApiResponse<AssetSubjectMember[]>> {
+  return getResponse(`/zzz-asset/subjects/${id}/members`)
+}
+
+export function addAssetSubjectMember(id: number, data: { user_id: number; role?: string }): Promise<ApiResponse<AssetSubjectMember>> {
+  return postResponse(`/zzz-asset/subjects/${id}/members`, data)
+}
+
+export function removeAssetSubjectMember(id: number, userID: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-asset/subjects/${id}/members/${userID}`)
 }
 
 export function syncAssetFxRates(currencies?: string[]): Promise<ApiResponse<FxSyncResult[]>> {

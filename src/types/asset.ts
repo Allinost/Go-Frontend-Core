@@ -253,6 +253,26 @@ export interface AssetSubject {
   updated_at: string
 }
 
+export interface AssetSubjectMember {
+  id: number
+  subject_id: number
+  user_id: number
+  role: string
+  created_at: string
+}
+
+export interface UpsertSubjectPayload {
+  name: string
+  subject_type?: string
+  parent_id?: number | null
+  owner_user_id?: number | null
+  currency?: string
+  include_in_stats?: boolean
+  sort_order?: number
+  status?: string
+  note?: string
+}
+
 export interface AssetPosting {
   id: number
   journal_id: number
