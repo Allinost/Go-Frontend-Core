@@ -349,6 +349,180 @@ export interface UpsertLedgerPayload {
   note?: string
 }
 
+export interface AssetBudget {
+  id: number
+  subject_id?: number | null
+  category_id?: number | null
+  name: string
+  period_type: string
+  period_key: string
+  amount: string
+  currency: string
+  rollover: boolean
+  include_in_stats: boolean
+  status: string
+  note: string
+}
+
+export interface BudgetProgress {
+  budget_id: number
+  name: string
+  category_id?: number | null
+  category_name: string
+  period_type: string
+  period_key: string
+  budget: string
+  spent: string
+  remaining: string
+  usage_percent: string
+  exceeded: boolean
+}
+
+export interface UpsertBudgetPayload {
+  subject_id?: number | null
+  category_id?: number | null
+  name: string
+  period_type: string
+  period_key: string
+  amount: string
+  currency?: string
+  rollover?: boolean
+  include_in_stats?: boolean
+  status?: string
+  note?: string
+}
+
+export interface CategoryRule {
+  id: number
+  subject_id?: number | null
+  name: string
+  priority: number
+  entry_type: string
+  category_id: number
+  match_field: string
+  keyword: string
+  min_amount?: string | null
+  max_amount?: string | null
+  source: string
+  mode: string
+  enabled: boolean
+  hit_count: number
+  note: string
+}
+
+export interface UpsertRulePayload {
+  subject_id?: number | null
+  name: string
+  priority?: number
+  entry_type?: string
+  category_id: number
+  match_field?: string
+  keyword?: string
+  min_amount?: string | null
+  max_amount?: string | null
+  source?: string
+  mode?: string
+  enabled?: boolean
+  note?: string
+}
+
+export interface RuleMatchInput {
+  subject_id?: number | null
+  vendor?: string
+  note?: string
+  memo?: string
+  entry_type?: string
+  source?: string
+  amount?: string
+}
+
+export interface AssetReminder {
+  id: number
+  kind: string
+  subject_id?: number | null
+  ref_type: string
+  ref_id?: number | null
+  title: string
+  content: string
+  due_date?: string | null
+  priority: number
+  status: string
+  channel: string
+  dedup_key: string
+  read_at?: string | null
+  created_at: string
+}
+
+export interface InsurancePolicy {
+  id: number
+  subject_id?: number | null
+  policy_no: string
+  name: string
+  insurer: string
+  policy_type: string
+  insured_name: string
+  insured_user_id?: number | null
+  beneficiary: string
+  coverage_amount: string
+  premium_amount: string
+  currency: string
+  payment_frequency: string
+  start_date?: string | null
+  end_date?: string | null
+  next_payment_date?: string | null
+  include_in_net_worth: boolean
+  count_mode: string
+  reminder_days: number
+  status: string
+  note: string
+  attachments?: any
+}
+
+export interface InsurancePremium {
+  id: number
+  policy_id: number
+  period_no: number
+  due_date: string
+  paid_date?: string | null
+  amount: string
+  currency: string
+  status: string
+  journal_id?: number | null
+  note: string
+}
+
+export interface Insured {
+  id: number
+  policy_id: number
+  name: string
+  user_id?: number | null
+  relation: string
+  note: string
+}
+
+export interface UpsertPolicyPayload {
+  subject_id?: number | null
+  policy_no?: string
+  name: string
+  insurer?: string
+  policy_type?: string
+  insured_name?: string
+  beneficiary?: string
+  coverage_amount?: string
+  premium_amount?: string
+  currency?: string
+  payment_frequency?: string
+  start_date?: string
+  end_date?: string
+  next_payment_date?: string
+  include_in_net_worth?: boolean
+  count_mode?: string
+  reminder_days?: number
+  status?: string
+  note?: string
+  attachments?: any
+}
+
 export interface UpsertRetirementPlanPayload {
   name: string
   current_age: number

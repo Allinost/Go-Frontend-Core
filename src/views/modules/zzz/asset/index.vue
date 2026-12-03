@@ -45,6 +45,9 @@
       <BillsTab v-else-if="activeTab === 'bills'" />
       <RetirementTab v-else-if="activeTab === 'retirement'" />
       <JournalsTab v-else-if="activeTab === 'journals'" />
+      <BudgetTab v-else-if="activeTab === 'budget'" />
+      <ReminderTab v-else-if="activeTab === 'reminders'" />
+      <InsuranceTab v-else-if="activeTab === 'insurance'" />
       <TrashTab v-else-if="activeTab === 'trash'" />
 
     </template>
@@ -179,6 +182,9 @@ import LedgerTab from './components/LedgerTab.vue'
 import BillsTab from './components/BillsTab.vue'
 import RetirementTab from './components/RetirementTab.vue'
 import JournalsTab from './components/JournalsTab.vue'
+import BudgetTab from './components/BudgetTab.vue'
+import ReminderTab from './components/ReminderTab.vue'
+import InsuranceTab from './components/InsuranceTab.vue'
 import TrashTab from './components/TrashTab.vue'
 import {
   addAssetSubjectMember, createAssetAccount, createAssetItem, createAssetLedger, createAssetSubject,
@@ -207,6 +213,9 @@ const tabs = [
   { label: '条目', value: 'items' },
   { label: '流水', value: 'ledger' },
   { label: '凭证', value: 'journals' },
+  { label: '预算规则', value: 'budget' },
+  { label: '提醒', value: 'reminders' },
+  { label: '保险', value: 'insurance' },
   { label: '账单', value: 'bills' },
   { label: '退休', value: 'retirement' },
   { label: '回收站', value: 'trash' },

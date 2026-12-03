@@ -13,6 +13,17 @@ import type {
   AssetSubject,
   AssetSubjectMember,
   AssetTrashEntry,
+  AssetBudget,
+  AssetReminder,
+  BudgetProgress,
+  CategoryRule,
+  InsurancePolicy,
+  InsurancePremium,
+  Insured,
+  RuleMatchInput,
+  UpsertBudgetPayload,
+  UpsertPolicyPayload,
+  UpsertRulePayload,
   UpsertSubjectPayload,
   BillSummary,
   FxSyncResult,
@@ -209,4 +220,102 @@ export function deleteRetirementPlan(id: number): Promise<ApiResponse<void>> {
 
 export function simulateRetirementPlan(id: number, lifeExpectancy = 90): Promise<ApiResponse<RetirementSimulation>> {
   return postResponse(`/zzz-asset/retirement/plans/${id}/simulate`, { life_expectancy: lifeExpectancy })
+}
+
+// ---------- M1 预算 / 规则 ----------
+
+export function listAssetBudgets(params?: { subject_id?: number; period_type?: string; period_key?: string }): Promise<ApiResponse<AssetBudget[]>> {
+  return getResponse('/zzz-asset/budgets', params)
+}
+
+export function createAssetBudget(data: UpsertBudgetPayload): Promise<ApiResponse<AssetBudget>> {
+  return postResponse('/zzz-asset/budgets', data)
+}
+
+export function updateAssetBudget(id: number, data: Partial<UpsertBudgetPayload>): Promise<ApiResponse<AssetBudget>> {
+  return putResponse(`/zzz-asset/budgets/${id}`, data)
+}
+
+export function deleteAssetBudget(id: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-asset/budgets/${id}`)
+}
+
+export function getBudgetProgress(params?: { subject_id?: number; period_type?: string; period_key?: string }): Promise<ApiResponse<BudgetProgress[]>> {
+  return getResponse('/zzz-asset/budgets/progress', params)
+}
+
+export function listCategoryRules(params?: { subject_id?: number; enabled?: boolean; mode?: string }): Promise<ApiResponse<CategoryRule[]>> {
+  return getResponse('/zzz-asset/rules', params)
+}
+
+export function createCategoryRule(data: UpsertRulePayload): Promise<ApiResponse<CategoryRule>> {
+  return postResponse('/zzz-asset/rules', data)
+}
+
+export function updateCategoryRule(id: number, data: Partial<UpsertRulePayload>): Promise<ApiResponse<CategoryRule>> {
+  return putResponse(`/zzz-asset/rules/${id}`, data)
+}
+
+export function deleteCategoryRule(id: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-asset/rules/${id}`)
+}
+
+export function dryRunCategoryRules(data: RuleMatchInput): Promise<ApiResponse<CategoryRule[]>> {
+  return postResponse('/zzz-asset/rules/dry-run', data)
+}
+
+// ---------- M2 提醒 ----------
+
+export function listAssetReminders(params?: { status?: string; kind?: string; limit?: number }): Promise<ApiResponse<AssetReminder[]>> {
+  return getResponse('/zzz-asset/reminders', params)
+}
+
+export function readAssetReminder(id: number): Promise<ApiResponse<void>> {
+  return postResponse(`/zzz-asset/reminders/${id}/read`)
+}
+
+export function scanAssetReminders(): Promise<ApiResponse<{ created: number; skipped: number }>> {
+  return postResponse('/zzz-asset/reminders/scan')
+}
+
+// ---------- M3 保险 ----------
+
+export function listInsurancePolicies(params?: { subject_id?: number; status?: string; keyword?: string }): Promise<ApiResponse<InsurancePolicy[]>> {
+  return getResponse('/zzz-asset/insurance/policies', params)
+}
+
+export function createInsurancePolicy(data: UpsertPolicyPayload): Promise<ApiResponse<InsurancePolicy>> {
+  return postResponse('/zzz-asset/insurance/policies', data)
+}
+
+export function updateInsurancePolicy(id: number, data: Partial<UpsertPolicyPayload>): Promise<ApiResponse<InsurancePolicy>> {
+  return putResponse(`/zzz-asset/insurance/policies/${id}`, data)
+}
+
+export function deleteInsurancePolicy(id: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-asset/insurance/policies/${id}`)
+}
+
+export function listInsurancePremiums(params?: { policy_id?: number; status?: string }): Promise<ApiResponse<InsurancePremium[]>> {
+  return getResponse('/zzz-asset/insurance/premiums', params)
+}
+
+export function generateInsurancePremiums(id: number, data: { count?: number; start_date?: string }): Promise<ApiResponse<InsurancePremium[]>> {
+  return postResponse(`/zzz-asset/insurance/policies/${id}/premiums`, data)
+}
+
+export function payInsurancePremium(id: number, data: { account_id: number; expense_account_id?: number; paid_date?: string; note?: string }): Promise<ApiResponse<any>> {
+  return postResponse(`/zzz-asset/insurance/premiums/${id}/pay`, data)
+}
+
+export function listInsured(id: number): Promise<ApiResponse<Insured[]>> {
+  return getResponse(`/zzz-asset/insurance/policies/${id}/insureds`)
+}
+
+export function addInsured(id: number, data: { name: string; user_id?: number | null; relation?: string; note?: string }): Promise<ApiResponse<Insured>> {
+  return postResponse(`/zzz-asset/insurance/policies/${id}/insureds`, data)
+}
+
+export function removeInsured(id: number, insuredID: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-asset/insurance/policies/${id}/insureds/${insuredID}`)
 }
