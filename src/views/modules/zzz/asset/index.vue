@@ -7,6 +7,7 @@
       </div>
       <div class="asset-actions">
         <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
+        <NkButton size="sm" variant="ghost" :loading="fxSyncing" @click="syncFx">同步汇率</NkButton>
         <NkButton size="sm" @click="snapshot">生成快照</NkButton>
       </div>
     </div>
@@ -307,6 +308,12 @@
         <NkSelect v-model="accountForm.currency" :options="currencyOptions" />
         <NkInput v-model.number="accountForm.balance" type="number" placeholder="余额" />
         <NkSelect v-model="accountForm.liquidity_class" :options="liquidityOptions" />
+        <NkSelect v-model="accountForm.subject_id" :options="subjectOptions" placeholder="所属财务主体" />
+        <NkSelect v-model="accountForm.ownership" :options="ownershipOptions" placeholder="归属类型" />
+        <NkSelect v-model="accountForm.share_scope" :options="shareScopeOptions" placeholder="共享范围" />
+        <NkSelect v-model="accountForm.linked_account_id" :options="linkedAccountOptions" placeholder="资金链主账户" />
+        <NkSelect v-if="accountForm.account_type === 'credit_card'" v-model="accountForm.bill_currency" :options="currencyOptions" placeholder="账单币种" />
+        <label class="asset-check"><NkSwitch v-model="accountForm.include_in_stats" size="sm" /> 计入统计</label>
         <NkSelect v-model="accountForm.ia_account_id" :options="iaAccountOptions" placeholder="关联投资分析账户" />
         <div v-if="accountForm.id && accountForm.ia_account_id" class="asset-ia-box">
           <div class="asset-muted">关联 ia 账户估值</div>
@@ -382,13 +389,13 @@ import {
   exportAssetLedger, generateSnapshot, getAssetAccountIAValuation, getAssetOverview,
   getAssetReconciliation, getChartTrend, getMonthlyBill,
   listAssetAccounts, listAssetCategories, listAssetItems, listAssetLedger,
-  listRetirementPlans, simulateRetirementPlan, updateAssetAccount, updateAssetItem,
-  updateRetirementPlan,
+  listAssetSubjects, listRetirementPlans, simulateRetirementPlan, syncAssetFxRates,
+  updateAssetAccount, updateAssetItem, updateRetirementPlan,
 } from '@/api/asset'
 import { listAccounts as listIAAccounts } from '@/api/ia'
 import type {
   AssetAccount, AssetCategory, AssetItem, AssetLedger, AssetOverview, BillSummary, BillCategory,
-  AssetIAValuation, AssetReconciliation,
+  AssetIAValuation, AssetReconciliation, AssetSubject,
   ChartTrend, RetirementPlan, RetirementSimulation,
 } from '@/types/asset'
 
@@ -406,6 +413,8 @@ const overview = ref<AssetOverview | null>(null)
 const accounts = ref<AssetAccount[]>([])
 const items = ref<AssetItem[]>([])
 const categories = ref<AssetCategory[]>([])
+const subjects = ref<AssetSubject[]>([])
+const fxSyncing = ref(false)
 const ledger = ref<AssetLedger[]>([])
 const ledgerTotal = ref(0)
 const ledgerPage = ref(1)
@@ -429,6 +438,22 @@ const liquidityOptions = [
   { label: '负债', value: 'liability' },
 ]
 const currencyOptions = [{ label: 'CNY', value: 'CNY' }, { label: 'USD', value: 'USD' }]
+const ownershipOptions = [
+  { label: '自有', value: 'own' }, { label: '家庭共同', value: 'joint' },
+  { label: '代管', value: 'managed' }, { label: '第三方', value: 'third_party' },
+]
+const shareScopeOptions = [
+  { label: '私有', value: 'private' }, { label: '家庭可见', value: 'household' },
+  { label: '自定义', value: 'custom' },
+]
+const subjectOptions = computed(() => [
+  { label: '不归属主体', value: 0 },
+  ...subjects.value.map((s) => ({ label: s.name, value: s.id })),
+])
+const linkedAccountOptions = computed(() => [
+  { label: '不关联', value: 0 },
+  ...accounts.value.filter((a) => a.id !== accountForm.id).map((a) => ({ label: a.name, value: a.id })),
+])
 const itemTypeOptions = [
   { label: '储值', value: 'stored_value' }, { label: '续费', value: 'renewal' }, { label: '固定资产', value: 'fixed' },
 ]
@@ -447,7 +472,13 @@ const accountDialog = ref(false)
 const itemDialog = ref(false)
 const ledgerDialog = ref(false)
 const planDialog = ref(false)
-const accountForm = reactive<any>({ id: 0, name: '', account_type: 'bank_card', institution: '', currency: 'CNY', balance: 0, include_in_assets: true, liquidity_class: 'liquid', ia_account_id: '', note: '' })
+const emptyAccountForm = {
+  id: 0, name: '', account_type: 'bank_card', institution: '', currency: 'CNY', balance: 0,
+  include_in_assets: true, liquidity_class: 'liquid', ia_account_id: '', subject_id: 0,
+  ownership: 'own', include_in_stats: true, share_scope: 'private', linked_account_id: 0,
+  bill_currency: 'CNY', note: '',
+}
+const accountForm = reactive<any>({ ...emptyAccountForm })
 const iaAccounts = ref<{ id: string; name: string }[]>([])
 const iaValuation = ref<AssetIAValuation | null>(null)
 const iaValuationLoading = ref(false)
@@ -463,14 +494,16 @@ const planForm = reactive<any>({ id: 0, name: '基准方案', current_age: 30, r
 async function loadAll() {
   loading.value = true
   try {
-    const [ov, acc, it, cat, pl] = await Promise.all([
-      getAssetOverview(), listAssetAccounts(), listAssetItems(), listAssetCategories(), listRetirementPlans(),
+    const [ov, acc, it, cat, pl, subj] = await Promise.all([
+      getAssetOverview(), listAssetAccounts(), listAssetItems(), listAssetCategories(),
+      listRetirementPlans(), listAssetSubjects(),
     ])
     overview.value = ov.data
     accounts.value = acc.data || []
     items.value = it.data || []
     categories.value = cat.data || []
     plans.value = pl.data || []
+    subjects.value = subj.data || []
     void loadIAAccounts()
     void loadReconciliation()
     await Promise.all([loadLedger(), loadBill(), loadTrend()])
@@ -604,14 +637,29 @@ async function loadTrend() {
 function openAccount(a?: AssetAccount) {
   iaValuation.value = null
   Object.assign(accountForm, a
-    ? { ...a, ia_account_id: a.ia_account_id || '' }
-    : { id: 0, name: '', account_type: 'bank_card', institution: '', currency: 'CNY', balance: 0, include_in_assets: true, liquidity_class: 'liquid', ia_account_id: '', note: '' })
+    ? {
+        ...emptyAccountForm, ...a,
+        ia_account_id: a.ia_account_id || '',
+        subject_id: a.subject_id || 0,
+        linked_account_id: a.linked_account_id || 0,
+        ownership: a.ownership || 'own',
+        share_scope: a.share_scope || 'private',
+        bill_currency: a.bill_currency || a.currency || 'CNY',
+        include_in_stats: a.include_in_stats !== false,
+      }
+    : { ...emptyAccountForm })
   accountDialog.value = true
   if (a?.id && a.ia_account_id) void loadIAValuation(a.id)
 }
 async function saveAccount() {
   try {
-    const payload = { ...accountForm, ia_account_id: accountForm.ia_account_id || null }
+    const payload = {
+      ...accountForm,
+      ia_account_id: accountForm.ia_account_id || null,
+      subject_id: accountForm.subject_id || 0,
+      linked_account_id: accountForm.linked_account_id || 0,
+      bill_currency: accountForm.bill_currency || accountForm.currency || 'CNY',
+    }
     if (accountForm.id) await updateAssetAccount(accountForm.id, payload)
     else await createAssetAccount(payload)
     accountDialog.value = false
@@ -697,6 +745,16 @@ async function removePlan(p: RetirementPlan) {
 
 async function snapshot() {
   try { await generateSnapshot(); NKMessage.success('快照已生成'); await loadTrend() } catch (e: any) { NKMessage.error(e.message) }
+}
+
+async function syncFx() {
+  fxSyncing.value = true
+  try {
+    const res = await syncAssetFxRates()
+    const count = res.data?.length || 0
+    NKMessage.success(`已同步 ${count} 个币种汇率`)
+    await loadAll()
+  } catch (e: any) { NKMessage.error(e.message) } finally { fxSyncing.value = false }
 }
 
 const LIQUIDITY_COLORS: Record<string, string> = {

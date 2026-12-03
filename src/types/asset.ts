@@ -32,6 +32,12 @@ export interface AssetAccount {
   include_in_assets: boolean
   liquidity_class: string
   ia_account_id?: string | null
+  subject_id?: number | null
+  ownership: string
+  include_in_stats: boolean
+  share_scope: string
+  linked_account_id?: number | null
+  bill_currency: string
   status: string
   note: string
   deleted: boolean
@@ -221,7 +227,38 @@ export interface UpsertAccountPayload {
   balance?: number
   include_in_assets?: boolean
   liquidity_class?: string
+  ia_account_id?: string | null
+  subject_id?: number | null
+  ownership?: string
+  include_in_stats?: boolean
+  share_scope?: string
+  linked_account_id?: number | null
+  bill_currency?: string
   note?: string
+}
+
+export interface AssetSubject {
+  id: number
+  name: string
+  subject_type: string
+  parent_id?: number | null
+  owner_user_id?: number | null
+  currency: string
+  include_in_stats: boolean
+  sort_order: number
+  status: string
+  note: string
+  deleted: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface FxSyncResult {
+  currency: string
+  rate_to_cny: number
+  rate_date: string
+  source: string
+  status: string
 }
 
 export interface UpsertItemPayload {

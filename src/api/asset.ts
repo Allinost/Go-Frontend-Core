@@ -9,7 +9,9 @@ import type {
   AssetOverview,
   AssetIAValuation,
   AssetReconciliation,
+  AssetSubject,
   BillSummary,
+  FxSyncResult,
   ChartTrend,
   PaginatedResp,
   RetirementPlan,
@@ -20,8 +22,16 @@ import type {
   UpsertRetirementPlanPayload,
 } from '@/types/asset'
 
-export function getAssetOverview(): Promise<ApiResponse<AssetOverview>> {
-  return getResponse('/zzz-asset/overview')
+export function getAssetOverview(scope?: string, subjectID?: number): Promise<ApiResponse<AssetOverview>> {
+  return getResponse('/zzz-asset/overview', { scope, subject_id: subjectID })
+}
+
+export function listAssetSubjects(): Promise<ApiResponse<AssetSubject[]>> {
+  return getResponse('/zzz-asset/subjects')
+}
+
+export function syncAssetFxRates(currencies?: string[]): Promise<ApiResponse<FxSyncResult[]>> {
+  return postResponse('/zzz-asset/fx-rates/sync', { currencies })
 }
 
 export function listAssetCategories(kind?: string): Promise<ApiResponse<AssetCategory[]>> {
