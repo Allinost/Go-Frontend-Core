@@ -8,6 +8,7 @@
       <NkInput v-model="filters.keyword" placeholder="名称/券商" size="sm" style="width: min(200px, 100%)" clearable @keyup.enter="load" />
       <NkSelect v-model="filters.type" :options="typeOptions" size="sm" clearable placeholder="账户类型" @change="load" />
       <NkSelect v-model="filters.status" :options="statusOptions" size="sm" clearable placeholder="状态" @change="load" />
+      <NkSelect v-model="filters.subject_id" :options="subjectOptions" size="sm" placeholder="全部主体" @change="load" />
       <NkButton size="sm" @click="load">搜索</NkButton>
       <NkButton size="sm" variant="ghost" @click="reset">重置</NkButton>
     </div>
@@ -19,6 +20,7 @@
           <th>类型</th>
           <th>券商</th>
           <th>币种</th>
+          <th>主体</th>
           <th>成本法</th>
           <th>状态</th>
           <th>备注</th>
@@ -31,6 +33,7 @@
           <td><NkTag>{{ typeLabel(acc.type) }}</NkTag></td>
           <td>{{ acc.broker || '-' }}</td>
           <td>{{ acc.currency || '-' }}</td>
+          <td>{{ subjectName(acc.subject_id) }}</td>
           <td>{{ acc.cost_method || '-' }}</td>
           <td><NkTag :type="acc.status === 'active' ? 'success' : 'info'">{{ statusLabel(acc.status) }}</NkTag></td>
           <td>{{ acc.remark || '-' }}</td>
@@ -72,6 +75,10 @@
             <NkSelect v-model="form.cost_method" :options="costMethodOptions" clearable />
           </div>
         </div>
+        <div class="ia-accounts__field">
+          <label class="ia-accounts__label">财务主体</label>
+          <NkSelect v-model="form.subject_id" :options="subjectOptions" placeholder="不归属主体" />
+        </div>
         <div v-if="editingId" class="ia-accounts__field">
           <label class="ia-accounts__label">状态</label>
           <NkSelect v-model="form.status" :options="statusOptions" />
@@ -90,9 +97,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { computed, ref, reactive, onMounted } from 'vue'
 import { listAccounts, createAccount, updateAccount, deleteAccount } from '@/api/ia'
+import { listAssetSubjects } from '@/api/asset'
 import type { Account, CreateAccountReq, UpdateAccountReq } from '@/types/ia'
+import type { AssetSubject } from '@/types/asset'
 import { NKMessage } from '@nkui/vue'
 
 const loading = ref(false)
@@ -106,7 +115,13 @@ const filters = reactive({
   keyword: '',
   type: '',
   status: '',
+  subject_id: 0,
 })
+const subjects = ref<AssetSubject[]>([])
+const subjectOptions = computed(() => [
+  { label: '全部主体', value: 0 },
+  ...subjects.value.map((s) => ({ label: s.name, value: s.id })),
+])
 
 const typeOptions = [
   { label: '券商账户', value: 'broker' },
@@ -141,6 +156,7 @@ const form = reactive<CreateAccountReq & UpdateAccountReq & { status: string }>(
   cost_method: 'wa',
   remark: '',
   status: 'active',
+  subject_id: 0,
 })
 
 async function load() {
@@ -152,6 +168,7 @@ async function load() {
       type: filters.type || undefined,
       status: filters.status || undefined,
       keyword: filters.keyword || undefined,
+      subject_id: filters.subject_id || undefined,
     })
     accounts.value = res.data?.items || []
     total.value = res.data?.total || 0
@@ -167,6 +184,7 @@ function reset() {
   filters.keyword = ''
   filters.type = ''
   filters.status = ''
+  filters.subject_id = 0
   page.value = 1
   load()
 }
@@ -175,7 +193,7 @@ function openCreate() {
   editingId.value = ''
   Object.assign(form, {
     name: '', type: 'broker', broker: '', currency: 'CNY',
-    cost_method: 'wa', remark: '', status: 'active',
+    cost_method: 'wa', remark: '', status: 'active', subject_id: 0,
   })
   dialogVisible.value = true
 }
@@ -190,6 +208,7 @@ function openEdit(acc: Account) {
     cost_method: acc.cost_method,
     remark: acc.remark,
     status: acc.status,
+    subject_id: acc.subject_id || 0,
   })
   dialogVisible.value = true
 }
@@ -210,6 +229,7 @@ async function handleSave() {
         cost_method: form.cost_method,
         remark: form.remark,
         status: form.status,
+        subject_id: form.subject_id || 0,
       })
       NKMessage.success('已更新')
     } else {
@@ -220,6 +240,7 @@ async function handleSave() {
         currency: form.currency,
         cost_method: form.cost_method,
         remark: form.remark,
+        subject_id: form.subject_id || 0,
       })
       NKMessage.success('已创建')
     }
@@ -243,7 +264,17 @@ async function handleDelete(acc: Account) {
   }
 }
 
-onMounted(load)
+function subjectName(id?: number | null) {
+  if (!id) return '-'
+  return subjects.value.find((s) => s.id === id)?.name || `#${id}`
+}
+async function loadSubjects() {
+  try { subjects.value = (await listAssetSubjects()).data || [] } catch { subjects.value = [] }
+}
+onMounted(() => {
+  void loadSubjects()
+  load()
+})
 </script>
 
 <style lang="scss" scoped>

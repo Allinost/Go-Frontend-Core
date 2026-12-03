@@ -453,6 +453,41 @@ export interface AssetReminder {
   created_at: string
 }
 
+export interface ReportMonth {
+  month: string
+  income: string
+  expense: string
+  net: string
+}
+
+export interface ReportCategory {
+  category_id: number
+  category_name: string
+  entry_type: string
+  amount: string
+}
+
+export interface AnnualReport {
+  year: number
+  subject_id?: number | null
+  income: string
+  expense: string
+  net: string
+  months: ReportMonth[]
+  categories: ReportCategory[]
+}
+
+export interface FinanceArchive {
+  id: number
+  year: number
+  subject_id?: number | null
+  scope: string
+  summary?: any
+  row_count: number
+  created_by: string
+  created_at: string
+}
+
 export interface InsurancePolicy {
   id: number
   subject_id?: number | null

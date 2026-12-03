@@ -7,6 +7,7 @@ export interface Account {
   cost_method: string
   status: string
   remark: string
+  subject_id?: number | null
   created_at: string
   updated_at: string
 }
@@ -18,6 +19,7 @@ export interface CreateAccountReq {
   currency?: string
   cost_method?: string
   remark?: string
+  subject_id?: number | null
 }
 
 export interface UpdateAccountReq {
@@ -28,6 +30,7 @@ export interface UpdateAccountReq {
   cost_method?: string
   status?: string
   remark?: string
+  subject_id?: number | null
 }
 
 export interface AccountSummary {

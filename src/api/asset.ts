@@ -13,9 +13,11 @@ import type {
   AssetSubject,
   AssetSubjectMember,
   AssetTrashEntry,
+  AnnualReport,
   AssetBudget,
   AssetReminder,
   BudgetProgress,
+  FinanceArchive,
   CategoryRule,
   InsurancePolicy,
   InsurancePremium,
@@ -318,4 +320,22 @@ export function addInsured(id: number, data: { name: string; user_id?: number | 
 
 export function removeInsured(id: number, insuredID: number): Promise<ApiResponse<void>> {
   return deleteResponse(`/zzz-asset/insurance/policies/${id}/insureds/${insuredID}`)
+}
+
+// ---------- M4 年度报表 / 税务 ----------
+
+export function getAnnualReport(params?: { year?: number; subject_id?: number }): Promise<ApiResponse<AnnualReport>> {
+  return getResponse('/zzz-asset/reports/annual', params)
+}
+
+export function exportTaxCSV(params?: { year?: number; subject_id?: number }): Promise<Blob> {
+  return request.get('/zzz-asset/reports/tax/export', { params, responseType: 'blob' }).then((res) => res.data)
+}
+
+export function archiveAnnualReport(data: { year: number; subject_id?: number | null }): Promise<ApiResponse<FinanceArchive>> {
+  return postResponse('/zzz-asset/reports/archive', data)
+}
+
+export function listAnnualArchives(params?: { year?: number; subject_id?: number }): Promise<ApiResponse<FinanceArchive[]>> {
+  return getResponse('/zzz-asset/reports/archives', params)
 }

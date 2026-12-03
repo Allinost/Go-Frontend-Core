@@ -46,6 +46,7 @@
       <RetirementTab v-else-if="activeTab === 'retirement'" />
       <JournalsTab v-else-if="activeTab === 'journals'" />
       <BudgetTab v-else-if="activeTab === 'budget'" />
+      <ReportTab v-else-if="activeTab === 'report'" />
       <ReminderTab v-else-if="activeTab === 'reminders'" />
       <InsuranceTab v-else-if="activeTab === 'insurance'" />
       <TrashTab v-else-if="activeTab === 'trash'" />
@@ -183,6 +184,7 @@ import BillsTab from './components/BillsTab.vue'
 import RetirementTab from './components/RetirementTab.vue'
 import JournalsTab from './components/JournalsTab.vue'
 import BudgetTab from './components/BudgetTab.vue'
+import ReportTab from './components/ReportTab.vue'
 import ReminderTab from './components/ReminderTab.vue'
 import InsuranceTab from './components/InsuranceTab.vue'
 import TrashTab from './components/TrashTab.vue'
@@ -214,6 +216,7 @@ const tabs = [
   { label: '流水', value: 'ledger' },
   { label: '凭证', value: 'journals' },
   { label: '预算规则', value: 'budget' },
+  { label: '报表', value: 'report' },
   { label: '提醒', value: 'reminders' },
   { label: '保险', value: 'insurance' },
   { label: '账单', value: 'bills' },

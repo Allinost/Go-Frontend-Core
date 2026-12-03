@@ -59,6 +59,7 @@ export function listAccounts(params?: {
   type?: string
   status?: string
   keyword?: string
+  subject_id?: number
 }): Promise<ApiResponse<PaginatedResp<Account>>> {
   return getResponse('/zzz-ia/accounts', params)
 }
