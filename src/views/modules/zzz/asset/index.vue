@@ -297,6 +297,55 @@
           <NkEmpty v-else description="选择方案查看曲线" />
         </NkCard>
       </div>
+
+      <!-- 复式凭证 -->
+      <div v-else-if="activeTab === 'journals'">
+        <div class="asset-toolbar">
+          <span class="asset-muted">共 {{ journalTotal }} 张凭证</span>
+          <NkButton size="sm" variant="ghost" @click="loadJournals">刷新</NkButton>
+        </div>
+        <div class="asset-table-wrap">
+          <table class="asset-table">
+            <thead><tr><th>日期</th><th>类型</th><th>摘要</th><th>分录</th><th>来源</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr v-for="j in journals" :key="j.id">
+                <td>{{ (j.occurred_at || '').slice(0, 10) }}</td>
+                <td><NkTag size="sm">{{ journalTypeLabel(j.entry_type) }}</NkTag></td>
+                <td>{{ j.note || j.vendor || '-' }}</td>
+                <td class="asset-muted">{{ journalPostings(j) }}</td>
+                <td>{{ j.source }}</td>
+                <td><NkTag size="sm" :type="j.status === 'posted' ? 'success' : 'neutral'">{{ j.status }}</NkTag></td>
+                <td><NkButton size="sm" variant="ghost" type="danger" @click="removeJournal(j)">删除</NkButton></td>
+              </tr>
+            </tbody>
+          </table>
+          <NkEmpty v-if="!journals.length" description="暂无凭证" />
+        </div>
+      </div>
+
+      <!-- 回收站 -->
+      <div v-else-if="activeTab === 'trash'">
+        <div class="asset-toolbar">
+          <span class="asset-muted">凭证删除后保留 30 天</span>
+          <NkButton size="sm" variant="ghost" @click="purgeTrash">清理过期</NkButton>
+        </div>
+        <div class="asset-table-wrap">
+          <table class="asset-table">
+            <thead><tr><th>凭证 ID</th><th>删除人</th><th>原因</th><th>删除时间</th><th>清理时间</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr v-for="t in trash" :key="t.id">
+                <td>#{{ t.journal_id }}</td>
+                <td>{{ t.deleted_by || '-' }}</td>
+                <td>{{ t.delete_reason || '-' }}</td>
+                <td>{{ (t.deleted_at || '').slice(0, 19).replace('T', ' ') }}</td>
+                <td>{{ (t.purge_after || '').slice(0, 10) }}</td>
+                <td><NkButton size="sm" variant="ghost" @click="restoreTrash(t)">恢复</NkButton></td>
+              </tr>
+            </tbody>
+          </table>
+          <NkEmpty v-if="!trash.length" description="回收站为空" />
+        </div>
+      </div>
     </template>
 
     <!-- 账户弹窗 -->
@@ -385,17 +434,17 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { NKMessage } from '@nkui/vue'
 import {
   createAssetAccount, createAssetItem, createAssetLedger, createRetirementPlan,
-  deleteAssetAccount, deleteAssetItem, deleteAssetLedger, deleteRetirementPlan,
+  deleteAssetAccount, deleteAssetItem, deleteAssetJournal, deleteAssetLedger, deleteRetirementPlan,
   exportAssetLedger, generateSnapshot, getAssetAccountIAValuation, getAssetOverview,
   getAssetReconciliation, getChartTrend, getMonthlyBill,
-  listAssetAccounts, listAssetCategories, listAssetItems, listAssetLedger,
-  listAssetSubjects, listRetirementPlans, simulateRetirementPlan, syncAssetFxRates,
-  updateAssetAccount, updateAssetItem, updateRetirementPlan,
+  listAssetAccounts, listAssetCategories, listAssetItems, listAssetJournals, listAssetLedger,
+  listAssetSubjects, listAssetTrash, listRetirementPlans, purgeAssetTrash, restoreAssetJournal,
+  simulateRetirementPlan, syncAssetFxRates, updateAssetAccount, updateAssetItem, updateRetirementPlan,
 } from '@/api/asset'
 import { listAccounts as listIAAccounts } from '@/api/ia'
 import type {
   AssetAccount, AssetCategory, AssetItem, AssetLedger, AssetOverview, BillSummary, BillCategory,
-  AssetIAValuation, AssetReconciliation, AssetSubject,
+  AssetIAValuation, AssetJournal, AssetReconciliation, AssetSubject, AssetTrashEntry,
   ChartTrend, RetirementPlan, RetirementSimulation,
 } from '@/types/asset'
 
@@ -404,8 +453,10 @@ const tabs = [
   { label: '账户', value: 'accounts' },
   { label: '条目', value: 'items' },
   { label: '流水', value: 'ledger' },
+  { label: '凭证', value: 'journals' },
   { label: '账单', value: 'bills' },
   { label: '退休', value: 'retirement' },
+  { label: '回收站', value: 'trash' },
 ]
 const activeTab = ref('overview')
 const loading = ref(false)
@@ -417,6 +468,9 @@ const subjects = ref<AssetSubject[]>([])
 const fxSyncing = ref(false)
 const ledger = ref<AssetLedger[]>([])
 const ledgerTotal = ref(0)
+const journals = ref<AssetJournal[]>([])
+const journalTotal = ref(0)
+const trash = ref<AssetTrashEntry[]>([])
 const ledgerPage = ref(1)
 const ledgerMonth = ref(new Date().toISOString().slice(0, 7))
 const ledgerCategoryID = ref<number | null>(null)
@@ -506,7 +560,7 @@ async function loadAll() {
     subjects.value = subj.data || []
     void loadIAAccounts()
     void loadReconciliation()
-    await Promise.all([loadLedger(), loadBill(), loadTrend()])
+    await Promise.all([loadLedger(), loadBill(), loadTrend(), loadJournals(), loadTrash()])
   } catch (e: any) {
     NKMessage.error(e.message || '加载资产失败')
   } finally {
@@ -541,6 +595,41 @@ function applyIAValuation() {
 }
 async function loadItems() {
   try { items.value = (await listAssetItems({ keyword: itemKeyword.value })).data || [] } catch (e: any) { NKMessage.error(e.message) }
+}
+async function loadJournals() {
+  try {
+    const res = await listAssetJournals({ page: 1, page_size: 20 })
+    journals.value = res.data?.items || []
+    journalTotal.value = res.data?.total || 0
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function loadTrash() {
+  try { trash.value = (await listAssetTrash()).data || [] } catch { trash.value = [] }
+}
+function journalTypeLabel(v: string) {
+  const map: Record<string, string> = {
+    income: '收入', expense: '支出', transfer: '转账', refund: '退款',
+    revalue: '调整', fee: '费用', interest: '利息',
+  }
+  return map[v] || v
+}
+function journalPostings(j: AssetJournal) {
+  return (j.postings || []).map((p) => `${p.amount} ${p.currency}`).join(' / ') || '-'
+}
+async function removeJournal(j: AssetJournal) {
+  if (!confirm(`删除凭证 #${j.id}？将进入回收站保留 30 天。`)) return
+  try { await deleteAssetJournal(j.id); await loadAll(); NKMessage.success('已移入回收站') } catch (e: any) { NKMessage.error(e.message) }
+}
+async function restoreTrash(t: AssetTrashEntry) {
+  try { await restoreAssetJournal(t.id); await loadAll(); NKMessage.success('已恢复') } catch (e: any) { NKMessage.error(e.message) }
+}
+async function purgeTrash() {
+  try {
+    const res = await purgeAssetTrash()
+    const n = res.data?.purged || 0
+    await loadTrash()
+    NKMessage.success(n ? `已清理 ${n} 条` : '没有过期条目')
+  } catch (e: any) { NKMessage.error(e.message) }
 }
 async function loadLedger() {
   try {

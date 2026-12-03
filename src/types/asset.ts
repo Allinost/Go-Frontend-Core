@@ -253,6 +253,46 @@ export interface AssetSubject {
   updated_at: string
 }
 
+export interface AssetPosting {
+  id: number
+  journal_id: number
+  account_id: number
+  amount: string
+  currency: string
+  amount_cny: string
+  category_id?: number | null
+  memo: string
+  created_at: string
+}
+
+export interface AssetJournal {
+  id: number
+  subject_id?: number | null
+  entry_type: string
+  occurred_at: string
+  posted_at?: string | null
+  category_id?: number | null
+  vendor: string
+  tags: string[]
+  note: string
+  source: string
+  external_id: string
+  status: string
+  voided_at?: string | null
+  created_by: string
+  created_at: string
+  postings?: AssetPosting[]
+}
+
+export interface AssetTrashEntry {
+  id: number
+  journal_id: number
+  deleted_by: string
+  delete_reason: string
+  deleted_at: string
+  purge_after: string
+}
+
 export interface FxSyncResult {
   currency: string
   rate_to_cny: number

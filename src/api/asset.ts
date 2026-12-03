@@ -8,8 +8,10 @@ import type {
   AssetLedger,
   AssetOverview,
   AssetIAValuation,
+  AssetJournal,
   AssetReconciliation,
   AssetSubject,
+  AssetTrashEntry,
   BillSummary,
   FxSyncResult,
   ChartTrend,
@@ -32,6 +34,33 @@ export function listAssetSubjects(): Promise<ApiResponse<AssetSubject[]>> {
 
 export function syncAssetFxRates(currencies?: string[]): Promise<ApiResponse<FxSyncResult[]>> {
   return postResponse('/zzz-asset/fx-rates/sync', { currencies })
+}
+
+export function listAssetJournals(params?: {
+  subject_id?: number
+  entry_type?: string
+  from?: string
+  to?: string
+  page?: number
+  page_size?: number
+}): Promise<ApiResponse<PaginatedResp<AssetJournal>>> {
+  return getResponse('/zzz-asset/journals', params)
+}
+
+export function deleteAssetJournal(id: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-asset/journals/${id}`)
+}
+
+export function listAssetTrash(): Promise<ApiResponse<AssetTrashEntry[]>> {
+  return getResponse('/zzz-asset/journals/trash')
+}
+
+export function restoreAssetJournal(id: number): Promise<ApiResponse<AssetJournal>> {
+  return postResponse(`/zzz-asset/journals/trash/${id}/restore`)
+}
+
+export function purgeAssetTrash(): Promise<ApiResponse<{ purged: number }>> {
+  return postResponse('/zzz-asset/journals/trash/purge')
 }
 
 export function listAssetCategories(kind?: string): Promise<ApiResponse<AssetCategory[]>> {
