@@ -100,9 +100,8 @@
             </div>
             <div class="catalog-item__body">
               <div class="catalog-item__title">{{ item.title || '未命名柄图' }}</div>
-              <div class="catalog-item__product">
-                {{ item.product_id ? `关联商品 ${item.product_id}` : '未关联商品' }}
-              </div>
+              <div v-if="item.remark" class="catalog-item__remark">{{ item.remark }}</div>
+              <div v-if="item.product_id" class="catalog-item__product">关联商品 {{ item.product_id }}</div>
             </div>
             <div class="catalog-item__actions">
               <NkButton size="xs" variant="ghost" @click="editItem(item)">编辑</NkButton>
@@ -462,12 +461,12 @@ onMounted(load)
 }
 .catalog-detail__items {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 10px;
 }
 .catalog-item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   border: 1px solid var(--nk-border-color, #e5e5e5);
   border-radius: 10px;
@@ -498,10 +497,21 @@ onMounted(load)
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.catalog-item__remark {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--nk-text-color-secondary, #737373);
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .catalog-item__product {
   margin-top: 3px;
   font-size: 11px;
-  color: var(--nk-text-color-secondary, #737373);
+  color: var(--nk-color-primary-600, #2563eb);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

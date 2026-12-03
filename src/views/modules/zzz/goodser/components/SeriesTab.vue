@@ -26,7 +26,7 @@
         v-for="s in seriesCards"
         :key="s.series_id || s.series_name"
         class="goodser__series-card"
-        @click="emit('open-series', s)"
+        @click="openDetail(s)"
       >
         <div class="goodser__series-name">{{ s.series_name || '未命名系列' }}</div>
         <div class="goodser__series-meta">
@@ -83,6 +83,53 @@
       :loading="saving"
       @confirm="handleDelete"
     />
+
+    <NkDialog
+      v-model:visible="showDetail"
+      :title="detailSeries?.series_name || '系列详情'"
+      :width="760"
+    >
+      <div v-if="detailSeries" class="goodser__series-detail">
+        <div class="goodser__series-detail-summary">
+          <div class="goodser__series-detail-stat">
+            <span class="goodser__series-detail-value">{{ detailSeries.product_count }}</span>
+            <span class="goodser__series-detail-label">商品</span>
+          </div>
+          <div class="goodser__series-detail-stat">
+            <span class="goodser__series-detail-value">{{ detailSeries.available }}</span>
+            <span class="goodser__series-detail-label">可用</span>
+          </div>
+          <div class="goodser__series-detail-stat">
+            <span class="goodser__series-detail-value">{{ detailSeries.total_quantity }}</span>
+            <span class="goodser__series-detail-label">总量</span>
+          </div>
+          <div class="goodser__series-detail-actions">
+            <NkButton size="sm" variant="ghost" :loading="detailLoading" @click="loadDetailProducts">刷新</NkButton>
+            <NkButton size="sm" variant="outline" @click="openProductsTab">在商品列表中查看</NkButton>
+          </div>
+        </div>
+
+        <NkLoading v-if="detailLoading" text="加载系列商品…" />
+        <NkEmpty v-else-if="detailProducts.length === 0" description="该系列暂无商品，或商品还没有选择这个系列" />
+        <div v-else class="goodser__series-detail-products">
+          <div v-for="p in detailProducts" :key="p._id" class="goodser__series-detail-product">
+            <img v-if="p.image_url" :src="p.image_url" :alt="p.name" class="goodser__series-detail-image" loading="lazy" />
+            <div v-else class="goodser__series-detail-image goodser__series-detail-image--empty">无图</div>
+            <div class="goodser__series-detail-body">
+              <div class="goodser__series-detail-name">{{ p.name || '未命名商品' }}</div>
+              <div class="goodser__series-detail-meta">{{ p.code }}</div>
+              <div class="goodser__series-detail-meta">
+                库存 {{ p.quantity }} · 预留 {{ p.reserved_quantity || 0 }} · 总量 {{ p.total_quantity ?? p.quantity + (p.reserved_quantity || 0) }}
+              </div>
+            </div>
+            <div class="goodser__series-detail-price">{{ productPrice(p) }}</div>
+          </div>
+        </div>
+      </div>
+      <template #footer>
+        <NkButton variant="outline" @click="showDetail = false">关闭</NkButton>
+      </template>
+    </NkDialog>
   </div>
 </template>
 
@@ -93,9 +140,10 @@ import {
   createDictionary,
   deleteDictionary,
   loadSeriesSummary,
+  queryProducts,
   updateDictionary,
 } from '@/api/goodser'
-import type { Dictionary, Inventory, SeriesSummary } from '@/types/goodser'
+import type { Dictionary, Inventory, Product, SeriesSummary } from '@/types/goodser'
 import ConfirmDialog from './ConfirmDialog.vue'
 
 const props = defineProps<{
@@ -115,8 +163,12 @@ const loading = ref(false)
 const saving = ref(false)
 const showFormDialog = ref(false)
 const showDeleteDialog = ref(false)
+const showDetail = ref(false)
 const editing = ref<Dictionary | null>(null)
 const deleting = ref<SeriesSummary | null>(null)
+const detailSeries = ref<SeriesSummary | null>(null)
+const detailProducts = ref<Product[]>([])
+const detailLoading = ref(false)
 const form = ref({ name: '', code: '', sort_order: 0, enabled: true })
 let requestSeq = 0
 
@@ -191,6 +243,44 @@ function openEdit(series: SeriesSummary) {
     enabled: item.enabled,
   }
   showFormDialog.value = true
+}
+
+function openDetail(series: SeriesSummary) {
+  detailSeries.value = series
+  showDetail.value = true
+  detailProducts.value = []
+  if (!series.series_id) return
+  loadDetailProducts()
+}
+
+async function loadDetailProducts() {
+  const series = detailSeries.value
+  if (!series?.series_id || !props.inventoryId) return
+  detailLoading.value = true
+  try {
+    const res = await queryProducts({
+      inventory_id: props.inventoryId,
+      series_id: series.series_id,
+      page: 1,
+      page_size: 100,
+    })
+    detailProducts.value = res.data?.items || []
+  } catch (err: any) {
+    detailProducts.value = []
+    NKMessage.error(err.message || '加载系列商品失败')
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+function openProductsTab() {
+  if (detailSeries.value) emit('open-series', detailSeries.value)
+  showDetail.value = false
+}
+
+function productPrice(p: Product) {
+  const value = p.expected_price ?? p.market_price ?? p.original_price
+  return value && value > 0 ? `¥${Number(value).toFixed(2)}` : '—'
 }
 
 async function handleSave() {
@@ -302,6 +392,109 @@ watch(() => props.inventoryId, fetchSeriesSummary, { immediate: true })
     margin-top: $nk-spacing-sm;
     padding-top: $nk-spacing-xs;
     border-top: 1px dashed $nk-color-neutral-100;
+  }
+
+  &__series-detail {
+    display: flex;
+    flex-direction: column;
+    gap: $nk-spacing-md;
+  }
+
+  &__series-detail-summary {
+    display: flex;
+    align-items: center;
+    gap: $nk-spacing-lg;
+    padding: $nk-spacing-md;
+    border-radius: $nk-radius-md;
+    background: $nk-color-neutral-50;
+  }
+
+  &__series-detail-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  &__series-detail-value {
+    font-size: $nk-font-size-lg;
+    font-weight: $nk-font-weight-semibold;
+    color: $nk-color-neutral-900;
+  }
+
+  &__series-detail-label {
+    font-size: $nk-font-size-xs;
+    color: $nk-color-neutral-500;
+  }
+
+  &__series-detail-actions {
+    display: flex;
+    gap: $nk-spacing-sm;
+    margin-left: auto;
+  }
+
+  &__series-detail-products {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: $nk-spacing-sm;
+    max-height: 56vh;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  &__series-detail-product {
+    display: flex;
+    align-items: flex-start;
+    gap: $nk-spacing-sm;
+    padding: $nk-spacing-sm;
+    border: 1px solid $nk-color-neutral-100;
+    border-radius: $nk-radius-md;
+  }
+
+  &__series-detail-image {
+    width: 56px;
+    height: 56px;
+    border-radius: $nk-radius-sm;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: $nk-color-neutral-100;
+  }
+
+  &__series-detail-image--empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: $nk-font-size-xs;
+    color: $nk-color-neutral-400;
+  }
+
+  &__series-detail-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__series-detail-name {
+    font-size: $nk-font-size-sm;
+    font-weight: $nk-font-weight-medium;
+    color: $nk-color-neutral-900;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__series-detail-meta {
+    margin-top: 2px;
+    font-size: $nk-font-size-xs;
+    color: $nk-color-neutral-500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__series-detail-price {
+    font-size: $nk-font-size-sm;
+    font-weight: $nk-font-weight-medium;
+    color: $nk-color-primary-600;
+    flex-shrink: 0;
   }
 }
 </style>
