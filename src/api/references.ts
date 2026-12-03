@@ -15,8 +15,8 @@ export interface ReferenceItem {
 export interface ReferenceStats {
   total_references: number
   total_files: number
-  by_module: Record<string, number>
-  by_storage: Record<string, number>
+  by_module: { module_name: string; count: number }[]
+  by_storage: { storage_name: string; count: number }[]
 }
 
 export interface ReferenceListData {

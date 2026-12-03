@@ -112,9 +112,19 @@
           <div class="storage-mgmt__scan-stat-value">{{ scanResult?.referenced_files ?? '-' }}</div>
           <div class="storage-mgmt__scan-stat-label">已引用</div>
         </NkCard>
+        <NkCard class="storage-mgmt__scan-stat storage-mgmt__scan-stat--success">
+          <div class="storage-mgmt__scan-stat-value">{{ scanResult ? formatSize(scanResult.referenced_size) : '-' }}</div>
+          <div class="storage-mgmt__scan-stat-label">已引用大小</div>
+        </NkCard>
         <NkCard class="storage-mgmt__scan-stat storage-mgmt__scan-stat--danger">
           <div class="storage-mgmt__scan-stat-value">{{ scanResult?.orphan_files ?? '-' }}</div>
           <div class="storage-mgmt__scan-stat-label">孤立文件</div>
+        </NkCard>
+        <NkCard class="storage-mgmt__scan-stat storage-mgmt__scan-stat--danger">
+          <div class="storage-mgmt__scan-stat-value">{{ scanResult ? formatSize(scanResult.orphan_size) : '-' }}</div>
+          <div class="storage-mgmt__scan-stat-label">
+            孤立大小{{ scanResult ? ` (${scanResult.orphan_size_percent.toFixed(1)}%)` : '' }}
+          </div>
         </NkCard>
       </div>
 
@@ -147,6 +157,62 @@
               </tr>
               <tr v-if="!scanResult.scan_targets.length">
                 <td colspan="4" class="storage-mgmt__table-empty"><NkEmpty description="暂无扫描目标" /></td>
+              </tr>
+            </tbody>
+          </table>
+        </NkCard>
+
+        <NkCard class="storage-mgmt__scan-section">
+          <template #header><span class="storage-mgmt__section-title">按前缀统计</span></template>
+          <table class="storage-mgmt__table">
+            <thead>
+              <tr>
+                <th>前缀</th>
+                <th>文件数</th>
+                <th>总大小</th>
+                <th>已引用</th>
+                <th>引用大小</th>
+                <th>孤立</th>
+                <th>孤立大小</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="p in scanResult.prefixes || []" :key="p.prefix">
+                <td class="storage-mgmt__mono">{{ p.prefix || '(root)' }}</td>
+                <td>{{ p.total_files }}</td>
+                <td>{{ formatSize(p.total_size) }}</td>
+                <td>{{ p.referenced_files }}</td>
+                <td>{{ formatSize(p.referenced_size) }}</td>
+                <td>{{ p.orphan_files }}</td>
+                <td>{{ formatSize(p.orphan_size) }}</td>
+              </tr>
+              <tr v-if="!(scanResult.prefixes || []).length">
+                <td colspan="7" class="storage-mgmt__table-empty"><NkEmpty description="暂无前缀统计" /></td>
+              </tr>
+            </tbody>
+          </table>
+        </NkCard>
+
+        <NkCard class="storage-mgmt__scan-section">
+          <template #header><span class="storage-mgmt__section-title">按模块统计</span></template>
+          <table class="storage-mgmt__table">
+            <thead>
+              <tr>
+                <th>模块</th>
+                <th>引用条数</th>
+                <th>去重文件</th>
+                <th>引用大小</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="m in scanResult.modules || []" :key="m.module_name">
+                <td><NkTag size="xs">{{ m.module_name }}</NkTag></td>
+                <td>{{ m.references }}</td>
+                <td>{{ m.referenced_files }}</td>
+                <td>{{ formatSize(m.referenced_size) }}</td>
+              </tr>
+              <tr v-if="!(scanResult.modules || []).length">
+                <td colspan="4" class="storage-mgmt__table-empty"><NkEmpty description="暂无模块引用统计" /></td>
               </tr>
             </tbody>
           </table>
@@ -213,6 +279,33 @@
         <NkCard class="storage-mgmt__ref-stat">
           <div class="storage-mgmt__ref-stat-value">{{ refStats.total_files }}</div>
           <div class="storage-mgmt__ref-stat-label">去重文件数</div>
+        </NkCard>
+      </div>
+
+      <div v-if="refStats && ((refStats.by_module || []).length || (refStats.by_storage || []).length)" class="storage-mgmt__ref-breakdown">
+        <NkCard v-if="(refStats.by_module || []).length">
+          <template #header><span class="storage-mgmt__section-title">按模块</span></template>
+          <table class="storage-mgmt__table">
+            <thead><tr><th>模块</th><th>引用条数</th></tr></thead>
+            <tbody>
+              <tr v-for="m in refStats.by_module" :key="m.module_name">
+                <td><NkTag size="xs">{{ m.module_name || 'unknown' }}</NkTag></td>
+                <td>{{ m.count }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </NkCard>
+        <NkCard v-if="(refStats.by_storage || []).length">
+          <template #header><span class="storage-mgmt__section-title">按存储</span></template>
+          <table class="storage-mgmt__table">
+            <thead><tr><th>存储</th><th>引用条数</th></tr></thead>
+            <tbody>
+              <tr v-for="s in refStats.by_storage" :key="s.storage_name">
+                <td>{{ s.storage_name || 'unknown' }}</td>
+                <td>{{ s.count }}</td>
+              </tr>
+            </tbody>
+          </table>
         </NkCard>
       </div>
 
@@ -1341,7 +1434,7 @@ function onFileSelection(rows: RustFSFile[]) {
   // Scan Tab
   &__scan-overview {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   @include respond-to(sm) { grid-template-columns: repeat(2, 1fr); }
     gap: $nk-spacing-lg;
     margin-bottom: $nk-spacing-lg;
@@ -1468,6 +1561,13 @@ function onFileSelection(rows: RustFSFile[]) {
 
   &__ref-stats {
     display: flex;
+    gap: $nk-spacing-lg;
+    margin-bottom: $nk-spacing-lg;
+  }
+
+  &__ref-breakdown {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: $nk-spacing-lg;
     margin-bottom: $nk-spacing-lg;
   }

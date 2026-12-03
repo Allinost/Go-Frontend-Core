@@ -14,7 +14,6 @@
         </NkTag>
         <NkTag v-if="hasMixedModels" size="sm" type="warning">存在旧模型向量，请重建</NkTag>
         <NkButton size="sm" variant="ghost" :loading="rebuilding" @click="rebuildIndex">重建索引</NkButton>
-        <NkButton size="sm" variant="ghost" :loading="historyLoading" @click="loadHistory">刷新历史</NkButton>
       </div>
     </div>
 
@@ -144,28 +143,6 @@
       </div>
     </div>
 
-    <div class="recognition__history">
-      <div class="recognition__section-title">最近识别</div>
-      <NkEmpty v-if="history.length === 0" description="还没有识别记录" />
-      <div v-else class="recognition__history-list">
-        <button
-          v-for="entry in history"
-          :key="entry.id"
-          type="button"
-          class="history-row"
-          @click="openJob(entry.id)"
-        >
-          <span class="history-row__thumb">
-            <img v-if="entry.image_url" :src="entry.image_url" alt="" loading="lazy" />
-          </span>
-          <span class="history-row__main">
-            {{ entry.result?.groups?.[0]?.name || '识别任务' }}
-          </span>
-          <NkTag size="sm" :type="statusType(entry.status)">{{ statusLabel(entry.status) }}</NkTag>
-          <span class="history-row__time">{{ formatTime(entry.created_at) }}</span>
-        </button>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -178,7 +155,6 @@ import {
   createRecognition,
   getEmbeddingStats,
   getRecognition,
-  loadRecognitions,
   rebuildEmbeddings,
 } from '@/api/goodser'
 import type {
@@ -199,8 +175,6 @@ const job = ref<RecognitionJob | null>(null)
 const busyItemId = ref<number | null>(null)
 const applying = ref(false)
 const rebuilding = ref(false)
-const historyLoading = ref(false)
-const history = ref<RecognitionJob[]>([])
 const stats = ref<EmbeddingStats>({ products: 0, products_with_image: 0, embeddings: 0 })
 
 const modeOptions = [
@@ -268,7 +242,6 @@ async function recognize() {
     if (job.value?.status === 'succeeded') {
       NKMessage.success(`识别完成，检测到 ${items.value.length} 个商品框`)
     }
-    await loadHistory()
   } catch (err: any) {
     NKMessage.error(err.message || '识别失败')
   } finally {
@@ -283,7 +256,7 @@ async function poll(jobId: string) {
     job.value = res.data
     if (res.data.status !== 'pending' && res.data.status !== 'processing') return
   }
-  NKMessage.warning('识别超时，请稍后在历史记录中查看')
+  NKMessage.warning('识别超时，请重新上传照片识别')
 }
 
 async function updateItem(
@@ -335,7 +308,6 @@ async function apply() {
     })
     job.value = res.data
     NKMessage.success('已生成入库草稿')
-    await loadHistory()
   } catch (err: any) {
     NKMessage.error(err.message || '提交识别结果失败')
   } finally {
@@ -368,28 +340,6 @@ async function rebuildIndex() {
   }
 }
 
-async function loadHistory() {
-  if (!props.inventoryId) return
-  historyLoading.value = true
-  try {
-    const res = await loadRecognitions(props.inventoryId, 10)
-    history.value = res.data || []
-  } catch {
-    history.value = []
-  } finally {
-    historyLoading.value = false
-  }
-}
-
-async function openJob(jobId: string) {
-  try {
-    const res = await getRecognition(jobId)
-    job.value = res.data
-  } catch (err: any) {
-    NKMessage.error(err.message || '加载识别任务失败')
-  }
-}
-
 function statusLabel(status: string): string {
   switch (status) {
     case 'pending': return '排队中'
@@ -411,26 +361,17 @@ function statusType(status: string): 'success' | 'warning' | 'danger' | 'info' |
   }
 }
 
-function formatTime(value?: string): string {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleString()
-}
-
 watch(
   () => props.inventoryId,
   () => {
     job.value = null
     clearFile()
     loadStats()
-    loadHistory()
   },
 )
 
 onMounted(() => {
   loadStats()
-  loadHistory()
 })
 </script>
 
@@ -543,16 +484,6 @@ onMounted(() => {
     color: var(--nk-color-neutral-900, #171717);
   }
 
-  &__history {
-    margin-top: 20px;
-  }
-
-  &__history-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-top: 8px;
-  }
 }
 
 .upload-zone {
@@ -696,52 +627,4 @@ onMounted(() => {
   color: var(--nk-color-neutral-900, #171717);
 }
 
-.history-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 6px 8px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-
-  &:hover {
-    background: var(--nk-color-neutral-50, #fafafa);
-    border-color: var(--nk-color-neutral-200, #e5e5e5);
-  }
-
-  &__thumb {
-    width: 36px;
-    height: 36px;
-    border-radius: 6px;
-    overflow: hidden;
-    background: var(--nk-color-neutral-100, #f5f5f5);
-    flex: none;
-
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-  }
-
-  &__main {
-    flex: 1;
-    min-width: 0;
-    font-size: 13px;
-    color: var(--nk-color-neutral-900, #171717);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__time {
-    font-size: 11px;
-    color: var(--nk-color-neutral-400, #a3a3a3);
-  }
-}
 </style>

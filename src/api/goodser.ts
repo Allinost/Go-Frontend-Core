@@ -382,10 +382,6 @@ export function getRecognition(jobId: string) {
   return getResponse<RecognitionJob>(`zzz-goodser/recognitions/${jobId}`)
 }
 
-export function loadRecognitions(inventoryId: string, limit = 20) {
-  return getResponse<RecognitionJob[]>(`zzz-goodser/inventories/${inventoryId}/recognitions`, { limit })
-}
-
 export function confirmRecognitionItem(
   jobId: string,
   itemId: number,

@@ -61,14 +61,37 @@ export interface ScanOrphanFile {
   last_modified: string
 }
 
+export interface ScanPrefixUsage {
+  prefix: string
+  total_files: number
+  total_size: number
+  referenced_files: number
+  referenced_size: number
+  orphan_files: number
+  orphan_size: number
+}
+
+export interface ScanModuleUsage {
+  module_name: string
+  references: number
+  referenced_files: number
+  referenced_size: number
+}
+
 export interface ScanResult {
   total_files: number
   total_size: number
   referenced_files: number
+  referenced_size: number
   orphan_files: number
+  orphan_size: number
+  orphan_size_percent: number
   scan_targets: ScanTarget[]
+  prefixes: ScanPrefixUsage[]
+  modules: ScanModuleUsage[]
   orphans: ScanOrphanFile[]
-  all_referenced: string[]
+  all_referenced: ScanOrphanFile[]
+  generated_at: string
 }
 
 export interface PrefixStat {
