@@ -11,16 +11,17 @@
           <AccountSelector v-model="accountId" :clearable="false" />
         </div>
         <div class="ia-import__field">
-          <label class="ia-import__label">CSV 文件</label>
+          <label class="ia-import__label">对账单文件</label>
           <div class="ia-import__drop" :class="{ 'ia-import__drop--over': isDragging }"
             @dragover.prevent="isDragging = true"
             @dragleave="isDragging = false"
             @drop.prevent="handleDrop"
             @click="fileInput?.click()"
           >
-            <input ref="fileInput" type="file" accept=".csv" style="display: none" @change="handleFileChange" />
-            <p v-if="!csvText">拖拽 CSV 文件到此处，或点击选择</p>
-            <p v-else>已选择文件: {{ fileName }} ({{ csvText.split('\n').length }} 行)</p>
+            <input ref="fileInput" type="file" accept=".csv,.txt,.xlsx,.xls" style="display: none" @change="handleFileChange" />
+            <p v-if="!selectedFile">拖拽同花顺/券商对账单到此处，或点击选择</p>
+            <p v-else>已选择文件: {{ fileName }} ({{ fileSize }})</p>
+            <p class="ia-import__hint">支持 CSV、GBK 文本、TSV、XLSX；旧版二进制 .xls 请先另存为 XLSX/CSV</p>
           </div>
         </div>
         <div class="ia-import__field">
@@ -31,7 +32,7 @@
           <label class="ia-import__label">自动创建默认类型</label>
           <NkInput v-model="defaultType" placeholder="如 stock / etf / fund" />
         </div>
-        <NkButton type="primary" :loading="importing" :disabled="!csvText || !accountId" @click="handleImport">开始导入</NkButton>
+        <NkButton type="primary" :loading="importing" :disabled="!selectedFile || !accountId" @click="handleImport">开始导入</NkButton>
       </div>
     </NkCard>
 
@@ -57,14 +58,15 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { importTransactions } from '@/api/ia'
+import { importTransactionsFile } from '@/api/ia'
 import type { ImportResult } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
 import AccountSelector from '../common/AccountSelector.vue'
 
 const accountId = ref('')
-const csvText = ref('')
+const selectedFile = ref<File | null>(null)
 const fileName = ref('')
+const fileSize = ref('')
 const isDragging = ref(false)
 const importing = ref(false)
 const autoCreate = ref(true)
@@ -86,24 +88,22 @@ function handleDrop(e: DragEvent) {
 }
 
 function readFile(file: File) {
+  selectedFile.value = file
   fileName.value = file.name
-  const reader = new FileReader()
-  reader.onload = (e) => {
-    csvText.value = (e.target?.result as string) || ''
-  }
-  reader.readAsText(file)
+  const size = file.size
+  fileSize.value = size > 1024 * 1024 ? `${(size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1024))} KB`
 }
 
 async function handleImport() {
-  if (!csvText.value || !accountId.value) return
+  if (!selectedFile.value || !accountId.value) return
   importing.value = true
   try {
-    const res = await importTransactions({
-      account_id: accountId.value,
-      csv: csvText.value,
-      auto_create: autoCreate.value,
-      default_type: defaultType.value,
-    })
+    const res = await importTransactionsFile(
+      selectedFile.value,
+      accountId.value,
+      autoCreate.value,
+      defaultType.value,
+    )
     result.value = res.data
     NKMessage.success('导入完成')
   } catch (e: any) {
@@ -138,6 +138,11 @@ async function handleImport() {
     font-size: $nk-font-size-sm;
     color: $nk-color-neutral-600;
     font-weight: $nk-font-weight-medium;
+  }
+  &__hint {
+    margin-top: $nk-spacing-xs;
+    font-size: $nk-font-size-xs;
+    color: $nk-color-neutral-400;
   }
   &__drop {
     border: 2px dashed $nk-color-neutral-300;

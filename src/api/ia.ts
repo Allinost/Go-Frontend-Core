@@ -1,4 +1,4 @@
-import { getResponse, postResponse, putResponse, deleteResponse } from './request'
+import request, { getResponse, postResponse, putResponse, deleteResponse } from './request'
 import type { ApiResponse } from '@/types/api'
 import type {
   OverviewResp,
@@ -412,6 +412,21 @@ export function importTransactions(data: {
   default_type?: string
 }): Promise<ApiResponse<ImportResult>> {
   return postResponse('/zzz-ia/import/transactions', data)
+}
+
+export async function importTransactionsFile(
+  file: File,
+  accountID: string,
+  autoCreate: boolean,
+  defaultType: string,
+): Promise<ApiResponse<ImportResult>> {
+  const form = new FormData()
+  form.append('file', file)
+  form.append('account_id', accountID)
+  form.append('auto_create', autoCreate ? 'true' : 'false')
+  form.append('default_type', defaultType)
+  const res = await request.post<ApiResponse<ImportResult>>('/zzz-ia/import/transactions', form)
+  return res.data
 }
 
 // ==================== Tasks ====================
