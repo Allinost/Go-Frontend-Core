@@ -130,8 +130,8 @@ export function getAssetAccountIAValuation(id: number): Promise<ApiResponse<Asse
   return getResponse(`/zzz-asset/accounts/${id}/ia-valuation`)
 }
 
-export function getAssetReconciliation(): Promise<ApiResponse<AssetReconciliation>> {
-  return getResponse('/zzz-asset/reconciliation')
+export function getAssetReconciliation(subjectID?: number): Promise<ApiResponse<AssetReconciliation>> {
+  return getResponse('/zzz-asset/reconciliation', { subject_id: subjectID })
 }
 
 export function listAssetItems(params?: {

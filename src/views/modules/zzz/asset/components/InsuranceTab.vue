@@ -50,7 +50,7 @@
         <div class="asset-attachments">
           <div class="asset-muted">保单附件</div>
           <div v-for="(a, i) in policyForm.attachments || []" :key="a.path || i" class="asset-attachment">
-            <span>{{ a.name || a.path }}</span>
+            <a :href="downloadFile(a.path)" target="_blank" rel="noopener">{{ a.name || a.path }}</a>
             <a class="asset-link" @click="removeAttachment(i)">移除</a>
           </div>
           <NkButton size="sm" variant="ghost" :loading="uploading" @click="pickAttachment">上传附件</NkButton>
@@ -102,7 +102,7 @@ import {
   createInsurancePolicy, deleteInsurancePolicy, generateInsurancePremiums,
   listInsurancePolicies, listInsurancePremiums, payInsurancePremium, updateInsurancePolicy,
 } from '@/api/asset'
-import { uploadFile } from '@/api/rustfs'
+import { downloadFile, uploadFile } from '@/api/rustfs'
 import type { InsurancePolicy, InsurancePremium } from '@/types/asset'
 
 const s: any = inject('assetTabState')

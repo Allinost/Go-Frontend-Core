@@ -59,6 +59,34 @@
     </NkCard>
 
     <NkCard style="margin-top: 12px">
+      <div class="asset-card__title">资产 · 投资对账</div>
+      <div v-if="!reconciliation?.linked_count" class="asset-muted">暂无关联 ia 的账户</div>
+      <template v-else>
+        <div class="asset-bill-stats">
+          <div><span>已关联</span><strong>{{ reconciliation.linked_count }}</strong></div>
+          <div><span>一致</span><strong>{{ reconciliation.matched_count }}</strong></div>
+          <div><span>差异</span><strong :class="reconciliation.diff_count ? 'asset-danger' : ''">{{ reconciliation.diff_count }}</strong></div>
+          <div><span>缺失</span><strong>{{ reconciliation.missing_count }}</strong></div>
+        </div>
+        <div class="asset-table-wrap">
+          <table class="asset-table">
+            <thead><tr><th>资产账户</th><th>ia 账户</th><th>资产余额</th><th>ia 市值</th><th>差异</th><th>状态</th></tr></thead>
+            <tbody>
+              <tr v-for="r in reconciliation.items" :key="r.asset_account_id">
+                <td>{{ r.asset_name }}</td>
+                <td>{{ r.ia_account_name || r.ia_account_id }}</td>
+                <td>{{ moneyText(String(r.asset_balance)) }}</td>
+                <td>{{ moneyText(String(r.ia_value)) }}</td>
+                <td :class="r.status === 'diff' ? 'asset-danger' : ''">{{ moneyText(String(r.difference)) }}</td>
+                <td><NkTag size="sm" :type="r.status === 'ok' ? 'success' : r.status === 'diff' ? 'danger' : 'neutral'">{{ r.status }}</NkTag></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
+    </NkCard>
+
+    <NkCard style="margin-top: 12px">
       <div class="asset-card__title">归档记录</div>
       <div class="asset-table-wrap">
         <table class="asset-table">
@@ -82,14 +110,15 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref } from 'vue'
 import { NKMessage } from '@nkui/vue'
-import { archiveAnnualReport, exportTaxCSV, getAnnualReport, listAnnualArchives } from '@/api/asset'
-import type { AnnualReport, FinanceArchive } from '@/types/asset'
+import { archiveAnnualReport, exportTaxCSV, getAnnualReport, getAssetReconciliation, listAnnualArchives } from '@/api/asset'
+import type { AnnualReport, AssetReconciliation, FinanceArchive } from '@/types/asset'
 
 const s: any = inject('assetTabState')
 const year = ref(new Date().getFullYear())
 const subjectID = ref(0)
 const report = ref<AnnualReport | null>(null)
 const archives = ref<FinanceArchive[]>([])
+const reconciliation = ref<AssetReconciliation | null>(null)
 const subjectOptions = computed(() => [
   { label: '全部主体', value: 0 },
   ...(s.subjects || []).map((x: any) => ({ label: x.name, value: x.id })),
@@ -103,12 +132,14 @@ function params() {
 }
 async function load() {
   try {
-    const [r, a] = await Promise.all([
+    const [r, a, rec] = await Promise.all([
       getAnnualReport(params()),
       listAnnualArchives(params()),
+      getAssetReconciliation(subjectID.value || undefined),
     ])
     report.value = r.data
     archives.value = a.data || []
+    reconciliation.value = rec.data
   } catch (e: any) { NKMessage.error(e.message) }
 }
 async function exportCSV() {
