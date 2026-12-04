@@ -761,7 +761,7 @@ provide('assetTabState', reactive({
 }))
 </script>
 
-<style lang="scss" scoped>
+<style lang="scss">
 .asset-page { display: flex; flex-direction: column; gap: 16px; }
 .asset-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .asset-title { margin: 0; font-size: $nk-font-size-xl; font-weight: $nk-font-weight-semibold; color: $nk-color-neutral-900; }
@@ -828,6 +828,9 @@ provide('assetTabState', reactive({
 .asset-bill-stats strong { font-size: 18px; }
 .asset-bill-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .asset-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.asset-attachments { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px dashed $nk-color-neutral-200; border-radius: 8px; }
+.asset-attachment { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: $nk-color-neutral-700; }
+.asset-bar__danger { background: #cf1322; }
 .asset-check { display: flex; align-items: center; gap: 8px; font-size: $nk-font-size-sm; color: $nk-color-neutral-600; }
 .asset-plan { display: flex; justify-content: space-between; gap: 8px; padding: 10px; border: 1px solid $nk-color-neutral-100; border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
 .asset-plan--active { border-color: $nk-color-primary-500; background: rgba(22, 119, 255, 0.04); }

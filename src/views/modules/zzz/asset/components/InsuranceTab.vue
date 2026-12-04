@@ -39,6 +39,7 @@
         <NkInput v-model="policyForm.beneficiary" placeholder="受益人" />
         <NkInput v-model="policyForm.coverage_amount" placeholder="保额" />
         <NkInput v-model="policyForm.premium_amount" placeholder="每期保费" />
+        <NkSelect v-model="policyForm.currency" :options="currencyOptions" />
         <NkSelect v-model="policyForm.payment_frequency" :options="frequencyOptions" />
         <NkInput v-model="policyForm.start_date" placeholder="起保日 YYYY-MM-DD" />
         <NkInput v-model="policyForm.end_date" placeholder="到期日 YYYY-MM-DD" />
@@ -46,6 +47,15 @@
         <NkInput v-model.number="policyForm.reminder_days" type="number" placeholder="提前提醒天数" />
         <NkInput v-model="policyForm.note" placeholder="备注" />
         <label class="asset-check"><NkSwitch v-model="policyForm.include_in_net_worth" size="sm" /> 计入净资产</label>
+        <div class="asset-attachments">
+          <div class="asset-muted">保单附件</div>
+          <div v-for="(a, i) in policyForm.attachments || []" :key="a.path || i" class="asset-attachment">
+            <span>{{ a.name || a.path }}</span>
+            <a class="asset-link" @click="removeAttachment(i)">移除</a>
+          </div>
+          <NkButton size="sm" variant="ghost" :loading="uploading" @click="pickAttachment">上传附件</NkButton>
+          <input ref="attachmentInput" type="file" style="display: none" @change="handleAttachment" />
+        </div>
       </div>
       <template #footer><NkButton size="sm" type="primary" @click="savePolicy">保存</NkButton></template>
     </NkDialog>
@@ -92,6 +102,7 @@ import {
   createInsurancePolicy, deleteInsurancePolicy, generateInsurancePremiums,
   listInsurancePolicies, listInsurancePremiums, payInsurancePremium, updateInsurancePolicy,
 } from '@/api/asset'
+import { uploadFile } from '@/api/rustfs'
 import type { InsurancePolicy, InsurancePremium } from '@/types/asset'
 
 const s: any = inject('assetTabState')
@@ -102,16 +113,19 @@ const policyDialog = ref(false)
 const premiumDialog = ref(false)
 const payDialog = ref(false)
 const generateCount = ref(1)
-const policyForm = reactive<any>({ id: 0, name: '', policy_no: '', insurer: '', policy_type: '', insured_name: '', beneficiary: '', coverage_amount: '', premium_amount: '', currency: 'CNY', payment_frequency: 'yearly', start_date: '', end_date: '', next_payment_date: '', include_in_net_worth: false, reminder_days: 30, note: '' })
+const uploading = ref(false)
+const attachmentInput = ref<HTMLInputElement | null>(null)
+const policyForm = reactive<any>({ id: 0, name: '', policy_no: '', insurer: '', policy_type: '', insured_name: '', beneficiary: '', coverage_amount: '', premium_amount: '', currency: 'CNY', payment_frequency: 'yearly', start_date: '', end_date: '', next_payment_date: '', include_in_net_worth: false, reminder_days: 30, note: '', attachments: [] })
 const payForm = reactive<any>({ premium_id: 0, account_id: 0, paid_date: '', note: '' })
 
 const frequencyOptions = [
   { label: '每月', value: 'monthly' }, { label: '每季', value: 'quarterly' },
   { label: '每年', value: 'yearly' }, { label: '一次性', value: 'once' },
 ]
+const currencyOptions = [{ label: 'CNY', value: 'CNY' }, { label: 'USD', value: 'USD' }]
 const accountOptions = computed(() => (s.accounts || [])
-  .filter((a: any) => !a.deleted && a.currency === 'CNY' && a.account_type !== 'expense' && a.account_type !== 'revenue')
-  .map((a: any) => ({ label: `${a.name} (${a.balance})`, value: a.id })))
+  .filter((a: any) => !a.deleted && (a.currency === 'CNY' || a.currency === 'USD') && a.account_type !== 'expense' && a.account_type !== 'revenue')
+  .map((a: any) => ({ label: `${a.name} (${a.currency} ${a.balance})`, value: a.id })))
 
 function moneyText(v?: string | number) {
   return Number(v || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -131,9 +145,35 @@ function openPolicy(p?: InsurancePolicy) {
         end_date: p.end_date ? p.end_date.slice(0, 10) : '',
         next_payment_date: p.next_payment_date ? p.next_payment_date.slice(0, 10) : '',
       }
-    : { id: 0, name: '', policy_no: '', insurer: '', policy_type: '', insured_name: '', beneficiary: '', coverage_amount: '', premium_amount: '', currency: 'CNY', payment_frequency: 'yearly', start_date: '', end_date: '', next_payment_date: '', include_in_net_worth: false, reminder_days: 30, note: '' })
+    : { id: 0, name: '', policy_no: '', insurer: '', policy_type: '', insured_name: '', beneficiary: '', coverage_amount: '', premium_amount: '', currency: 'CNY', payment_frequency: 'yearly', start_date: '', end_date: '', next_payment_date: '', include_in_net_worth: false, reminder_days: 30, note: '', attachments: [] })
+  policyForm.attachments = Array.isArray(policyForm.attachments) ? [...policyForm.attachments] : []
   policyDialog.value = true
 }
+function pickAttachment() {
+  attachmentInput.value?.click()
+}
+async function handleAttachment(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  uploading.value = true
+  try {
+    const res = await uploadFile(file, `insurance/${Date.now()}-${file.name}`)
+    const data = res.data
+    policyForm.attachments = [
+      ...(policyForm.attachments || []),
+      { name: data.name, path: data.path, size: data.size, content_type: data.content_type },
+    ]
+    NKMessage.success('附件已上传')
+  } catch (e: any) { NKMessage.error(e.message) } finally {
+    uploading.value = false
+    input.value = ''
+  }
+}
+function removeAttachment(index: number) {
+  policyForm.attachments = (policyForm.attachments || []).filter((_: any, i: number) => i !== index)
+}
+
 async function savePolicy() {
   try {
     if (policyForm.id) await updateInsurancePolicy(policyForm.id, policyForm)
