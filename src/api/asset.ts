@@ -18,6 +18,7 @@ import type {
   AssetReminder,
   BudgetProgress,
   FinanceArchive,
+  FxRateStatus,
   CategoryRule,
   InsurancePolicy,
   InsurancePremium,
@@ -73,6 +74,10 @@ export function removeAssetSubjectMember(id: number, userID: number): Promise<Ap
 
 export function syncAssetFxRates(currencies?: string[]): Promise<ApiResponse<FxSyncResult[]>> {
   return postResponse('/zzz-asset/fx-rates/sync', { currencies })
+}
+
+export function getFxRateStatus(): Promise<ApiResponse<FxRateStatus[]>> {
+  return getResponse('/zzz-asset/fx-rates/status')
 }
 
 export function listAssetJournals(params?: {

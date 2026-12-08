@@ -194,7 +194,7 @@ import {
   deleteAssetAccount, deleteAssetItem, deleteAssetJournal, deleteAssetLedger, deleteAssetSubject,
   deleteRetirementPlan,
   exportAssetLedger, generateSnapshot, getAssetAccountIAValuation, getAssetOverview,
-  getAssetReconciliation, getChartTrend, getMonthlyBill,
+  getAssetReconciliation, getChartTrend, getFxRateStatus, getMonthlyBill,
   listAssetAccounts, listAssetCategories, listAssetItems, listAssetJournals, listAssetLedger,
   listAssetSubjectMembers, listAssetSubjects, listAssetTrash, listRetirementPlans,
   purgeAssetTrash, removeAssetSubjectMember, restoreAssetJournal,
@@ -205,7 +205,7 @@ import { listAccounts as listIAAccounts } from '@/api/ia'
 import type {
   AssetAccount, AssetCategory, AssetItem, AssetLedger, AssetOverview, BillSummary, BillCategory,
   AssetIAValuation, AssetJournal, AssetReconciliation, AssetSubject, AssetSubjectMember,
-  AssetTrashEntry, ChartTrend, RetirementPlan, RetirementSimulation,
+  AssetTrashEntry, ChartTrend, FxRateStatus, RetirementPlan, RetirementSimulation,
 } from '@/types/asset'
 
 const tabs = [
@@ -231,6 +231,7 @@ const items = ref<AssetItem[]>([])
 const categories = ref<AssetCategory[]>([])
 const subjects = ref<AssetSubject[]>([])
 const fxSyncing = ref(false)
+const fxStatus = ref<FxRateStatus[]>([])
 const ledger = ref<AssetLedger[]>([])
 const ledgerTotal = ref(0)
 const journals = ref<AssetJournal[]>([])
@@ -342,6 +343,7 @@ async function loadAll() {
     subjects.value = subj.data || []
     void loadIAAccounts()
     void loadReconciliation()
+    void loadFxStatus()
     await Promise.all([loadLedger(), loadBill(), loadTrend(), loadJournals(), loadTrash()])
   } catch (e: any) {
     NKMessage.error(e.message || '加载资产失败')
@@ -363,6 +365,9 @@ async function loadIAAccounts() {
 }
 async function loadReconciliation() {
   try { reconciliation.value = (await getAssetReconciliation()).data } catch { reconciliation.value = null }
+}
+async function loadFxStatus() {
+  try { fxStatus.value = (await getFxRateStatus()).data || [] } catch { fxStatus.value = [] }
 }
 async function loadIAValuation(accountID: number) {
   if (!accountID) return
@@ -684,7 +689,7 @@ async function syncFx() {
     const res = await syncAssetFxRates()
     const count = res.data?.length || 0
     NKMessage.success(`已同步 ${count} 个币种汇率`)
-    await loadAll()
+    await Promise.all([loadFxStatus(), loadAll()])
   } catch (e: any) { NKMessage.error(e.message) } finally { fxSyncing.value = false }
 }
 
@@ -747,7 +752,7 @@ function categoryName(id?: number | null) { return categories.value.find((c) => 
 onMounted(loadAll)
 // 将 Tab 需要的状态与操作集中提供给子组件，壳只保留弹窗与生命周期。
 provide('assetTabState', reactive({
-  overview, accounts, items, categories, subjects, ledger, ledgerTotal, ledgerPage, ledgerMonth,
+  overview, accounts, items, categories, subjects, fxStatus, ledger, ledgerTotal, ledgerPage, ledgerMonth,
   ledgerCategoryID, accountKeyword, itemKeyword, bill, trend, plans, sim, journals, journalTotal, trash,
   reconciliation, liquidityDonut, accountStack, retirePoints, categoryOptions,
   money, dateOnly, dateTime, liquidityColor, liquidityLabel, accountTypeLabel, itemTypeLabel,

@@ -477,6 +477,15 @@ export interface AnnualReport {
   categories: ReportCategory[]
 }
 
+export interface FxRateStatus {
+  currency: string
+  rate_to_cny: number
+  rate_date: string
+  age_hours: number
+  stale: boolean
+  note: string
+}
+
 export interface FinanceArchive {
   id: number
   year: number

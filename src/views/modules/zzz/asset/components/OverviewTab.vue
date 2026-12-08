@@ -50,6 +50,9 @@
         <span>{{ money(row.amount) }} → {{ money(row.in_cny) }} CNY</span>
       </div>
       <div v-if="overview?.missing_fx?.length" class="asset-warn">缺少汇率：{{ overview?.missing_fx?.join('、') }}</div>
+      <div v-if="staleFx.length" class="asset-warn">
+        汇率已过期：{{ staleFx.map((x) => `${x.currency} ${x.age_hours}h`).join('、') }}，请点击顶部“同步汇率”
+      </div>
     </NkCard>
 
     <NkCard class="asset-card asset-card--wide">
@@ -106,6 +109,7 @@ const s: any = inject('assetTabState')
 const overview = computed(() => s.overview)
 const reconciliation = computed(() => s.reconciliation)
 const trend = computed(() => s.trend)
+const staleFx = computed(() => (s.fxStatus || []).filter((x: any) => x.stale))
 const liquidityDonut = computed(() => s.liquidityDonut)
 const accountStack = computed(() => s.accountStack)
 const money = s.money
