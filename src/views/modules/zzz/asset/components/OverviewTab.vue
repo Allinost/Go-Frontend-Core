@@ -51,7 +51,7 @@
       </div>
       <div v-if="overview?.missing_fx?.length" class="asset-warn">缺少汇率：{{ overview?.missing_fx?.join('、') }}</div>
       <div v-if="staleFx.length" class="asset-warn">
-        汇率已过期：{{ staleFx.map((x) => `${x.currency} ${x.age_hours}h`).join('、') }}，请点击顶部“同步汇率”
+        汇率已过期：{{ staleFx.map((x: any) => `${x.currency} ${x.age_hours}h`).join('、') }}，请点击顶部“同步汇率”
       </div>
     </NkCard>
 
