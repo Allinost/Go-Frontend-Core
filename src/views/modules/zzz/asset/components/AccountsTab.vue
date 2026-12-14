@@ -19,7 +19,12 @@
               <td>{{ money(a.balance) }}</td>
               <td>{{ a.include_in_assets ? '是' : '否' }}</td>
               <td>{{ liquidityLabel(a.liquidity_class) }}</td>
-              <td><NkButton size="sm" variant="ghost" @click="openAccount(a)">编辑</NkButton><NkButton size="sm" variant="ghost" type="danger" @click="removeAccount(a)">删除</NkButton></td>
+              <td>
+                <span v-if="isSystemAccount(a)" class="asset-muted">系统科目</span>
+                <template v-else>
+                  <NkButton size="sm" variant="ghost" @click="openAccount(a)">编辑</NkButton><NkButton size="sm" variant="ghost" type="danger" @click="removeAccount(a)">删除</NkButton>
+                </template>
+              </td>
             </tr>
             <tr v-if="accounts.length === 0"><td colspan="8" class="asset-empty"><NkEmpty description="暂无账户" /></td></tr>
           </tbody>
@@ -41,4 +46,7 @@ const removeAccount = s.removeAccount
 const accountTypeLabel = s.accountTypeLabel
 const liquidityLabel = s.liquidityLabel
 const money = s.money
+function isSystemAccount(a: any) {
+  return a.account_type === 'expense' || a.account_type === 'revenue' || a.name === '期初余额科目'
+}
 </script>

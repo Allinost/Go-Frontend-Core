@@ -124,7 +124,8 @@ const frequencyOptions = [
 ]
 const currencyOptions = [{ label: 'CNY', value: 'CNY' }, { label: 'USD', value: 'USD' }]
 const accountOptions = computed(() => (s.accounts || [])
-  .filter((a: any) => !a.deleted && (a.currency === 'CNY' || a.currency === 'USD') && a.account_type !== 'expense' && a.account_type !== 'revenue')
+  .filter((a: any) => !a.deleted && a.include_in_assets && a.name !== '期初余额科目'
+    && (a.currency === 'CNY' || a.currency === 'USD') && a.account_type !== 'expense' && a.account_type !== 'revenue')
   .map((a: any) => ({ label: `${a.name} (${a.currency} ${a.balance})`, value: a.id })))
 
 function moneyText(v?: string | number) {
@@ -207,7 +208,10 @@ async function generate() {
 }
 function openPay(p: InsurancePremium) {
   payForm.premium_id = p.id
-  payForm.account_id = accountOptions.value[0]?.value || 0
+  const accounts = (s.accounts || []).filter((a: any) => a.include_in_assets && a.name !== '期初余额科目')
+  const matched = accounts.find((a: any) => a.currency === p.currency)
+    || accounts.find((a: any) => a.currency === 'CNY')
+  payForm.account_id = matched?.id || accountOptions.value[0]?.value || 0
   payForm.paid_date = new Date().toISOString().slice(0, 10)
   payForm.note = ''
   payDialog.value = true

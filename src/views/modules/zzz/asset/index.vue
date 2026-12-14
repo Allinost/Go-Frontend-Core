@@ -272,7 +272,9 @@ const subjectOptions = computed(() => [
 ])
 const linkedAccountOptions = computed(() => [
   { label: '不关联', value: 0 },
-  ...accounts.value.filter((a) => a.id !== accountForm.id).map((a) => ({ label: a.name, value: a.id })),
+  ...accounts.value
+    .filter((a) => a.id !== accountForm.id && a.name !== '期初余额科目' && a.account_type !== 'expense' && a.account_type !== 'revenue')
+    .map((a) => ({ label: a.name, value: a.id })),
 ])
 const itemTypeOptions = [
   { label: '储值', value: 'stored_value' }, { label: '续费', value: 'renewal' }, { label: '固定资产', value: 'fixed' },
@@ -744,7 +746,7 @@ function trendHeight(value: number) {
   return `${Math.max(2, (Math.max(0, value) / max) * 100)}%`
 }
 function liquidityLabel(v: string) { return ({ liquid: '流动性', short_term: '短期活钱', long_term: '长线投资', fixed: '固定资产', liability: '负债' } as Record<string, string>)[v] || v }
-function accountTypeLabel(v: string) { return ({ bank_card: '银行卡', credit_card: '信用卡', cash: '现金', investment: '投资', stored_value: '储值', other: '其他' } as Record<string, string>)[v] || v }
+function accountTypeLabel(v: string) { return ({ bank_card: '银行卡', credit_card: '信用卡', cash: '现金', investment: '投资', stored_value: '储值', other: '其他', expense: '费用科目', revenue: '收入科目' } as Record<string, string>)[v] || v }
 function itemTypeLabel(v: string) { return ({ stored_value: '储值', renewal: '续费', fixed: '固定资产' } as Record<string, string>)[v] || v }
 function entryLabel(v: string) { return ({ income: '收入', expense: '支出', transfer: '转账', revalue: '调整', fee: '费用', interest: '利息' } as Record<string, string>)[v] || v }
 function categoryName(id?: number | null) { return categories.value.find((c) => c.id === id)?.name || '-' }

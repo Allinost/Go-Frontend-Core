@@ -425,7 +425,9 @@ export async function importTransactionsFile(
   form.append('account_id', accountID)
   form.append('auto_create', autoCreate ? 'true' : 'false')
   form.append('default_type', defaultType)
-  const res = await request.post<ApiResponse<ImportResult>>('/zzz-ia/import/transactions', form)
+  const res = await request.post<ApiResponse<ImportResult>>('/zzz-ia/import/transactions', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
   return res.data
 }
 
