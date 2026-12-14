@@ -239,6 +239,10 @@ watch(
   .ia-page__body {
     flex-direction: column;
   }
+  .ia-page__content {
+    width: 100%;
+    overflow-x: auto;
+  }
   .ia-nav {
     position: static;
     width: 100%;
