@@ -357,6 +357,66 @@ export interface CreateItemPricePayload {
   note?: string
 }
 
+export interface FoodHistory {
+  id: number
+  kind: 'groupbuy' | 'delivery' | 'homemade' | 'dinein' | string
+  title: string
+  merchant_id?: number | null
+  branch_id?: number | null
+  offer_id?: number | null
+  recipe_id?: number | null
+  eaten_at: string
+  amount: number
+  rating: number
+  review: string
+  tags: string[]
+  merchant_name?: string
+  branch_name?: string
+  offer_title?: string
+  recipe_name?: string
+  created_by?: string
+  updated_by?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface FoodHistoryPayload {
+  kind?: string
+  title?: string
+  merchant_id?: number | null
+  branch_id?: number | null
+  offer_id?: number | null
+  recipe_id?: number | null
+  eaten_at?: string
+  amount?: number
+  rating?: number
+  review?: string
+  tags?: string[]
+}
+
+export interface FoodHistoryImportPayload {
+  items: FoodHistoryPayload[]
+}
+
+export interface FoodHistoryImportResp {
+  items: FoodHistory[]
+  count: number
+}
+
+export interface FoodHistoryKindStat {
+  kind: string
+  count: number
+  avg_rating: number
+  total_amount: number
+}
+
+export interface FoodHistoryStats {
+  total: number
+  avg_rating: number
+  total_amount: number
+  by_kind: FoodHistoryKindStat[]
+}
+
 export interface UpdateStoredValuePayload {
   branch_id?: number | null
   card_name?: string

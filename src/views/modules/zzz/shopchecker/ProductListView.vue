@@ -99,7 +99,10 @@ const platformOptions = [
   { label: '京东移动版', value: 'jdm' },
   { label: '七鲜', value: 'qixian' },
   { label: '淘宝', value: 'taobao' },
+  { label: '天猫', value: 'tmall' },
   { label: '拼多多', value: 'pdd' },
+  { label: '美团团购', value: 'meituan' },
+  { label: '美团酒店', value: 'meituan_hotel' },
 ]
 
 const enabledOptions = [
@@ -133,7 +136,10 @@ function resetFilters() {
 }
 
 function platformLabel(platform: string): string {
-  const map: Record<string, string> = { jd: '京东', jdm: '京东移动版', qixian: '七鲜', taobao: '淘宝', pdd: '拼多多' }
+  const map: Record<string, string> = {
+    jd: '京东', jdm: '京东移动版', qixian: '七鲜', taobao: '淘宝', tmall: '天猫', pdd: '拼多多',
+    meituan: '美团团购', meituan_groupbuy: '美团团购', meituan_hotel: '美团酒店',
+  }
   return map[platform] || platform
 }
 

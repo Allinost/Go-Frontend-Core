@@ -1,7 +1,7 @@
 export interface Product {
   _id: string
   name: string
-  platform: 'jd' | 'jdm' | 'taobao' | 'pdd' | 'qixian'
+  platform: 'jd' | 'jdm' | 'taobao' | 'pdd' | 'qixian' | 'tmall' | 'meituan' | 'meituan_hotel' | 'meituan_groupbuy'
   url: string
   image_url?: string
   target_price: number

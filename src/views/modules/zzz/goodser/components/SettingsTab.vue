@@ -82,10 +82,13 @@
     <div v-if="settingsTab === 'apiKeys'" class="goodser__settings-section">
       <div class="goodser__settings-header">
         <span>API 密钥（n8n / OpenClaw / LangBot）</span>
-        <NkButton size="xs" @click="openCreateKey">新建密钥</NkButton>
+        <div class="goodser__key-actions">
+          <NkButton size="xs" @click="openCreateKey">新建密钥</NkButton>
+          <NkButton size="xs" type="primary" @click="openCreateOpenClawKey">创建 OpenClaw Key</NkButton>
+        </div>
       </div>
       <p class="goodser__return-tip">
-        密钥只在创建时显示一次；不同工具建议使用不同密钥，并按需勾选最小权限。
+        密钥只在创建时显示一次；不同工具建议使用不同密钥，并按需勾选最小权限。MCP / OpenClaw 推荐使用专用永久密钥（默认读写，可按需改为只读）。
       </p>
       <NkLoading v-if="loadingApiKeys" />
       <div v-else class="goodser__settings-list">
@@ -118,14 +121,28 @@
     </div>
 
     <!-- 新建 API 密钥 -->
-    <NkDialog v-model:visible="showKeyDialog" title="新建 API 密钥" :width="520">
+    <NkDialog
+      v-model:visible="showKeyDialog"
+      :title="keyForm.purpose === 'openclaw' ? '创建 OpenClaw 集成 Key' : '新建 API 密钥'"
+      :width="520"
+    >
+      <p v-if="keyForm.purpose === 'openclaw'" class="goodser__return-tip">
+        OpenClaw 专用 Key 永久有效，默认读写（owner:read + owner:write）；可按需切换为只读或调整权限。
+      </p>
       <div class="goodser__product-form">
         <div class="goodser__form-field">
           <label class="goodser__form-label">名称 *</label>
-          <NkInput v-model="keyForm.name" placeholder="例如 n8n 生产" />
+          <NkInput
+            v-model="keyForm.name"
+            :placeholder="keyForm.purpose === 'openclaw' ? '例如 OpenClaw 集成' : '例如 n8n 生产'"
+          />
         </div>
         <div class="goodser__form-field">
           <label class="goodser__form-label">权限范围 *</label>
+          <div class="goodser__scope-presets">
+            <NkButton size="xs" variant="ghost" @click="applyScopePreset('read')">只读（owner:read）</NkButton>
+            <NkButton size="xs" variant="ghost" @click="applyScopePreset('readwrite')">读写（owner:read + owner:write）</NkButton>
+          </div>
           <div class="goodser__scope-list">
             <NkCheckbox
               v-for="scope in scopeOptions"
@@ -135,9 +152,13 @@
             >{{ scope.label }}</NkCheckbox>
           </div>
         </div>
-        <div class="goodser__form-field">
+        <div v-if="keyForm.purpose !== 'openclaw'" class="goodser__form-field">
           <label class="goodser__form-label">有效期</label>
           <NkSelect v-model="keyForm.expiresDays" :options="expiresOptions" />
+        </div>
+        <div v-else class="goodser__form-field">
+          <label class="goodser__form-label">有效期</label>
+          <div class="goodser__scope-readonly">永久有效（expires_at=null）</div>
         </div>
       </div>
       <template #footer>
@@ -251,6 +272,7 @@ import {
 } from '@/api/goodser'
 import {
   createAPIKey,
+  createOpenClawAPIKey,
   deleteAPIKey,
   listAPIKeys,
   updateAPIKey,
@@ -468,7 +490,7 @@ const showKeyDialog = ref(false)
 const createdKey = ref<CreatedAPIKey | null>(null)
 const showDeleteKeyDialog = ref(false)
 const deletingKey = ref<APIKey | null>(null)
-const keyForm = ref({ name: '', scopes: [] as string[], expiresDays: '0' })
+const keyForm = ref({ name: '', scopes: [] as string[], expiresDays: '0', purpose: '' as '' | 'openclaw' })
 const scopeOptions = [
   { label: '店主只读 owner:read', value: 'owner:read' },
   { label: '店主写入 owner:write', value: 'owner:write' },
@@ -498,9 +520,19 @@ async function fetchAPIKeys() {
 }
 
 function openCreateKey() {
-  keyForm.value = { name: '', scopes: ['owner:read'], expiresDays: '0' }
+  keyForm.value = { name: '', scopes: ['owner:read'], expiresDays: '0', purpose: '' }
   createdKey.value = null
   showKeyDialog.value = true
+}
+
+function openCreateOpenClawKey() {
+  keyForm.value = { name: 'OpenClaw 集成', scopes: ['owner:read', 'owner:write'], expiresDays: '0', purpose: 'openclaw' }
+  createdKey.value = null
+  showKeyDialog.value = true
+}
+
+function applyScopePreset(preset: 'read' | 'readwrite') {
+  keyForm.value.scopes = preset === 'read' ? ['owner:read'] : ['owner:read', 'owner:write']
 }
 
 function toggleKeyScope(value: string) {
@@ -515,11 +547,16 @@ async function handleCreateKey() {
   savingKey.value = true
   try {
     const days = Number(keyForm.value.expiresDays) || 0
-    const res = await createAPIKey({
-      name: keyForm.value.name.trim(),
-      scopes: keyForm.value.scopes.join(' '),
-      expires_in: days > 0 ? `${days * 24}h` : '',
-    })
+    const res = keyForm.value.purpose === 'openclaw'
+      ? await createOpenClawAPIKey({
+          name: keyForm.value.name.trim(),
+          scopes: keyForm.value.scopes.join(','),
+        })
+      : await createAPIKey({
+          name: keyForm.value.name.trim(),
+          scopes: keyForm.value.scopes.join(','),
+          expires_in: days > 0 ? `${days * 24}h` : 'never',
+        })
     createdKey.value = res.data || null
     showKeyDialog.value = false
     await fetchAPIKeys()
@@ -699,10 +736,32 @@ onMounted(fetchAPIKeys)
     color: $nk-color-neutral-600;
   }
 
+  &__key-actions {
+    display: flex;
+    gap: $nk-spacing-xs;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  &__scope-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
   &__scope-list {
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+
+  &__scope-readonly {
+    padding: 8px 10px;
+    border-radius: $nk-radius-md;
+    background: $nk-color-neutral-50;
+    color: $nk-color-neutral-600;
+    font-size: $nk-font-size-sm;
   }
 
   &__raw-key {

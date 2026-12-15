@@ -8,6 +8,11 @@ import type {
   CreateStoredValuePayload,
   CreateStoredValueTxnPayload,
   FoodBranch,
+  FoodHistory,
+  FoodHistoryImportPayload,
+  FoodHistoryImportResp,
+  FoodHistoryPayload,
+  FoodHistoryStats,
   FoodItem,
   FoodItemCategory,
   FoodItemPrice,
@@ -286,4 +291,61 @@ export function listItemPrices(itemId: number, limit = 50): Promise<ApiResponse<
 
 export function createItemPrice(itemId: number, data: CreateItemPricePayload): Promise<ApiResponse<FoodItemPrice>> {
   return postResponse(`/zzz-food/items/${itemId}/prices`, data)
+}
+
+// ---- 美食历史 ----
+export function listFoodHistory(params?: {
+  page?: number
+  page_size?: number
+  keyword?: string
+  kind?: string
+  merchant_id?: number
+  offer_id?: number
+  recipe_id?: number
+  min_rating?: number
+  max_rating?: number
+  from?: string
+  to?: string
+}): Promise<ApiResponse<PaginatedResp<FoodHistory>>> {
+  return getResponse('/zzz-food/history', params)
+}
+
+export function getFoodHistoryStats(params?: {
+  keyword?: string
+  kind?: string
+  merchant_id?: number
+  min_rating?: number
+  max_rating?: number
+  from?: string
+  to?: string
+}): Promise<ApiResponse<FoodHistoryStats>> {
+  return getResponse('/zzz-food/history/stats', params)
+}
+
+export function prepareFoodHistoryPayload(data: FoodHistoryPayload): Record<string, any> {
+  const payload: Record<string, any> = { ...data }
+  for (const key of ['merchant_id', 'branch_id', 'offer_id', 'recipe_id'] as const) {
+    if (Object.prototype.hasOwnProperty.call(payload, key) && (payload[key] == null || payload[key] === '')) {
+      payload[key] = 0
+    }
+  }
+  return payload
+}
+
+export function createFoodHistory(data: FoodHistoryPayload): Promise<ApiResponse<FoodHistory>> {
+  return postResponse('/zzz-food/history', prepareFoodHistoryPayload(data))
+}
+
+export function importFoodHistory(data: FoodHistoryImportPayload): Promise<ApiResponse<FoodHistoryImportResp>> {
+  return postResponse('/zzz-food/history/import', {
+    items: data.items.map((item) => prepareFoodHistoryPayload(item)),
+  })
+}
+
+export function updateFoodHistory(id: number, data: FoodHistoryPayload): Promise<ApiResponse<FoodHistory>> {
+  return putResponse(`/zzz-food/history/${id}`, prepareFoodHistoryPayload(data))
+}
+
+export function deleteFoodHistory(id: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-food/history/${id}`)
 }

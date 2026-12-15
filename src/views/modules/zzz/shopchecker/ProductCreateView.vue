@@ -90,7 +90,10 @@ const platformOptions = [
   { label: '京东移动版', value: 'jdm' },
   { label: '七鲜', value: 'qixian' },
   { label: '淘宝', value: 'taobao' },
+  { label: '天猫', value: 'tmall' },
   { label: '拼多多', value: 'pdd' },
+  { label: '美团团购', value: 'meituan' },
+  { label: '美团酒店', value: 'meituan_hotel' },
 ]
 
 const intervalOptions = [
@@ -182,6 +185,21 @@ onMounted(loadWebhooks)
     margin-top: $nk-spacing-xl;
     padding-top: $nk-spacing-lg;
     border-top: 1px solid $nk-color-neutral-200;
+  }
+}
+
+@media (max-width: 640px) {
+  .sc-create {
+    &__card {
+      padding: $nk-spacing-md;
+    }
+    &__row {
+      flex-direction: column;
+      gap: 0;
+    }
+    &__field--half {
+      flex: 1 1 100%;
+    }
   }
 }
 </style>

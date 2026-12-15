@@ -81,7 +81,10 @@ async function loadDashboard() {
 }
 
 function platformLabel(platform: string): string {
-  const map: Record<string, string> = { jd: '京东', jdm: '京东移动版', qixian: '七鲜', taobao: '淘宝', pdd: '拼多多' }
+  const map: Record<string, string> = {
+    jd: '京东', jdm: '京东移动版', qixian: '七鲜', taobao: '淘宝', tmall: '天猫', pdd: '拼多多',
+    meituan: '美团团购', meituan_groupbuy: '美团团购', meituan_hotel: '美团酒店',
+  }
   return map[platform] || platform
 }
 

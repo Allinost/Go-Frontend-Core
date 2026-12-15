@@ -3,7 +3,7 @@
     <div class="food-header">
       <div>
         <h2 class="food-title">美食管理</h2>
-        <div class="food-subtitle">团购外卖 · 今日推荐 · 低价日历 · 储值 · 菜谱</div>
+        <div class="food-subtitle">团购外卖 · 今日推荐 · 低价日历 · 美食历史 · 储值 · 菜谱</div>
       </div>
       <div class="food-actions">
         <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
@@ -129,6 +129,9 @@
           <div class="food-pagination"><NkPagination v-model="offerPage" :total="offerTotal" :page-size="20" @change="loadOffers" /></div>
         </NkCard>
       </div>
+
+      <!-- 美食历史 -->
+      <HistoryView v-else-if="activeTab === 'history'" />
 
       <!-- 储值 -->
       <div v-else-if="activeTab === 'stored'">
@@ -308,6 +311,7 @@ import type {
 import GeoView from './GeoView.vue'
 import UtensilsView from './UtensilsView.vue'
 import ItemsView from './ItemsView.vue'
+import HistoryView from './HistoryView.vue'
 import { measureDistance } from '@/api/geo'
 import type { GeoPoint } from '@/types/geo'
 
@@ -316,6 +320,7 @@ const tabs = [
   { label: '低价日历', value: 'calendar' },
   { label: '店铺', value: 'merchants' },
   { label: '优惠', value: 'offers' },
+  { label: '历史', value: 'history' },
   { label: '储值', value: 'stored' },
   { label: '菜谱', value: 'recipes' },
   { label: '厨具', value: 'utensils' },
