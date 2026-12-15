@@ -213,6 +213,7 @@ const rangeOptions: Array<{ label: string; value: RangeKey }> = [
   { label: '近90天', value: '90d' },
   { label: '近1年', value: '1y' },
   { label: '全部', value: 'all' },
+  { label: '自定义', value: 'custom' },
 ]
 
 const sourceOptions = [
@@ -391,6 +392,10 @@ async function loadHistory() {
     return
   }
   if (range.value !== 'custom') syncCustomRange()
+  if (customRangeInvalid()) {
+    history.value = []
+    return
+  }
   const bounds = rangeBounds(range.value)
   loadingHistory.value = true
   try {
@@ -409,6 +414,13 @@ async function loadHistory() {
   }
 }
 
+function customRangeInvalid() {
+  return range.value === 'custom'
+    && Boolean(customStart.value)
+    && Boolean(customEnd.value)
+    && customStart.value > customEnd.value
+}
+
 function selectPair(key: string) {
   pairKey.value = key
   if (range.value !== 'custom') syncCustomRange()
@@ -417,12 +429,20 @@ function selectPair(key: string) {
 
 function selectRange(key: RangeKey) {
   range.value = key
+  if (customRangeInvalid()) {
+    NKMessage.warning('开始日期不能晚于结束日期')
+    return
+  }
   syncCustomRange()
   loadHistory()
 }
 
 function onCustomRange() {
   range.value = 'custom'
+  if (customRangeInvalid()) {
+    NKMessage.warning('开始日期不能晚于结束日期')
+    return
+  }
   loadHistory()
 }
 

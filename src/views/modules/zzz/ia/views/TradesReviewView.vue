@@ -7,68 +7,102 @@
       </div>
     </div>
     <NkLoading v-if="loading" />
-      <div v-else-if="review" class="ia-trades-review__content">
-        <div class="ia-trades-review__stats">
-          <NkCard>
-            <div class="ia-trades-review__stat">
-              <span class="ia-trades-review__stat-label">总交易数</span>
-              <span class="ia-trades-review__stat-value">{{ review.total_trades }}</span>
-            </div>
-          </NkCard>
-          <NkCard>
-            <div class="ia-trades-review__stat">
-              <span class="ia-trades-review__stat-label">盈利交易</span>
-              <span class="ia-trades-review__stat-value ia-positive">{{ review.win_trades }}</span>
-            </div>
-          </NkCard>
-          <NkCard>
-            <div class="ia-trades-review__stat">
-              <span class="ia-trades-review__stat-label">亏损交易</span>
-              <span class="ia-trades-review__stat-value ia-negative">{{ review.loss_trades }}</span>
-            </div>
-          </NkCard>
-          <NkCard>
-            <div class="ia-trades-review__stat">
-              <span class="ia-trades-review__stat-label">平均持仓天数</span>
-              <span class="ia-trades-review__stat-value">{{ review.avg_holding_days }}</span>
-            </div>
-          </NkCard>
+    <template v-else-if="review">
+      <div class="ia-stat-grid">
+        <div class="ia-stat-card">
+          <span>加仓 / 减持次数</span>
+          <strong>{{ review.summary.total_buys }} / {{ review.summary.total_sells }}</strong>
         </div>
-        <NkCard>
-          <template #header>交易明细</template>
-          <table class="ia-trades-review__table">
-            <thead>
-              <tr>
-                <th>标的</th>
-                <th>操作</th>
-                <th class="text-right">份额</th>
-                <th class="text-right">价格</th>
-                <th class="text-right">金额</th>
-                <th class="text-right">盈亏</th>
-                <th class="text-right">持仓天数</th>
-                <th>时间</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(item, i) in review.items" :key="i">
-                <td>{{ item.name }} ({{ item.code }})</td>
-                <td><NkTag :type="item.action === 'buy' ? 'success' : 'danger'">{{ item.action === 'buy' ? '买入' : '卖出' }}</NkTag></td>
-                <td class="text-right">{{ item.shares }}</td>
-                <td class="text-right">{{ item.price?.toFixed(2) }}</td>
-                <td class="text-right">{{ item.amount?.toLocaleString('zh-CN', { minimumFractionDigits: 2 }) }}</td>
-                <td class="text-right"><PnLBadge :value="item.pnl" type="amount" /></td>
-                <td class="text-right">{{ item.holding_days }}</td>
-                <td>{{ formatTime(item.trade_at) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </NkCard>
+        <div class="ia-stat-card">
+          <span>减持胜率</span>
+          <strong>{{ formatPct(review.summary.win_rate) }}</strong>
+          <em>{{ review.summary.wins }} 盈 / {{ review.summary.losses }} 亏</em>
+        </div>
+        <div class="ia-stat-card">
+          <span>盈亏比</span>
+          <strong>{{ review.summary.profit_factor ? review.summary.profit_factor.toFixed(2) : '-' }}</strong>
+          <em>平均盈利 {{ formatPct(review.summary.avg_win_return) }}</em>
+        </div>
+        <div class="ia-stat-card">
+          <span>已实现盈亏</span>
+          <strong :class="valueClass(review.summary.total_realized)">{{ formatMoney(review.summary.total_realized) }}</strong>
+        </div>
       </div>
+
+      <NkEmpty v-if="!sellRows.length && !buyRows.length" description="暂无可复盘的加仓或减持记录" />
+
+      <template v-else>
+        <NkCard v-if="sellRows.length" class="ia-trades-review__block">
+          <template #header>减持复盘</template>
+          <div class="ia-trades-review__table-wrap">
+            <table class="ia-trades-review__table">
+              <thead>
+                <tr>
+                  <th>标的</th>
+                  <th>日期</th>
+                  <th class="text-right">卖出价</th>
+                  <th class="text-right">份额</th>
+                  <th class="text-right">已实现盈亏</th>
+                  <th class="text-right">收益率</th>
+                  <th class="text-right">卖出后表现</th>
+                  <th>结果</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in sellRows" :key="`sell-${item.asset_id}-${item.tx_id}`">
+                  <td>{{ item.name }} ({{ item.code }})</td>
+                  <td>{{ dateOnly(item.date) }}</td>
+                  <td class="text-right">{{ item.price?.toFixed(2) }}</td>
+                  <td class="text-right">{{ item.shares }}</td>
+                  <td class="text-right"><PnLBadge :value="item.net_pnl" type="amount" /></td>
+                  <td class="text-right"><PnLBadge :value="item.return_rate" /></td>
+                  <td class="text-right"><PnLBadge :value="item.opportunity_gap" /></td>
+                  <td><NkTag :type="item.win ? 'success' : 'danger'">{{ item.win ? '盈利' : '亏损' }}</NkTag></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </NkCard>
+
+        <NkCard v-if="buyRows.length" class="ia-trades-review__block">
+          <template #header>加仓复盘</template>
+          <div class="ia-trades-review__table-wrap">
+            <table class="ia-trades-review__table">
+              <thead>
+                <tr>
+                  <th>标的</th>
+                  <th>日期</th>
+                  <th class="text-right">买入价</th>
+                  <th class="text-right">份额</th>
+                  <th class="text-right">金额</th>
+                  <th class="text-right">均价变化</th>
+                  <th class="text-right">摊薄比例</th>
+                  <th class="text-right">买入后表现</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in buyRows" :key="`buy-${item.asset_id}-${item.tx_id}`">
+                  <td>{{ item.name }} ({{ item.code }})</td>
+                  <td>{{ dateOnly(item.date) }}</td>
+                  <td class="text-right">{{ item.price?.toFixed(2) }}</td>
+                  <td class="text-right">{{ item.shares }}</td>
+                  <td class="text-right">{{ formatMoney(item.amount) }}</td>
+                  <td class="text-right">{{ item.avg_before.toFixed(3) }} → {{ item.avg_after.toFixed(3) }}</td>
+                  <td class="text-right"><PnLBadge :value="item.dilution_ratio" /></td>
+                  <td class="text-right"><PnLBadge :value="item.perf_since" /></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </NkCard>
+      </template>
+    </template>
+    <NkEmpty v-else description="暂无交易复盘数据" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { getTradesReview } from '@/api/ia'
 import type { TradesReviewResp } from '@/types/ia'
 import AccountSelector from '../common/AccountSelector.vue'
@@ -80,9 +114,37 @@ const loading = ref(false)
 const review = ref<TradesReviewResp | null>(null)
 const accountId = ref('')
 
-function formatTime(s: string) {
-  if (!s) return ''
-  return new Date(s).toLocaleString('zh-CN')
+const sellRows = computed(() => (review.value?.assets || []).flatMap((asset) => (asset.sells || []).map((item) => ({
+  ...item,
+  asset_id: asset.asset_id,
+  code: asset.code,
+  name: asset.name,
+}))))
+
+const buyRows = computed(() => (review.value?.assets || []).flatMap((asset) => (asset.buys || []).map((item) => ({
+  ...item,
+  asset_id: asset.asset_id,
+  code: asset.code,
+  name: asset.name,
+}))))
+
+function formatPct(value?: number | null) {
+  if (value == null || !Number.isFinite(value)) return '-'
+  return `${value >= 0 ? '+' : ''}${(value * 100).toFixed(2)}%`
+}
+
+function formatMoney(value?: number | null) {
+  if (value == null) return '-'
+  return Number(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+function valueClass(value?: number | null) {
+  if (value == null || value === 0) return ''
+  return value > 0 ? 'ia-positive' : 'ia-negative'
+}
+
+function dateOnly(value?: string) {
+  return value ? String(value).slice(0, 10) : '-'
 }
 
 async function load() {
@@ -124,6 +186,12 @@ onMounted(load)
     gap: $nk-spacing-sm;
   }
   &__account { width: 160px; }
+  &__block + &__block {
+    margin-top: $nk-spacing-lg;
+  }
+  &__table-wrap {
+    overflow-x: auto;
+  }
   &__stats {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));

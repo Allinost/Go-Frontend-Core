@@ -11,8 +11,23 @@
       <NkInput v-model="filters.end" type="date" size="sm" />
       <NkButton size="sm" @click="load">搜索</NkButton>
     </div>
+    <div class="ia-stat-grid">
+      <div class="ia-stat-card">
+        <span>费用笔数</span>
+        <strong>{{ fees.length }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>费用合计</span>
+        <strong>{{ formatMoney(feeStats.total) }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>主要费用类型</span>
+        <strong>{{ feeStats.topType || '-' }}</strong>
+      </div>
+    </div>
     <NkLoading v-if="loading" />
-    <table v-else class="ia-fees__table">
+    <div v-else class="ia-data-panel">
+    <table class="ia-fees__table">
       <thead>
         <tr>
           <th>账户</th>
@@ -38,6 +53,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
     <NkEmpty v-if="!loading && fees.length === 0" description="暂无费用" />
 
     <NkDialog v-model:visible="dialogVisible" title="记录费用" width="420px" :loading="saving" confirm-text="保存" @confirm="handleSave">
@@ -84,7 +100,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { computed, ref, reactive, onMounted } from 'vue'
 import { listFees, createFee, deleteFee } from '@/api/ia'
 import type { FeeRecord, CreateFeeReq } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
@@ -98,7 +114,22 @@ const loading = ref(false)
 const saving = ref(false)
 const fees = ref<FeeRecord[]>([])
 
+const feeStats = computed(() => {
+  const total = fees.value.reduce((sum, item) => sum + Math.abs(Number(item.amount) || 0), 0)
+  const byType = new Map<string, number>()
+  for (const item of fees.value) {
+    const type = item.fee_type || '其他'
+    byType.set(type, (byType.get(type) || 0) + Math.abs(Number(item.amount) || 0))
+  }
+  const topType = [...byType.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ''
+  return { total, topType }
+})
+
 const filters = reactive({ account_id: '', fee_type: '', start: '', end: '' })
+
+function formatMoney(value: number) {
+  return Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
 
 const dialogVisible = ref(false)
 const form = reactive<CreateFeeReq>({

@@ -269,32 +269,69 @@ export interface EquityCurveResp {
 }
 
 export interface ReturnsResp {
+  scope?: string
+  start_date: string
+  end_date: string
+  start_value: number
+  end_value: number
+  net_external_flow: number
   simple_return: number
-  modified_dietz: number
+  money_weighted?: number
   xirr?: number
-  period_start: string
-  period_end: string
+  flow_count: number
+  note?: string
 }
 
 export interface TradesReviewResp {
-  total_trades: number
-  win_trades: number
-  loss_trades: number
-  avg_holding_days: number
-  items: TradeReviewItem[]
+  scope?: string
+  assets: AssetTradeReview[]
+  summary: TradesReviewSummary
 }
 
-export interface TradeReviewItem {
+export interface TradesReviewSummary {
+  total_buys: number
+  total_sells: number
+  wins: number
+  losses: number
+  win_rate: number
+  avg_win_return: number
+  avg_loss_return: number
+  profit_factor: number
+  total_realized: number
+}
+
+export interface AssetTradeReview {
+  account_id: string
+  asset_id: string
   code: string
   name: string
-  action: string
-  shares: number
+  currency: string
+  buys: TradeReviewBuy[]
+  sells: TradeReviewSell[]
+  win_rate: number
+}
+
+export interface TradeReviewBuy {
+  tx_id: number
+  date: string
   price: number
+  shares: number
   amount: number
-  pnl: number
-  pnl_ratio: number
-  holding_days: number
-  trade_at: string
+  avg_before: number
+  avg_after: number
+  dilution_ratio: number
+  perf_since: number
+}
+
+export interface TradeReviewSell {
+  tx_id: number
+  date: string
+  price: number
+  shares: number
+  net_pnl: number
+  return_rate: number
+  opportunity_gap: number
+  win: boolean
 }
 
 export interface PriceAlert {

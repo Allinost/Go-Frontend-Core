@@ -6,14 +6,33 @@
     </div>
     <div class="ia-accounts__filters">
       <NkInput v-model="filters.keyword" placeholder="名称/券商" size="sm" style="width: min(200px, 100%)" clearable @keyup.enter="load" />
-      <NkSelect v-model="filters.type" :options="typeOptions" size="sm" clearable placeholder="账户类型" @change="load" />
-      <NkSelect v-model="filters.status" :options="statusOptions" size="sm" clearable placeholder="状态" @change="load" />
-      <NkSelect v-model="filters.subject_id" :options="subjectOptions" size="sm" placeholder="全部主体" @change="load" />
+      <NkSelect v-model="filters.type" :options="typeOptions" size="sm" clearable placeholder="账户类型" class="ia-accounts__filter" @change="load" />
+      <NkSelect v-model="filters.status" :options="statusOptions" size="sm" clearable placeholder="状态" class="ia-accounts__filter" @change="load" />
+      <NkSelect v-model="filters.subject_id" :options="subjectOptions" size="sm" placeholder="全部主体" class="ia-accounts__filter" @change="load" />
       <NkButton size="sm" @click="load">搜索</NkButton>
       <NkButton size="sm" variant="ghost" @click="reset">重置</NkButton>
     </div>
+    <div class="ia-stat-grid">
+      <div class="ia-stat-card">
+        <span>账户总数</span>
+        <strong>{{ total }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>券商账户</span>
+        <strong>{{ accountStats.broker }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>银行账户</span>
+        <strong>{{ accountStats.bank }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>正常状态</span>
+        <strong>{{ accountStats.active }}</strong>
+      </div>
+    </div>
     <NkLoading v-if="loading" />
-    <table v-else class="ia-accounts__table">
+    <div v-else class="ia-data-panel">
+    <table class="ia-accounts__table">
       <thead>
         <tr>
           <th>名称</th>
@@ -46,6 +65,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
     <NkEmpty v-if="!loading && accounts.length === 0" description="暂无账户" />
     <NkPagination v-if="total > pageSize" v-model="page" :total="total" :page-size="pageSize" @change="load" />
 
@@ -104,6 +124,12 @@ const loading = ref(false)
 const saving = ref(false)
 const accounts = ref<Account[]>([])
 const total = ref(0)
+
+const accountStats = computed(() => ({
+  broker: accounts.value.filter((item) => item.type === 'broker').length,
+  bank: accounts.value.filter((item) => item.type === 'bank').length,
+  active: accounts.value.filter((item) => item.status === 'active').length,
+}))
 const page = ref(1)
 const pageSize = 20
 
@@ -288,9 +314,12 @@ onMounted(() => {
   }
   &__filters {
     display: flex;
+    flex-wrap: wrap;
     gap: $nk-spacing-sm;
     margin-bottom: $nk-spacing-lg;
+    align-items: center;
   }
+  &__filter { width: 150px; }
   &__table {
     width: 100%;
     border-collapse: collapse;
@@ -333,5 +362,9 @@ onMounted(() => {
     color: $nk-color-neutral-600;
     font-weight: $nk-font-weight-medium;
   }
+}
+
+@media (max-width: 640px) {
+  .ia-accounts__filter { width: 100%; }
 }
 </style>

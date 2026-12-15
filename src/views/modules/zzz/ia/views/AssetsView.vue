@@ -6,13 +6,32 @@
     </div>
     <div class="ia-assets__filters">
       <NkInput v-model="filters.keyword" placeholder="代码/名称/发行方" size="sm" style="width: min(200px, 100%)" clearable @keyup.enter="load" />
-      <NkSelect v-model="filters.asset_type" :options="assetTypeOptions" size="sm" clearable placeholder="类型" @change="load" />
-      <NkSelect v-model="filters.market" :options="marketOptions" size="sm" clearable placeholder="市场" @change="load" />
-      <NkSelect v-model="filters.status" :options="statusOptions" size="sm" clearable placeholder="状态" @change="load" />
+      <NkSelect v-model="filters.asset_type" :options="assetTypeOptions" size="sm" clearable placeholder="类型" class="ia-assets__filter" @change="load" />
+      <NkSelect v-model="filters.market" :options="marketOptions" size="sm" clearable placeholder="市场" class="ia-assets__filter" @change="load" />
+      <NkSelect v-model="filters.status" :options="statusOptions" size="sm" clearable placeholder="状态" class="ia-assets__filter" @change="load" />
       <NkButton size="sm" @click="load">搜索</NkButton>
     </div>
+    <div class="ia-stat-grid">
+      <div class="ia-stat-card">
+        <span>标的数量</span>
+        <strong>{{ total }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>股票 / ETF</span>
+        <strong>{{ assetStats.stock }} / {{ assetStats.etf }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>基金 / 存款理财</span>
+        <strong>{{ assetStats.fund }} / {{ assetStats.deposit + assetStats.wealth }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>当前页正常状态</span>
+        <strong>{{ assetStats.active }}</strong>
+      </div>
+    </div>
     <NkLoading v-if="loading" />
-    <table v-else class="ia-assets__table">
+    <div v-else class="ia-data-panel">
+    <table class="ia-assets__table">
       <thead>
         <tr>
           <th>代码</th>
@@ -47,6 +66,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
     <NkEmpty v-if="!loading && assets.length === 0" description="暂无标的" />
     <NkPagination v-if="total > pageSize" v-model="page" :total="total" :page-size="pageSize" @change="load" />
 
@@ -222,6 +242,15 @@ const resolving = ref(false)
 const assets = ref<Asset[]>([])
 const total = ref(0)
 const page = ref(1)
+
+const assetStats = computed(() => ({
+  stock: assets.value.filter((item) => item.asset_type === 'stock').length,
+  etf: assets.value.filter((item) => item.asset_type === 'etf').length,
+  fund: assets.value.filter((item) => item.asset_type === 'fund').length,
+  deposit: assets.value.filter((item) => item.asset_type === 'deposit').length,
+  wealth: assets.value.filter((item) => item.asset_type === 'wealth').length,
+  active: assets.value.filter((item) => item.status === 'active').length,
+}))
 const pageSize = 20
 
 const filters = reactive({ keyword: '', asset_type: '', market: '', status: '' })
@@ -479,9 +508,12 @@ onMounted(load)
   }
   &__filters {
     display: flex;
+    flex-wrap: wrap;
     gap: $nk-spacing-sm;
     margin-bottom: $nk-spacing-lg;
+    align-items: center;
   }
+  &__filter { width: 140px; }
   &__table {
     width: 100%;
     border-collapse: collapse;
@@ -559,4 +591,8 @@ onMounted(load)
 .ia-negative { color: $nk-color-error; }
 .ia-resolve--up { color: $nk-color-error; }
 .ia-resolve--down { color: $nk-color-success; }
+
+@media (max-width: 640px) {
+  .ia-assets__filter { width: 100%; }
+}
 </style>

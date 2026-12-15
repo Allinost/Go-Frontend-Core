@@ -28,6 +28,7 @@
           <strong><span class="ia-positions__up">{{ summary.winners }}</span> / <span class="ia-positions__down">{{ summary.losers }}</span></strong>
         </div>
       </div>
+    <div class="ia-data-panel">
     <table class="ia-positions__table">
         <thead>
           <tr>
@@ -63,6 +64,7 @@
           </tr>
         </tbody>
       </table>
+      </div>
       <NkEmpty v-if="positions.length === 0" description="暂无持仓数据" />
     </template>
 

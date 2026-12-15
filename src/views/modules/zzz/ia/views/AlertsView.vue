@@ -8,8 +8,27 @@
       <AccountSelector v-model="filters.account_id" @change="load" />
       <NkSelect v-model="filters.status" :options="statusOptions" clearable placeholder="状态" @change="load" />
     </div>
+    <div class="ia-stat-grid">
+      <div class="ia-stat-card">
+        <span>告警总数</span>
+        <strong>{{ alerts.length }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>生效中</span>
+        <strong>{{ alertStats.active }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>已触发</span>
+        <strong>{{ alertStats.triggered }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>已禁用</span>
+        <strong>{{ alertStats.disabled }}</strong>
+      </div>
+    </div>
     <NkLoading v-if="loading" />
-    <table v-else class="ia-alerts__table">
+    <div v-else class="ia-data-panel">
+    <table class="ia-alerts__table">
       <thead>
         <tr>
           <th>标的</th>
@@ -36,6 +55,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
     <NkEmpty v-if="!loading && alerts.length === 0" description="暂无告警" />
 
     <NkDialog v-model:visible="createDialogVisible" title="创建价格告警" width="420px" :loading="createSaving" confirm-text="创建" @confirm="handleCreate">
@@ -66,7 +86,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { computed, ref, reactive, onMounted } from 'vue'
 import { listAlerts, createAlert, updateAlert, deleteAlert } from '@/api/ia'
 import type { PriceAlert, CreateAlertReq } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
@@ -76,6 +96,12 @@ import AssetSearch from '../common/AssetSearch.vue'
 const loading = ref(false)
 const alerts = ref<PriceAlert[]>([])
 const createDialogVisible = ref(false)
+
+const alertStats = computed(() => ({
+  active: alerts.value.filter((item) => item.status === 'active').length,
+  triggered: alerts.value.filter((item) => item.status === 'triggered').length,
+  disabled: alerts.value.filter((item) => item.status === 'disabled').length,
+}))
 const createSaving = ref(false)
 
 const filters = reactive({ account_id: '', status: '' })

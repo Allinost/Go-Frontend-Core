@@ -310,3 +310,63 @@ watch(activeTab, () => {
   }
 }
 </style>
+
+<style lang="scss">
+.ia-data-panel {
+  border: 1px solid var(--nk-color-neutral-200);
+  border-radius: 12px;
+  background: var(--nk-color-neutral-0);
+  overflow-x: auto;
+  box-shadow: 0 4px 18px color-mix(in srgb, #0f172a 4%, transparent);
+}
+
+.ia-data-panel > table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ia-data-panel > .nk-empty {
+  padding: 24px 0;
+}
+
+.ia-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--nk-spacing-md);
+  margin-bottom: var(--nk-spacing-lg);
+}
+
+.ia-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--nk-color-neutral-200);
+  border-radius: 12px;
+  background: var(--nk-color-neutral-0);
+  box-shadow: 0 4px 18px color-mix(in srgb, #0f172a 4%, transparent);
+}
+
+.ia-stat-card > span {
+  font-size: 12px;
+  color: var(--nk-color-neutral-500);
+}
+
+.ia-stat-card > strong {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--nk-color-neutral-900);
+}
+
+.ia-stat-card > em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--nk-color-neutral-400);
+}
+
+@media (max-width: 640px) {
+  .ia-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>

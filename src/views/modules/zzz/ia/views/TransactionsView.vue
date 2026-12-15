@@ -10,8 +10,27 @@
       <AccountSelector v-model="accountId" @change="load" />
       <NkSelect v-model="tradeType" :options="tradeTypeOptions" clearable placeholder="交易类型" @change="load" />
     </div>
+    <div class="ia-stat-grid">
+      <div class="ia-stat-card">
+        <span>交易总数</span>
+        <strong>{{ total }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>买入金额（当前页）</span>
+        <strong>{{ formatMoney(transactionStats.buyAmount) }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>卖出金额（当前页）</span>
+        <strong>{{ formatMoney(transactionStats.sellAmount) }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>手续费合计（当前页）</span>
+        <strong>{{ formatMoney(transactionStats.fee) }}</strong>
+      </div>
+    </div>
     <NkLoading v-if="loading" />
-    <table v-else class="ia-transactions__table">
+    <div v-else class="ia-data-panel">
+    <table class="ia-transactions__table">
         <thead>
           <tr>
             <th>标的</th>
@@ -46,6 +65,7 @@
           </tr>
         </tbody>
       </table>
+      </div>
       <NkEmpty v-if="!loading && transactions.length === 0" description="暂无交易记录" />
       <NkPagination v-if="total > pageSize" v-model="page" :total="total" :page-size="pageSize" @change="load" />
 
@@ -116,7 +136,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { listTransactions, createTransaction, confirmTransaction, deleteTransaction, listAccounts } from '@/api/ia'
 import type { Transaction } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
@@ -127,6 +147,12 @@ import PnLBadge from '../common/PnLBadge.vue'
 const loading = ref(false)
 const transactions = ref<Transaction[]>([])
 const page = ref(1)
+
+const transactionStats = computed(() => ({
+  buyAmount: transactions.value.filter((item) => item.trade_type === 'buy').reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
+  sellAmount: transactions.value.filter((item) => item.trade_type === 'sell').reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
+  fee: transactions.value.reduce((sum, item) => sum + (Number(item.fee) || 0), 0),
+}))
 const pageSize = 20
 const total = ref(0)
 const accountId = ref('')
@@ -156,6 +182,10 @@ function tradeTypeTag(t: string) {
 function formatTime(s: string) {
   if (!s) return ''
   return new Date(s).toLocaleString('zh-CN')
+}
+
+function formatMoney(value: number) {
+  return Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 const createDialogVisible = ref(false)

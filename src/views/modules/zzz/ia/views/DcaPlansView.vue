@@ -7,8 +7,27 @@
     <div class="ia-dca__filters">
       <NkSelect v-model="filters.status" :options="statusOptions" clearable placeholder="状态" @change="load" />
     </div>
+    <div class="ia-stat-grid">
+      <div class="ia-stat-card">
+        <span>计划总数</span>
+        <strong>{{ plans.length }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>启用中</span>
+        <strong>{{ planStats.active }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>已暂停</span>
+        <strong>{{ planStats.paused }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>每期金额合计</span>
+        <strong>{{ planStats.amount.toLocaleString('zh-CN', { maximumFractionDigits: 2 }) }}</strong>
+      </div>
+    </div>
     <NkLoading v-if="loading" />
-    <table v-else class="ia-dca__table">
+    <div v-else class="ia-data-panel">
+    <table class="ia-dca__table">
       <thead>
         <tr>
           <th>名称</th>
@@ -41,6 +60,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
     <NkEmpty v-if="!loading && plans.length === 0" description="暂无定投计划" />
 
     <NkDialog v-model:visible="dialogVisible" :title="editingId ? '编辑计划' : '新建计划'" width="480px" :loading="saving" confirm-text="保存" @confirm="handleSave">
@@ -107,7 +127,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { computed, ref, reactive, onMounted } from 'vue'
 import { listDcaPlans, createDcaPlan, updateDcaPlan, deleteDcaPlan } from '@/api/ia'
 import type { DcaPlan, CreateDcaPlanReq, UpdateDcaPlanReq } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
@@ -117,6 +137,12 @@ import AssetSearch from '../common/AssetSearch.vue'
 const loading = ref(false)
 const saving = ref(false)
 const plans = ref<DcaPlan[]>([])
+
+const planStats = computed(() => ({
+  active: plans.value.filter((item) => item.status === 'active').length,
+  paused: plans.value.filter((item) => item.status === 'paused').length,
+  amount: plans.value.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
+}))
 
 const filters = reactive({ status: '' })
 
@@ -164,7 +190,7 @@ async function load() {
   loading.value = true
   try {
     const res = await listDcaPlans({ status: filters.status || undefined })
-    plans.value = res.data || []
+    plans.value = Array.isArray(res.data) ? res.data : ((res.data as any)?.items || [])
   } catch (e) {
     plans.value = []
   } finally {

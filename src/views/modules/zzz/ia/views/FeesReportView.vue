@@ -43,7 +43,7 @@
               <td>{{ row.year || row.period }}</td>
               <td class="text-right">{{ formatMoney(row.trade_fees) }}</td>
               <td class="text-right">{{ formatMoney(row.trade_tax) }}</td>
-              <td class="text-right">{{ formatMoney(row.standalone) }}</td>
+              <td class="text-right">{{ formatMoney(row.standalone_fees) }}</td>
               <td class="text-right">{{ formatMoney(row.total) }}</td>
             </tr>
             <tr v-if="!data.by_year?.length"><td colspan="5" class="ia-fees-report__empty">暂无数据</td></tr>

@@ -5,14 +5,33 @@
       <NkButton type="primary" @click="openCreate">记录流水</NkButton>
     </div>
     <div class="ia-cash__filters">
-      <AccountSelector v-model="filters.account_id" @change="load" />
-      <NkSelect v-model="filters.flow_type" :options="flowTypeOptions" size="sm" clearable placeholder="类型" @change="load" />
-      <NkInput v-model="filters.start" type="date" size="sm" placeholder="起始日期" />
-      <NkInput v-model="filters.end" type="date" size="sm" placeholder="结束日期" />
+      <AccountSelector v-model="filters.account_id" class="ia-cash__account" @change="load" />
+      <NkSelect v-model="filters.flow_type" :options="flowTypeOptions" size="sm" clearable placeholder="类型" class="ia-cash__type" @change="load" />
+      <NkInput v-model="filters.start" type="date" size="sm" placeholder="起始日期" class="ia-cash__date" />
+      <NkInput v-model="filters.end" type="date" size="sm" placeholder="结束日期" class="ia-cash__date" />
       <NkButton size="sm" @click="load">搜索</NkButton>
     </div>
+    <div class="ia-stat-grid">
+      <div class="ia-stat-card">
+        <span>流水笔数</span>
+        <strong>{{ flows.length }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>入金 / 划入</span>
+        <strong>{{ formatMoney(cashStats.inflow) }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>出金 / 划出</span>
+        <strong>{{ formatMoney(cashStats.outflow) }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>净流入</span>
+        <strong>{{ formatMoney(cashStats.net) }}</strong>
+      </div>
+    </div>
     <NkLoading v-if="loading" />
-    <table v-else class="ia-cash__table">
+    <div v-else class="ia-data-panel">
+    <table class="ia-cash__table">
       <thead>
         <tr>
           <th>账户</th>
@@ -40,6 +59,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
     <NkEmpty v-if="!loading && flows.length === 0" description="暂无流水" />
 
     <NkDialog v-model:visible="dialogVisible" title="记录资金流水" width="480px" :loading="saving" confirm-text="保存" @confirm="handleSave">
@@ -80,7 +100,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { computed, ref, reactive, onMounted } from 'vue'
 import { listCashFlows, createCashFlow, deleteCashFlow } from '@/api/ia'
 import type { CashFlow, CreateCashFlowReq } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
@@ -93,6 +113,16 @@ const loading = ref(false)
 const saving = ref(false)
 const flows = ref<CashFlow[]>([])
 
+const cashStats = computed(() => {
+  const inflow = flows.value
+    .filter((item) => item.flow_type === 'deposit' || item.flow_type === 'transfer_in')
+    .reduce((sum, item) => sum + Math.abs(Number(item.amount) || 0), 0)
+  const outflow = flows.value
+    .filter((item) => item.flow_type === 'withdraw' || item.flow_type === 'transfer_out')
+    .reduce((sum, item) => sum + Math.abs(Number(item.amount) || 0), 0)
+  return { inflow, outflow, net: inflow - outflow }
+})
+
 const filters = reactive({ account_id: '', flow_type: '', start: '', end: '' })
 
 const flowTypeOptions = [
@@ -103,6 +133,10 @@ const flowTypeOptions = [
 ]
 const flowTypeMap: Record<string, string> = { deposit: '入金', withdraw: '出金', transfer_in: '划入', transfer_out: '划出' }
 function flowTypeLabel(t: string) { return flowTypeMap[t] || t }
+
+function formatMoney(value: number) {
+  return Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
 function flowTypeTag(t: string) {
   if (t === 'deposit' || t === 'transfer_in') return 'success'
   if (t === 'withdraw' || t === 'transfer_out') return 'warning'
@@ -129,7 +163,7 @@ async function load() {
       start: filters.start || undefined,
       end: filters.end || undefined,
     })
-    flows.value = res.data || []
+    flows.value = Array.isArray(res.data) ? res.data : ((res.data as any)?.items || [])
   } catch (e) {
     flows.value = []
   } finally {
@@ -181,7 +215,10 @@ onMounted(load)
 .ia-cash {
   &__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: $nk-spacing-lg; &--embedded { justify-content: flex-end; } }
   &__title { font-size: $nk-font-size-xl; font-weight: $nk-font-weight-semibold; color: $nk-color-neutral-900; }
-  &__filters { display: flex; gap: $nk-spacing-sm; margin-bottom: $nk-spacing-lg; }
+  &__filters { display: flex; flex-wrap: wrap; gap: $nk-spacing-sm; margin-bottom: $nk-spacing-lg; align-items: center; }
+  &__account { width: 160px; }
+  &__type { width: 140px; }
+  &__date { width: 140px; }
   &__table {
     width: 100%;
     border-collapse: collapse;
@@ -195,6 +232,11 @@ onMounted(load)
     td { color: $nk-color-neutral-800; }
     tr:hover td { background: $nk-color-neutral-50; }
     .text-right { text-align: right; }
+  }
+  @media (max-width: 640px) {
+    &__account,
+    &__type { width: 100%; }
+    &__date { flex: 1 1 calc(50% - 8px); width: auto; min-width: 0; }
   }
   &__form { display: flex; flex-direction: column; gap: $nk-spacing-md; }
   &__row { display: flex; gap: $nk-spacing-md; & > * { flex: 1; } }

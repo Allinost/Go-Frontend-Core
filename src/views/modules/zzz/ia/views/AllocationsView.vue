@@ -10,8 +10,27 @@
     <div class="ia-alloc__filters">
       <AccountSelector v-model="accountId" @change="load" />
     </div>
+    <div class="ia-stat-grid">
+      <div class="ia-stat-card">
+        <span>配置目标数</span>
+        <strong>{{ items.length }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>全局目标</span>
+        <strong>{{ allocStats.global }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>账户目标</span>
+        <strong>{{ allocStats.account }}</strong>
+      </div>
+      <div class="ia-stat-card">
+        <span>启用中</span>
+        <strong>{{ allocStats.active }}</strong>
+      </div>
+    </div>
     <NkLoading v-if="loading" />
-    <table v-else class="ia-alloc__table">
+    <div v-else class="ia-data-panel">
+    <table class="ia-alloc__table">
       <thead>
         <tr>
           <th>账户</th>
@@ -40,6 +59,7 @@
         </tr>
       </tbody>
     </table>
+    </div>
     <NkEmpty v-if="!loading && items.length === 0" description="暂无配置目标" />
 
     <NkDialog v-model:visible="dialogVisible" :title="editingId ? '编辑配置' : '新建配置'" width="420px" :loading="saving" confirm-text="保存" @confirm="handleSave">
@@ -110,7 +130,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { computed, ref, reactive, onMounted } from 'vue'
 import { listAllocations, createAllocation, updateAllocation, deleteAllocation, getAllocationReview } from '@/api/ia'
 import type { AllocationItem, CreateAllocationReq, UpdateAllocationReq, AllocationReviewResp } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
@@ -121,6 +141,12 @@ const loading = ref(false)
 const saving = ref(false)
 const items = ref<AllocationItem[]>([])
 const accountId = ref('')
+
+const allocStats = computed(() => ({
+  global: items.value.filter((item) => !item.account_id).length,
+  account: items.value.filter((item) => Boolean(item.account_id)).length,
+  active: items.value.filter((item) => item.status === 'active').length,
+}))
 
 const categoryOptions = [
   { label: '股票', value: 'stock' },
