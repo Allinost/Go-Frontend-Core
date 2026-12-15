@@ -49,7 +49,7 @@
       <NkEmpty v-if="!loading && transactions.length === 0" description="暂无交易记录" />
       <NkPagination v-if="total > pageSize" v-model="page" :total="total" :page-size="pageSize" @change="load" />
 
-    <NkDialog v-model:visible="createDialogVisible" title="记录交易" width="520px">
+    <NkDialog v-model:visible="createDialogVisible" title="记录交易" width="520px" :loading="createSaving" confirm-text="保存" @confirm="handleCreate">
       <div class="ia-transactions__form">
         <div class="ia-transactions__field">
           <label class="ia-transactions__label">账户 *</label>
@@ -111,10 +111,6 @@
           </div>
         </div>
       </div>
-      <template #footer>
-        <NkButton @click="createDialogVisible = false">取消</NkButton>
-        <NkButton type="primary" :loading="createSaving" @click="handleCreate">保存</NkButton>
-      </template>
     </NkDialog>
   </div>
 </template>

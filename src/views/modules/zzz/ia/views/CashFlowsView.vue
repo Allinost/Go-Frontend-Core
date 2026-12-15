@@ -42,7 +42,7 @@
     </table>
     <NkEmpty v-if="!loading && flows.length === 0" description="暂无流水" />
 
-    <NkDialog v-model:visible="dialogVisible" title="记录资金流水" width="480px">
+    <NkDialog v-model:visible="dialogVisible" title="记录资金流水" width="480px" :loading="saving" confirm-text="保存" @confirm="handleSave">
       <div class="ia-cash__form">
         <div class="ia-cash__field">
           <label class="ia-cash__label">账户 *</label>
@@ -75,10 +75,6 @@
           <NkTextarea v-model="form.remark" />
         </div>
       </div>
-      <template #footer>
-        <NkButton @click="dialogVisible = false">取消</NkButton>
-        <NkButton type="primary" :loading="saving" @click="handleSave">保存</NkButton>
-      </template>
     </NkDialog>
   </div>
 </template>

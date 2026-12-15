@@ -50,7 +50,7 @@
     <NkEmpty v-if="!loading && assets.length === 0" description="暂无标的" />
     <NkPagination v-if="total > pageSize" v-model="page" :total="total" :page-size="pageSize" @change="load" />
 
-    <NkDialog v-model:visible="dialogVisible" :title="editingId ? '编辑标的' : '新建标的'" width="720px">
+    <NkDialog v-model:visible="dialogVisible" :title="editingId ? '编辑标的' : '新建标的'" width="720px" :loading="saving" confirm-text="保存" @confirm="handleSave">
       <div class="ia-assets__form">
         <div class="ia-assets__row">
           <div class="ia-assets__field ia-assets__field--code">
@@ -206,10 +206,6 @@
           <NkTextarea v-model="form.remark" />
         </div>
       </div>
-      <template #footer>
-        <NkButton @click="dialogVisible = false">取消</NkButton>
-        <NkButton type="primary" :loading="saving" @click="handleSave">保存</NkButton>
-      </template>
     </NkDialog>
   </div>
 </template>

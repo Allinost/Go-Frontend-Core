@@ -29,24 +29,27 @@
       </div>
     </NkCard>
 
-    <NkDialog v-model:visible="policyDialog" :title="policyForm.id ? '编辑保单' : '新建保单'" :width="620">
-      <div class="asset-form">
-        <NkInput v-model="policyForm.name" placeholder="保单名称" />
-        <NkInput v-model="policyForm.policy_no" placeholder="保单号" />
-        <NkInput v-model="policyForm.insurer" placeholder="保险机构" />
-        <NkInput v-model="policyForm.policy_type" placeholder="险种" />
-        <NkInput v-model="policyForm.insured_name" placeholder="被保人" />
-        <NkInput v-model="policyForm.beneficiary" placeholder="受益人" />
-        <NkInput v-model="policyForm.coverage_amount" placeholder="保额" />
-        <NkInput v-model="policyForm.premium_amount" placeholder="每期保费" />
-        <NkSelect v-model="policyForm.currency" :options="currencyOptions" />
-        <NkSelect v-model="policyForm.payment_frequency" :options="frequencyOptions" />
-        <NkInput v-model="policyForm.start_date" placeholder="起保日 YYYY-MM-DD" />
-        <NkInput v-model="policyForm.end_date" placeholder="到期日 YYYY-MM-DD" />
-        <NkInput v-model="policyForm.next_payment_date" placeholder="下次缴费日" />
-        <NkInput v-model.number="policyForm.reminder_days" type="number" placeholder="提前提醒天数" />
-        <NkInput v-model="policyForm.note" placeholder="备注" />
-        <label class="asset-check"><NkSwitch v-model="policyForm.include_in_net_worth" size="sm" /> 计入净资产</label>
+    <NkDialog v-model:visible="policyDialog" :title="policyForm.id ? '编辑保单' : '新建保单'" :width="760" :loading="saving" confirm-text="保存" @confirm="savePolicy">
+      <div class="asset-form asset-form--triple">
+        <NkInput v-model="policyForm.name" label="保单名称" placeholder="请输入保单名称" />
+        <NkInput v-model="policyForm.policy_no" label="保单号" placeholder="可选" />
+        <NkInput v-model="policyForm.insurer" label="保险机构" placeholder="请输入保险机构" />
+        <NkInput v-model="policyForm.policy_type" label="险种" placeholder="如 重疾险 / 医疗险" />
+        <NkInput v-model="policyForm.insured_name" label="被保人" placeholder="可选" />
+        <NkInput v-model="policyForm.beneficiary" label="受益人" placeholder="可选" />
+        <NkInput v-model="policyForm.coverage_amount" label="保额" placeholder="0" />
+        <NkInput v-model="policyForm.premium_amount" label="每期保费" placeholder="0" />
+        <NkSelect v-model="policyForm.currency" :options="currencyOptions" label="币种" />
+        <NkSelect v-model="policyForm.payment_frequency" :options="frequencyOptions" label="缴费频率" />
+        <NkInput v-model="policyForm.start_date" label="起保日" placeholder="YYYY-MM-DD" />
+        <NkInput v-model="policyForm.end_date" label="到期日" placeholder="YYYY-MM-DD" />
+        <NkInput v-model="policyForm.next_payment_date" label="下次缴费日" placeholder="YYYY-MM-DD" />
+        <NkInput v-model.number="policyForm.reminder_days" type="number" label="提前提醒天数" placeholder="30" />
+        <div class="asset-field">
+          <span class="asset-field__label">净资产</span>
+          <label class="asset-check"><NkSwitch v-model="policyForm.include_in_net_worth" size="sm" /> 计入净资产</label>
+        </div>
+        <NkInput v-model="policyForm.note" label="备注" placeholder="可选" class="asset-field--full" />
         <div class="asset-attachments">
           <div class="asset-muted">保单附件</div>
           <div v-for="(a, i) in policyForm.attachments || []" :key="a.path || i" class="asset-attachment">
@@ -57,7 +60,6 @@
           <input ref="attachmentInput" type="file" style="display: none" @change="handleAttachment" />
         </div>
       </div>
-      <template #footer><NkButton size="sm" type="primary" @click="savePolicy">保存</NkButton></template>
     </NkDialog>
 
     <NkDialog v-model:visible="premiumDialog" :title="`缴费 · ${selectedPolicy?.name || ''}`" :width="640">
@@ -82,15 +84,15 @@
           </tbody>
         </table>
       </div>
+      <template #footer><NkButton variant="outline" @click="premiumDialog = false">关闭</NkButton></template>
     </NkDialog>
 
-    <NkDialog v-model:visible="payDialog" title="缴纳保费" :width="420">
+    <NkDialog v-model:visible="payDialog" title="缴纳保费" :width="480" :loading="saving" confirm-text="确认缴费" @confirm="pay">
       <div class="asset-form">
-        <NkSelect v-model="payForm.account_id" :options="accountOptions" placeholder="付款账户" />
-        <NkInput v-model="payForm.paid_date" placeholder="缴费日期 YYYY-MM-DD" />
-        <NkInput v-model="payForm.note" placeholder="备注" />
+        <NkSelect v-model="payForm.account_id" :options="accountOptions" label="付款账户" placeholder="请选择付款账户" class="asset-field--full" />
+        <NkInput v-model="payForm.paid_date" label="缴费日期" placeholder="YYYY-MM-DD" />
+        <NkInput v-model="payForm.note" label="备注" placeholder="可选" />
       </div>
-      <template #footer><NkButton size="sm" type="primary" @click="pay">确认缴费</NkButton></template>
     </NkDialog>
   </div>
 </template>
@@ -114,6 +116,7 @@ const premiumDialog = ref(false)
 const payDialog = ref(false)
 const generateCount = ref(1)
 const uploading = ref(false)
+const saving = ref(false)
 const attachmentInput = ref<HTMLInputElement | null>(null)
 const policyForm = reactive<any>({ id: 0, name: '', policy_no: '', insurer: '', policy_type: '', insured_name: '', beneficiary: '', coverage_amount: '', premium_amount: '', currency: 'CNY', payment_frequency: 'yearly', start_date: '', end_date: '', next_payment_date: '', include_in_net_worth: false, reminder_days: 30, note: '', attachments: [] })
 const payForm = reactive<any>({ premium_id: 0, account_id: 0, paid_date: '', note: '' })
@@ -176,13 +179,14 @@ function removeAttachment(index: number) {
 }
 
 async function savePolicy() {
+  saving.value = true
   try {
     if (policyForm.id) await updateInsurancePolicy(policyForm.id, policyForm)
     else await createInsurancePolicy(policyForm)
     policyDialog.value = false
     await load()
     NKMessage.success('已保存')
-  } catch (e: any) { NKMessage.error(e.message) }
+  } catch (e: any) { NKMessage.error(e.message) } finally { saving.value = false }
 }
 async function removePolicy(p: InsurancePolicy) {
   if (!confirm(`删除保单 ${p.name}？`)) return
@@ -218,13 +222,14 @@ function openPay(p: InsurancePremium) {
 }
 async function pay() {
   if (!payForm.account_id) { NKMessage.warning('请选择付款账户'); return }
+  saving.value = true
   try {
     await payInsurancePremium(payForm.premium_id, { ...payForm })
     payDialog.value = false
     await loadPremiums()
     await load()
     NKMessage.success('已缴费并入账')
-  } catch (e: any) { NKMessage.error(e.message) }
+  } catch (e: any) { NKMessage.error(e.message) } finally { saving.value = false }
 }
 onMounted(load)
 </script>

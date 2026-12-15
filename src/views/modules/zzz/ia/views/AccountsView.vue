@@ -49,7 +49,7 @@
     <NkEmpty v-if="!loading && accounts.length === 0" description="暂无账户" />
     <NkPagination v-if="total > pageSize" v-model="page" :total="total" :page-size="pageSize" @change="load" />
 
-    <NkDialog v-model:visible="dialogVisible" :title="editingId ? '编辑账户' : '新建账户'" width="480px">
+    <NkDialog v-model:visible="dialogVisible" :title="editingId ? '编辑账户' : '新建账户'" width="480px" :loading="saving" confirm-text="保存" @confirm="handleSave">
       <div class="ia-accounts__form">
         <div class="ia-accounts__field">
           <label class="ia-accounts__label">名称 *</label>
@@ -88,10 +88,6 @@
           <NkTextarea v-model="form.remark" />
         </div>
       </div>
-      <template #footer>
-        <NkButton @click="dialogVisible = false">取消</NkButton>
-        <NkButton type="primary" :loading="saving" @click="handleSave">保存</NkButton>
-      </template>
     </NkDialog>
   </div>
 </template>

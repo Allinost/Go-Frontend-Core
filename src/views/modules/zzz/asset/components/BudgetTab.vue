@@ -68,30 +68,31 @@
       </div>
     </NkCard>
 
-    <NkDialog v-model:visible="budgetDialog" :title="budgetForm.id ? '编辑预算' : '新建预算'" :width="480">
+    <NkDialog v-model:visible="budgetDialog" :title="budgetForm.id ? '编辑预算' : '新建预算'" :width="520" :loading="saving" confirm-text="保存" @confirm="saveBudget">
       <div class="asset-form">
-        <NkInput v-model="budgetForm.name" placeholder="预算名称" />
-        <NkSelect v-model="budgetForm.category_id" :options="categoryOptions" placeholder="分类（不选为全部支出）" />
-        <NkInput v-model="budgetForm.period_key" placeholder="周期 2027-01 / 2027" />
-        <NkInput v-model="budgetForm.amount" placeholder="预算金额" />
-        <NkInput v-model="budgetForm.note" placeholder="备注" />
+        <NkInput v-model="budgetForm.name" label="预算名称" placeholder="请输入预算名称" class="asset-field--full" />
+        <NkSelect v-model="budgetForm.category_id" :options="categoryOptions" label="分类" placeholder="不选为全部支出" />
+        <NkInput v-model="budgetForm.period_key" label="周期" placeholder="2027-01 / 2027" />
+        <NkInput v-model="budgetForm.amount" label="预算金额" placeholder="0" class="asset-field--full" />
+        <NkInput v-model="budgetForm.note" label="备注" placeholder="可选" class="asset-field--full" />
       </div>
-      <template #footer><NkButton size="sm" type="primary" @click="saveBudget">保存</NkButton></template>
     </NkDialog>
 
-    <NkDialog v-model:visible="ruleDialog" :title="ruleForm.id ? '编辑规则' : '新建规则'" :width="520">
+    <NkDialog v-model:visible="ruleDialog" :title="ruleForm.id ? '编辑规则' : '新建规则'" :width="560" :loading="saving" confirm-text="保存" @confirm="saveRule">
       <div class="asset-form">
-        <NkInput v-model="ruleForm.name" placeholder="规则名称" />
-        <NkInput v-model.number="ruleForm.priority" type="number" placeholder="优先级" />
-        <NkSelect v-model="ruleForm.entry_type" :options="entryOptions" clearable placeholder="凭证类型" />
-        <NkSelect v-model="ruleForm.category_id" :options="categoryOptions" placeholder="目标分类" />
-        <NkSelect v-model="ruleForm.match_field" :options="matchFieldOptions" />
-        <NkInput v-model="ruleForm.keyword" placeholder="关键词" />
-        <NkSelect v-model="ruleForm.mode" :options="modeOptions" />
-        <label class="asset-check"><NkSwitch v-model="ruleForm.enabled" size="sm" /> 启用</label>
-        <NkInput v-model="ruleForm.note" placeholder="备注" />
+        <NkInput v-model="ruleForm.name" label="规则名称" placeholder="请输入规则名称" />
+        <NkInput v-model.number="ruleForm.priority" type="number" label="优先级" placeholder="100" />
+        <NkSelect v-model="ruleForm.entry_type" :options="entryOptions" clearable label="凭证类型" placeholder="全部类型" />
+        <NkSelect v-model="ruleForm.category_id" :options="categoryOptions" label="目标分类" placeholder="请选择目标分类" />
+        <NkSelect v-model="ruleForm.match_field" :options="matchFieldOptions" label="匹配字段" />
+        <NkInput v-model="ruleForm.keyword" label="关键词" placeholder="可选" />
+        <NkSelect v-model="ruleForm.mode" :options="modeOptions" label="触发模式" />
+        <div class="asset-field">
+          <span class="asset-field__label">状态</span>
+          <label class="asset-check"><NkSwitch v-model="ruleForm.enabled" size="sm" /> 启用</label>
+        </div>
+        <NkInput v-model="ruleForm.note" label="备注" placeholder="可选" class="asset-field--full" />
       </div>
-      <template #footer><NkButton size="sm" type="primary" @click="saveRule">保存</NkButton></template>
     </NkDialog>
   </div>
 </template>
@@ -111,6 +112,7 @@ const rules = ref<CategoryRule[]>([])
 const periodKey = ref(new Date().toISOString().slice(0, 7))
 const dryRun = reactive({ vendor: '', note: '', amount: '', entry_type: '' })
 const dryRunResult = ref<CategoryRule[]>([])
+const saving = ref(false)
 const budgetDialog = ref(false)
 const ruleDialog = ref(false)
 const budgetForm = reactive<any>({ id: 0, name: '', category_id: 0, period_type: 'month', period_key: periodKey.value, amount: '', note: '' })
@@ -160,6 +162,7 @@ function openBudgetByProgress(p: BudgetProgress) {
   openBudget(p)
 }
 async function saveBudget() {
+  saving.value = true
   try {
     const payload = { ...budgetForm, category_id: budgetForm.category_id || null }
     if (budgetForm.id) await updateAssetBudget(budgetForm.id, payload)
@@ -167,7 +170,7 @@ async function saveBudget() {
     budgetDialog.value = false
     await loadProgress()
     NKMessage.success('已保存')
-  } catch (e: any) { NKMessage.error(e.message) }
+  } catch (e: any) { NKMessage.error(e.message) } finally { saving.value = false }
 }
 async function removeBudget(p: BudgetProgress) {
   if (!confirm(`删除预算 ${p.name}？`)) return
@@ -180,13 +183,14 @@ function openRule(r?: CategoryRule) {
   ruleDialog.value = true
 }
 async function saveRule() {
+  saving.value = true
   try {
     if (ruleForm.id) await updateCategoryRule(ruleForm.id, ruleForm)
     else await createCategoryRule(ruleForm)
     ruleDialog.value = false
     await loadProgress()
     NKMessage.success('已保存')
-  } catch (e: any) { NKMessage.error(e.message) }
+  } catch (e: any) { NKMessage.error(e.message) } finally { saving.value = false }
 }
 async function removeRule(r: CategoryRule) {
   if (!confirm(`删除规则 ${r.name}？`)) return

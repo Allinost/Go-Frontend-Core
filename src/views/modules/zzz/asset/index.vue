@@ -54,22 +54,28 @@
     </template>
 
     <!-- 账户弹窗 -->
-    <NkDialog v-model:visible="accountDialog" :title="accountForm.id ? '编辑账户' : '新建账户'" :width="520">
+    <NkDialog v-model:visible="accountDialog" :title="accountForm.id ? '编辑账户' : '新建账户'" :width="600" :loading="saving" confirm-text="保存" @confirm="saveAccount">
       <div class="asset-form">
-        <NkInput v-model="accountForm.name" placeholder="账户名称" />
-        <NkSelect v-model="accountForm.account_type" :options="accountTypeOptions" />
-        <NkInput v-model="accountForm.institution" placeholder="机构" />
-        <NkSelect v-model="accountForm.currency" :options="currencyOptions" />
-        <NkInput v-model.number="accountForm.balance" type="number" placeholder="余额" />
-        <NkSelect v-model="accountForm.liquidity_class" :options="liquidityOptions" />
-        <NkSelect v-model="accountForm.subject_id" :options="subjectOptions" placeholder="所属财务主体" />
-        <NkSelect v-model="accountForm.ownership" :options="ownershipOptions" placeholder="归属类型" />
-        <NkSelect v-model="accountForm.share_scope" :options="shareScopeOptions" placeholder="共享范围" />
-        <NkSelect v-model="accountForm.linked_account_id" :options="linkedAccountOptions" placeholder="资金链主账户" />
-        <NkSelect v-if="accountForm.account_type === 'credit_card'" v-model="accountForm.bill_currency" :options="currencyOptions" placeholder="账单币种" />
-        <label class="asset-check"><NkSwitch v-model="accountForm.include_in_stats" size="sm" /> 计入统计</label>
-        <NkSelect v-model="accountForm.ia_account_id" :options="iaAccountOptions" placeholder="关联投资分析账户" />
-        <div v-if="accountForm.id && accountForm.ia_account_id" class="asset-ia-box">
+        <NkInput v-model="accountForm.name" label="账户名称" placeholder="请输入账户名称" />
+        <NkSelect v-model="accountForm.account_type" :options="accountTypeOptions" label="账户类型" />
+        <NkInput v-model="accountForm.institution" label="机构" placeholder="银行 / 券商等机构名称" />
+        <NkSelect v-model="accountForm.currency" :options="currencyOptions" label="币种" />
+        <NkInput v-model.number="accountForm.balance" type="number" label="余额" placeholder="0" />
+        <NkSelect v-model="accountForm.liquidity_class" :options="liquidityOptions" label="流动性分类" />
+        <NkSelect v-model="accountForm.subject_id" :options="subjectOptions" label="所属财务主体" />
+        <NkSelect v-model="accountForm.ownership" :options="ownershipOptions" label="归属类型" />
+        <NkSelect v-model="accountForm.share_scope" :options="shareScopeOptions" label="共享范围" />
+        <NkSelect v-model="accountForm.linked_account_id" :options="linkedAccountOptions" label="资金链主账户" />
+        <NkSelect v-if="accountForm.account_type === 'credit_card'" v-model="accountForm.bill_currency" :options="currencyOptions" label="账单币种" />
+        <NkSelect v-model="accountForm.ia_account_id" :options="iaAccountOptions" label="关联投资分析账户" />
+        <div class="asset-field asset-field--full">
+          <span class="asset-field__label">统计与资产</span>
+          <div class="asset-inline-checks">
+            <label class="asset-check"><NkSwitch v-model="accountForm.include_in_stats" size="sm" /> 计入统计</label>
+            <label class="asset-check"><NkSwitch v-model="accountForm.include_in_assets" size="sm" /> 计入资产</label>
+          </div>
+        </div>
+        <div v-if="accountForm.id && accountForm.ia_account_id" class="asset-ia-box asset-field--full">
           <div class="asset-muted">关联 ia 账户估值</div>
           <div v-if="iaValuation && !iaValuation.missing" class="asset-ia-box__values">
             <span>市值 {{ money(iaValuation.total_value) }}</span>
@@ -83,34 +89,32 @@
             <NkButton v-if="iaValuation && !iaValuation.missing" size="sm" @click="applyIAValuation">同步到余额</NkButton>
           </div>
         </div>
-        <label class="asset-check"><NkSwitch v-model="accountForm.include_in_assets" size="sm" /> 计入资产</label>
-        <NkInput v-model="accountForm.note" placeholder="备注" />
+        <NkInput v-model="accountForm.note" label="备注" placeholder="可选" class="asset-field--full" />
       </div>
-      <template #footer><NkButton size="sm" type="primary" @click="saveAccount">保存</NkButton></template>
     </NkDialog>
 
     <!-- 主体弹窗 -->
-    <NkDialog v-model:visible="subjectDialog" :title="subjectForm.id ? '编辑主体' : '新建主体'" :width="480">
+    <NkDialog v-model:visible="subjectDialog" :title="subjectForm.id ? '编辑主体' : '新建主体'" :width="520" :loading="saving" confirm-text="保存" @confirm="saveSubject">
       <div class="asset-form">
-        <NkInput v-model="subjectForm.name" placeholder="主体名称" />
-        <NkSelect v-model="subjectForm.subject_type" :options="subjectTypeOptions" />
-        <NkSelect v-model="subjectForm.parent_id" :options="subjectParentOptions" placeholder="父主体" />
-        <NkSelect v-model="subjectForm.currency" :options="currencyOptions" />
-        <label class="asset-check"><NkSwitch v-model="subjectForm.include_in_stats" size="sm" /> 计入统计</label>
-        <NkInput v-model="subjectForm.note" placeholder="备注" />
+        <NkInput v-model="subjectForm.name" label="主体名称" placeholder="请输入主体名称" />
+        <NkSelect v-model="subjectForm.subject_type" :options="subjectTypeOptions" label="主体类型" />
+        <NkSelect v-model="subjectForm.parent_id" :options="subjectParentOptions" label="父主体" />
+        <NkSelect v-model="subjectForm.currency" :options="currencyOptions" label="币种" />
+        <div class="asset-field">
+          <span class="asset-field__label">统计</span>
+          <label class="asset-check"><NkSwitch v-model="subjectForm.include_in_stats" size="sm" /> 计入统计</label>
+        </div>
+        <NkInput v-model="subjectForm.note" label="备注" placeholder="可选" />
       </div>
-      <template #footer><NkButton size="sm" type="primary" @click="saveSubject">保存</NkButton></template>
     </NkDialog>
 
     <!-- 主体成员弹窗 -->
     <NkDialog v-model:visible="memberDialog" :title="`成员 · ${memberSubject?.name || ''}`" :width="520">
-      <div class="asset-form">
-        <div class="asset-muted">主体有成员后，账户级鉴权自动生效。</div>
-        <div class="food-inline">
-          <NkInput v-model.number="memberForm.user_id" type="number" placeholder="用户 ID" />
-          <NkSelect v-model="memberForm.role" :options="subjectRoleOptions" />
-          <NkButton size="sm" @click="saveMember">添加</NkButton>
-        </div>
+      <div class="asset-muted">主体有成员后，账户级鉴权自动生效。</div>
+      <div class="asset-toolbar" style="margin-top: 12px">
+        <NkInput v-model.number="memberForm.user_id" type="number" placeholder="用户 ID" style="width: 130px" />
+        <NkSelect v-model="memberForm.role" :options="subjectRoleOptions" style="width: 140px" />
+        <NkButton size="sm" @click="saveMember">添加</NkButton>
       </div>
       <div class="asset-table-wrap">
         <table class="asset-table">
@@ -125,49 +129,47 @@
           </tbody>
         </table>
       </div>
+      <template #footer><NkButton variant="outline" @click="memberDialog = false">关闭</NkButton></template>
     </NkDialog>
 
     <!-- 条目弹窗 -->
-    <NkDialog v-model:visible="itemDialog" :title="itemForm.id ? '编辑条目' : '新建条目'" :width="520">
+    <NkDialog v-model:visible="itemDialog" :title="itemForm.id ? '编辑条目' : '新建条目'" :width="560" :loading="saving" confirm-text="保存" @confirm="saveItem">
       <div class="asset-form">
-        <NkInput v-model="itemForm.name" placeholder="条目名称" />
-        <NkSelect v-model="itemForm.item_type" :options="itemTypeOptions" />
-        <NkInput v-model="itemForm.vendor" placeholder="供应商" />
-        <NkInput v-model.number="itemForm.amount" type="number" placeholder="金额" />
-        <NkInput v-model.number="itemForm.balance" type="number" placeholder="余额" />
-        <NkSelect v-model="itemForm.cycle" :options="cycleOptions" />
-        <NkInput v-model="itemForm.next_renew_at" placeholder="下次续费 YYYY-MM-DD" />
-        <NkInput v-model="itemForm.note" placeholder="备注" />
+        <NkInput v-model="itemForm.name" label="条目名称" placeholder="请输入条目名称" />
+        <NkSelect v-model="itemForm.item_type" :options="itemTypeOptions" label="条目类型" />
+        <NkInput v-model="itemForm.vendor" label="供应商" placeholder="可选" />
+        <NkInput v-model.number="itemForm.amount" type="number" label="金额" placeholder="0" />
+        <NkInput v-model.number="itemForm.balance" type="number" label="余额" placeholder="0" />
+        <NkSelect v-model="itemForm.cycle" :options="cycleOptions" label="周期" />
+        <NkInput v-model="itemForm.next_renew_at" label="下次续费" placeholder="YYYY-MM-DD" />
+        <NkInput v-model="itemForm.note" label="备注" placeholder="可选" />
       </div>
-      <template #footer><NkButton size="sm" type="primary" @click="saveItem">保存</NkButton></template>
     </NkDialog>
 
     <!-- 流水弹窗 -->
-    <NkDialog v-model:visible="ledgerDialog" title="记一笔" :width="480">
+    <NkDialog v-model:visible="ledgerDialog" title="记一笔" :width="520" :loading="saving" confirm-text="保存" @confirm="saveLedger">
       <div class="asset-form">
-        <NkSelect v-model="ledgerForm.entry_type" :options="entryOptions" />
-        <NkInput v-model.number="ledgerForm.amount" type="number" placeholder="金额" />
-        <NkSelect v-model="ledgerForm.category_id" :options="categoryOptions" clearable placeholder="分类" />
-        <NkInput v-model="ledgerForm.occurred_at" placeholder="YYYY-MM-DD HH:mm:ss" />
-        <NkInput v-model="ledgerForm.note" placeholder="备注" />
+        <NkSelect v-model="ledgerForm.entry_type" :options="entryOptions" label="类型" />
+        <NkInput v-model.number="ledgerForm.amount" type="number" label="金额" placeholder="0" />
+        <NkSelect v-model="ledgerForm.category_id" :options="categoryOptions" clearable label="分类" placeholder="请选择分类" />
+        <NkInput v-model="ledgerForm.occurred_at" label="发生时间" placeholder="YYYY-MM-DD HH:mm:ss" />
+        <NkInput v-model="ledgerForm.note" label="备注" placeholder="可选" class="asset-field--full" />
       </div>
-      <template #footer><NkButton size="sm" type="primary" @click="saveLedger">保存</NkButton></template>
     </NkDialog>
 
     <!-- 退休弹窗 -->
-    <NkDialog v-model:visible="planDialog" :title="planForm.id ? '编辑退休方案' : '新建退休方案'" :width="520">
+    <NkDialog v-model:visible="planDialog" :title="planForm.id ? '编辑退休方案' : '新建退休方案'" :width="580" :loading="saving" confirm-text="保存并模拟" @confirm="savePlan">
       <div class="asset-form">
-        <NkInput v-model="planForm.name" placeholder="方案名称" />
-        <NkInput v-model.number="planForm.current_age" type="number" placeholder="当前年龄" />
-        <NkInput v-model.number="planForm.retire_age" type="number" placeholder="退休年龄" />
-        <NkInput v-model.number="planForm.net_worth" type="number" placeholder="当前净资产" />
-        <NkInput v-model.number="planForm.monthly_expense" type="number" placeholder="月支出" />
-        <NkInput v-model.number="planForm.monthly_saving" type="number" placeholder="月储蓄" />
-        <NkInput v-model.number="planForm.expected_return" type="number" placeholder="预期收益率 0.05" />
-        <NkInput v-model.number="planForm.inflation" type="number" placeholder="通胀率 0.03" />
-        <NkInput v-model.number="planForm.pension" type="number" placeholder="月养老金" />
+        <NkInput v-model="planForm.name" label="方案名称" placeholder="请输入方案名称" />
+        <NkInput v-model.number="planForm.current_age" type="number" label="当前年龄" placeholder="0" />
+        <NkInput v-model.number="planForm.retire_age" type="number" label="退休年龄" placeholder="0" />
+        <NkInput v-model.number="planForm.net_worth" type="number" label="当前净资产" placeholder="0" />
+        <NkInput v-model.number="planForm.monthly_expense" type="number" label="月支出" placeholder="0" />
+        <NkInput v-model.number="planForm.monthly_saving" type="number" label="月储蓄" placeholder="0" />
+        <NkInput v-model.number="planForm.expected_return" type="number" label="预期收益率" placeholder="如 0.05" />
+        <NkInput v-model.number="planForm.inflation" type="number" label="通胀率" placeholder="如 0.03" />
+        <NkInput v-model.number="planForm.pension" type="number" label="月养老金" placeholder="0" class="asset-field--full" />
       </div>
-      <template #footer><NkButton size="sm" type="primary" @click="savePlan">保存并模拟</NkButton></template>
     </NkDialog>
   </div>
 </template>
@@ -225,6 +227,7 @@ const tabs = [
 ]
 const activeTab = ref('overview')
 const loading = ref(false)
+const saving = ref(false)
 const overview = ref<AssetOverview | null>(null)
 const accounts = ref<AssetAccount[]>([])
 const items = ref<AssetItem[]>([])
@@ -530,6 +533,7 @@ function openSubject(s?: AssetSubject) {
 }
 async function saveSubject() {
   if (!subjectForm.name?.trim()) { NKMessage.warning('主体名称不能为空'); return }
+  saving.value = true
   try {
     const payload = { ...subjectForm, parent_id: subjectForm.parent_id || 0 }
     if (subjectForm.id) await updateAssetSubject(subjectForm.id, payload)
@@ -537,7 +541,7 @@ async function saveSubject() {
     subjectDialog.value = false
     await loadAll()
     NKMessage.success('已保存')
-  } catch (e: any) { NKMessage.error(e.message) }
+  } catch (e: any) { NKMessage.error(e.message) } finally { saving.value = false }
 }
 async function removeSubject(s: AssetSubject) {
   if (!confirm(`删除主体 ${s.name}？有子主体或账户时会拒绝。`)) return
@@ -590,6 +594,7 @@ function openAccount(a?: AssetAccount) {
   if (a?.id && a.ia_account_id) void loadIAValuation(a.id)
 }
 async function saveAccount() {
+  saving.value = true
   try {
     const payload = {
       ...accountForm,
@@ -603,7 +608,7 @@ async function saveAccount() {
     accountDialog.value = false
     await loadAll()
     NKMessage.success('已保存')
-  } catch (e: any) { NKMessage.error(e.message) }
+  } catch (e: any) { NKMessage.error(e.message) } finally { saving.value = false }
 }
 async function removeAccount(a: AssetAccount) {
   if (!confirm(`删除账户 ${a.name}？`)) return
@@ -615,13 +620,14 @@ function openItem(i?: AssetItem) {
   itemDialog.value = true
 }
 async function saveItem() {
+  saving.value = true
   try {
     if (itemForm.id) await updateAssetItem(itemForm.id, itemForm)
     else await createAssetItem(itemForm)
     itemDialog.value = false
     await loadAll()
     NKMessage.success('已保存')
-  } catch (e: any) { NKMessage.error(e.message) }
+  } catch (e: any) { NKMessage.error(e.message) } finally { saving.value = false }
 }
 async function removeItem(i: AssetItem) {
   if (!confirm(`删除条目 ${i.name}？`)) return
@@ -633,12 +639,13 @@ function openLedger() {
   ledgerDialog.value = true
 }
 async function saveLedger() {
+  saving.value = true
   try {
     await createAssetLedger(ledgerForm)
     ledgerDialog.value = false
     await loadAll()
     NKMessage.success('已记录')
-  } catch (e: any) { NKMessage.error(e.message) }
+  } catch (e: any) { NKMessage.error(e.message) } finally { saving.value = false }
 }
 async function removeLedger(l: AssetLedger) {
   if (!confirm('删除这条流水？')) return
@@ -659,6 +666,7 @@ function openPlan(p?: RetirementPlan) {
   planDialog.value = true
 }
 async function savePlan() {
+  saving.value = true
   try {
     const res = planForm.id
       ? await updateRetirementPlan(planForm.id, planForm)
@@ -671,7 +679,7 @@ async function savePlan() {
     }
     await selectPlan(res.data)
     NKMessage.success('已保存并模拟')
-  } catch (e: any) { NKMessage.error(e.message) }
+  } catch (e: any) { NKMessage.error(e.message) } finally { saving.value = false }
 }
 async function selectPlan(p: RetirementPlan) {
   try { sim.value = (await simulateRetirementPlan(p.id)).data } catch (e: any) { NKMessage.error(e.message) }
@@ -834,11 +842,16 @@ provide('assetTabState', reactive({
 .asset-bill-stats span { color: $nk-color-neutral-500; font-size: 12px; }
 .asset-bill-stats strong { font-size: 18px; }
 .asset-bill-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.asset-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.asset-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px 10px; }
+.asset-form--triple { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.asset-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.asset-field__label { font-size: $nk-font-size-sm; font-weight: $nk-font-weight-medium; line-height: 1.4; color: $nk-color-neutral-700; }
+.asset-field--full { grid-column: 1 / -1; }
+.asset-inline-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-height: 38px; }
 .asset-attachments { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px dashed $nk-color-neutral-200; border-radius: 8px; }
 .asset-attachment { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: $nk-color-neutral-700; }
 .asset-bar__danger { background: #cf1322; }
-.asset-check { display: flex; align-items: center; gap: 8px; font-size: $nk-font-size-sm; color: $nk-color-neutral-600; }
+.asset-check { display: flex; align-items: center; gap: 8px; min-height: 38px; font-size: $nk-font-size-sm; color: $nk-color-neutral-600; cursor: pointer; }
 .asset-plan { display: flex; justify-content: space-between; gap: 8px; padding: 10px; border: 1px solid $nk-color-neutral-100; border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
 .asset-plan--active { border-color: $nk-color-primary-500; background: rgba(22, 119, 255, 0.04); }
 .asset-plan__right { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
@@ -847,6 +860,9 @@ provide('assetTabState', reactive({
 @media (max-width: 900px) {
   .asset-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .asset-grid, .asset-bill-grid { grid-template-columns: 1fr; }
-  .asset-form { grid-template-columns: 1fr; }
+  .asset-form, .asset-form--triple { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .asset-form { gap: 8px; }
 }
 </style>

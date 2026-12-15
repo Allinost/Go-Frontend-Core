@@ -38,7 +38,7 @@
     </table>
     <NkEmpty v-if="!loading && alerts.length === 0" description="暂无告警" />
 
-    <NkDialog v-model:visible="createDialogVisible" title="创建价格告警" width="420px">
+    <NkDialog v-model:visible="createDialogVisible" title="创建价格告警" width="420px" :loading="createSaving" confirm-text="创建" @confirm="handleCreate">
       <div class="ia-alerts__form">
         <div class="ia-alerts__field">
           <label class="ia-alerts__label">账户 *</label>
@@ -61,10 +61,6 @@
           <NkTextarea v-model="createForm.note" />
         </div>
       </div>
-      <template #footer>
-        <NkButton @click="createDialogVisible = false">取消</NkButton>
-        <NkButton type="primary" :loading="createSaving" @click="handleCreate">创建</NkButton>
-      </template>
     </NkDialog>
   </div>
 </template>

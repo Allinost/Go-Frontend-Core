@@ -45,7 +45,7 @@
       </table>
       <NkEmpty v-if="!loading && positions.length === 0" description="暂无持仓数据" />
 
-    <NkDialog v-model:visible="targetDialogVisible" title="设置追踪目标" width="420px">
+    <NkDialog v-model:visible="targetDialogVisible" title="设置追踪目标" width="420px" :loading="targetSaving" confirm-text="保存" @confirm="saveTarget">
       <div class="ia-positions__form">
         <div class="ia-positions__field">
           <label class="ia-positions__label">标的</label>
@@ -60,13 +60,9 @@
           <NkInput v-model.number="targetForm.stop_loss_price" type="number" placeholder="传 0 清除" />
         </div>
       </div>
-      <template #footer>
-        <NkButton @click="targetDialogVisible = false">取消</NkButton>
-        <NkButton type="primary" :loading="targetSaving" @click="saveTarget">保存</NkButton>
-      </template>
     </NkDialog>
 
-    <NkDialog v-model:visible="valuationDialogVisible" title="手工更新估值" width="380px">
+    <NkDialog v-model:visible="valuationDialogVisible" title="手工更新估值" width="380px" :loading="valuationSaving" confirm-text="保存" @confirm="saveValuation">
       <div class="ia-positions__form">
         <div class="ia-positions__field">
           <label class="ia-positions__label">标的</label>
@@ -77,10 +73,6 @@
           <NkInput v-model.number="valuationForm.price" type="number" />
         </div>
       </div>
-      <template #footer>
-        <NkButton @click="valuationDialogVisible = false">取消</NkButton>
-        <NkButton type="primary" :loading="valuationSaving" @click="saveValuation">保存</NkButton>
-      </template>
     </NkDialog>
   </div>
 </template>

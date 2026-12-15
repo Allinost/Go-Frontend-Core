@@ -35,7 +35,7 @@
     </table>
     <NkEmpty v-if="!loading && rates.length === 0" description="暂无汇率数据" />
 
-    <NkDialog v-model:visible="dialogVisible" title="录入/更新汇率" width="380px">
+    <NkDialog v-model:visible="dialogVisible" title="录入/更新汇率" width="380px" :loading="saving" confirm-text="保存" @confirm="handleSave">
       <div class="ia-fx__form">
         <div class="ia-fx__row">
           <div class="ia-fx__field">
@@ -60,10 +60,6 @@
           <NkSelect v-model="form.source" :options="sourceOptions" />
         </div>
       </div>
-      <template #footer>
-        <NkButton @click="dialogVisible = false">取消</NkButton>
-        <NkButton type="primary" :loading="saving" @click="handleSave">保存</NkButton>
-      </template>
     </NkDialog>
   </div>
 </template>

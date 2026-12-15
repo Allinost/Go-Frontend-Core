@@ -42,7 +42,7 @@
     </table>
     <NkEmpty v-if="!loading && items.length === 0" description="暂无配置目标" />
 
-    <NkDialog v-model:visible="dialogVisible" :title="editingId ? '编辑配置' : '新建配置'" width="420px">
+    <NkDialog v-model:visible="dialogVisible" :title="editingId ? '编辑配置' : '新建配置'" width="420px" :loading="saving" confirm-text="保存" @confirm="handleSave">
       <div class="ia-alloc__form">
         <div class="ia-alloc__field">
           <label class="ia-alloc__label">账户（空=全局）</label>
@@ -71,10 +71,6 @@
           <NkTextarea v-model="form.remark" />
         </div>
       </div>
-      <template #footer>
-        <NkButton @click="dialogVisible = false">取消</NkButton>
-        <NkButton type="primary" :loading="saving" @click="handleSave">保存</NkButton>
-      </template>
     </NkDialog>
 
     <NkDialog v-model:visible="reviewVisible" title="配比偏差" width="640px">
@@ -108,6 +104,7 @@
           未配置目标: {{ review.uncovered.map(categoryLabel).join('、') }}
         </p>
       </div>
+      <template #footer><NkButton variant="outline" @click="reviewVisible = false">关闭</NkButton></template>
     </NkDialog>
   </div>
 </template>

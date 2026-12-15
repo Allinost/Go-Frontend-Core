@@ -28,17 +28,19 @@ a {
   text-decoration: none;
 }
 
-// ---- Responsive dialogs (narrow screens use a bottom sheet) ----
+// ---- Responsive dialogs (narrow screens use an edge-to-edge bottom sheet) ----
 @include respond-to(md) {
   .nk-dialog__overlay {
     align-items: flex-end !important;
+    padding: 0 !important;
   }
 
   .nk-dialog {
-    width: 100vw !important;
-    max-width: 100vw !important;
-    max-height: 90vh !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: min(90vh, 90dvh) !important;
     border-radius: $nk-radius-lg $nk-radius-lg 0 0 !important;
+    border-bottom: none !important;
   }
 
   .nk-dialog__header {

@@ -40,7 +40,7 @@
     </table>
     <NkEmpty v-if="!loading && fees.length === 0" description="暂无费用" />
 
-    <NkDialog v-model:visible="dialogVisible" title="记录费用" width="420px">
+    <NkDialog v-model:visible="dialogVisible" title="记录费用" width="420px" :loading="saving" confirm-text="保存" @confirm="handleSave">
       <div class="ia-fees__form">
         <div class="ia-fees__field">
           <label class="ia-fees__label">账户 *</label>
@@ -79,10 +79,6 @@
           <NkTextarea v-model="form.remark" />
         </div>
       </div>
-      <template #footer>
-        <NkButton @click="dialogVisible = false">取消</NkButton>
-        <NkButton type="primary" :loading="saving" @click="handleSave">保存</NkButton>
-      </template>
     </NkDialog>
   </div>
 </template>
