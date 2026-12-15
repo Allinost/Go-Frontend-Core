@@ -36,7 +36,7 @@
             </svg>
           </div>
           <div class="ia-fx__pair-hint">1 {{ pair.quote }} = {{ formatRate(pair.latest.rate) }} {{ pair.base }}</div>
-          <div class="ia-fx__pair-meta">{{ pair.latest.rate_date }} · {{ sourceLabel(pair.latest.source) }}</div>
+          <div class="ia-fx__pair-meta">{{ formatRateDate(pair.latest.rate_date) }} · {{ sourceLabel(pair.latest.source) }}</div>
         </button>
       </div>
       <NkEmpty v-else description="暂无汇率数据，请先拉取或录入" />
@@ -46,7 +46,7 @@
           <div class="ia-fx__panel-head">
             <div>
               <div class="ia-fx__panel-title">{{ pairTitle }} 走势</div>
-              <div class="ia-fx__panel-sub">数据截至 {{ selectedPair.latest.rate_date }}，共 {{ stats?.points || 0 }} 个数据点</div>
+              <div class="ia-fx__panel-sub">数据截至 {{ formatRateDate(selectedPair.latest.rate_date) }}，共 {{ stats?.points || 0 }} 个数据点</div>
             </div>
             <div class="ia-fx__ranges">
               <button
@@ -124,7 +124,7 @@
               </thead>
               <tbody>
                 <tr v-for="r in historyRows" :key="r.id">
-                  <td>{{ r.rate_date }}</td>
+                  <td>{{ formatRateDate(r.rate_date) }}</td>
                   <td class="text-right">{{ formatRate(r.rate) }}</td>
                   <td class="text-right" :class="changeClass(r.changePct)">
                     {{ formatChangePct(r.changePct) }}
@@ -335,6 +335,13 @@ function sparkPath(values: number[]) {
     const y = 31 - ((value - min) / span) * 27
     return `${index === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`
   }).join(' ')
+}
+
+function formatRateDate(s?: string) {
+  if (!s) return '-'
+  const d = new Date(s)
+  if (isNaN(d.getTime())) return String(s).slice(0, 10)
+  return d.toLocaleDateString('zh-CN')
 }
 
 function formatDate(date: Date) {

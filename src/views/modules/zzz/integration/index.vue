@@ -386,7 +386,7 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .integration {
-  max-width: 1100px;
+  width: 100%;
 
   &__header {
     display: flex;

@@ -570,7 +570,7 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .migrate-module {
-  max-width: 1200px;
+  width: 100%;
 
   &__title {
     font-size: $nk-font-size-xl;

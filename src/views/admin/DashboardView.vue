@@ -114,7 +114,7 @@ onMounted(fetchServices)
 
 <style lang="scss" scoped>
 .dashboard {
-  max-width: 1200px;
+  width: 100%;
 
   &__title {
     font-size: $nk-font-size-xl;

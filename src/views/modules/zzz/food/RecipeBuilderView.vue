@@ -198,6 +198,12 @@ const route = useRoute()
 const recipeID = Number(route.params.id)
 const canvasRef = ref<HTMLElement>()
 let x6Graph: Graph | null = null
+const isDark = ref(false)
+let themeObserver: MutationObserver | null = null
+
+function syncTheme() {
+  isDark.value = document.documentElement.getAttribute('data-theme') === 'dark'
+}
 
 const recipe = ref<FoodRecipe | null>(null)
 const graphData = ref<RecipeGraph | null>(null)
@@ -263,13 +269,21 @@ function nodeLabel(n: RecipeNode): string {
 }
 
 function nodeAttrs(type: string) {
-  const palette: Record<string, { fill: string; stroke: string }> = {
-    step: { fill: '#e6f4ff', stroke: '#1677ff' },
-    item: { fill: '#f6ffed', stroke: '#52c41a' },
-    subrecipe: { fill: '#fff7e6', stroke: '#fa8c16' },
-    start: { fill: '#f0f0f0', stroke: '#8c8c8c' },
-    end: { fill: '#f0f0f0', stroke: '#8c8c8c' },
-  }
+  const palette: Record<string, { fill: string; stroke: string }> = isDark.value
+    ? {
+        step: { fill: '#12294a', stroke: '#60a5fa' },
+        item: { fill: '#12331f', stroke: '#4ade80' },
+        subrecipe: { fill: '#3a2a12', stroke: '#fbbf24' },
+        start: { fill: '#262626', stroke: '#a3a3a3' },
+        end: { fill: '#262626', stroke: '#a3a3a3' },
+      }
+    : {
+        step: { fill: '#e6f4ff', stroke: '#1677ff' },
+        item: { fill: '#f6ffed', stroke: '#52c41a' },
+        subrecipe: { fill: '#fff7e6', stroke: '#fa8c16' },
+        start: { fill: '#f0f0f0', stroke: '#8c8c8c' },
+        end: { fill: '#f0f0f0', stroke: '#8c8c8c' },
+      }
   return palette[type] || palette.step
 }
 
@@ -402,7 +416,7 @@ function renderGraph() {
       data: { node_type: n.node_type, ref_id: n.ref_id, name: n.name, config: n.config || {} },
       attrs: {
         body: { fill: palette.fill, stroke: palette.stroke, strokeWidth: 1.5, rx: isRound ? 28 : 8, ry: isRound ? 28 : 8 },
-        label: { fill: '#262626', fontSize: 12, textWrap: { width: -20, height: -10 } },
+        label: { fill: isDark.value ? '#f5f5f5' : '#262626', fontSize: 12, textWrap: { width: -20, height: -10 } },
       },
     })
   }
@@ -427,13 +441,26 @@ function addEdge(from: string, to: string, type: string, label?: string) {
   })
 }
 
+function applyGraphTheme() {
+  if (!x6Graph) return
+  x6Graph.drawBackground({ color: isDark.value ? '#171717' : '#fafafa' })
+  x6Graph.drawGrid({ size: 10, visible: true, type: 'dot', args: { color: isDark.value ? '#333333' : '#e5e5e5' } } as any)
+  renderGraph()
+}
+
+function handleThemeChange() {
+  syncTheme()
+  applyGraphTheme()
+}
+
 function createGraph() {
   if (!canvasRef.value) return
+  syncTheme()
   x6Graph = new Graph({
     container: canvasRef.value,
     autoResize: true,
-    background: { color: '#fafafa' },
-    grid: { size: 10, visible: true, type: 'dot', args: { color: '#e5e5e5' } },
+    background: { color: isDark.value ? '#171717' : '#fafafa' },
+    grid: { size: 10, visible: true, type: 'dot', args: { color: isDark.value ? '#333333' : '#e5e5e5' } },
     panning: true,
     mousewheel: { enabled: true, modifiers: ['ctrl', 'meta'], minScale: 0.4, maxScale: 2 },
     connecting: {
@@ -955,11 +982,16 @@ async function load() {
 }
 
 onMounted(() => {
+  syncTheme()
+  themeObserver = new MutationObserver(handleThemeChange)
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
   window.addEventListener('keydown', onKeydown)
   load()
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
+  themeObserver?.disconnect()
+  themeObserver = null
   x6Graph?.dispose()
   x6Graph = null
 })
@@ -972,16 +1004,16 @@ onBeforeUnmount(() => {
 .rb-title { margin: 0; font-size: $nk-font-size-xl; font-weight: $nk-font-weight-semibold; }
 .rb-subtitle { margin-top: 4px; color: $nk-color-neutral-500; font-size: $nk-font-size-sm; }
 .rb-actions { display: flex; gap: 8px; }
-.rb-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px; background: #fff; border: 1px solid $nk-color-neutral-100; border-radius: 8px; }
+.rb-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px; background: $nk-color-neutral-0; border: 1px solid $nk-color-neutral-100; border-radius: 8px; }
 .rb-spacer { flex: 1; }
 .rb-muted { color: $nk-color-neutral-500; font-size: 12px; }
 .rb-hint { color: $nk-color-neutral-400; font-size: 12px; }
-.rb-warnings { padding: 8px 12px; border-radius: 8px; background: #fff7e6; color: #d46b08; font-size: 12px; }
-.rb-errors { padding: 8px 12px; border-radius: 8px; background: #fff1f0; color: #cf1322; font-size: 12px; }
-.rb-path { padding: 6px 12px; border-radius: 8px; background: #f6ffed; color: #389e0d; font-size: 12px; }
+.rb-warnings { padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--nk-color-warning) 14%, var(--nk-color-neutral-0)); color: var(--nk-color-warning); font-size: 12px; }
+.rb-errors { padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--nk-color-error) 12%, var(--nk-color-neutral-0)); color: var(--nk-color-error); font-size: 12px; }
+.rb-path { padding: 6px 12px; border-radius: 8px; background: color-mix(in srgb, var(--nk-color-success) 12%, var(--nk-color-neutral-0)); color: var(--nk-color-success); font-size: 12px; }
 .rb-body { display: flex; gap: 12px; align-items: stretch; }
-.rb-canvas { flex: 1; width: 100%; height: calc(100vh - 250px); min-height: 460px; border: 1px solid $nk-color-neutral-100; border-radius: 8px; overflow: hidden; background: #fafafa; }
-.rb-panel { width: 260px; flex-shrink: 0; padding: 12px; background: #fff; border: 1px solid $nk-color-neutral-100; border-radius: 8px; display: flex; flex-direction: column; gap: 8px; }
+.rb-canvas { flex: 1; width: 100%; height: calc(100vh - 250px); min-height: 460px; border: 1px solid $nk-color-neutral-100; border-radius: 8px; overflow: hidden; background: $nk-color-neutral-50; }
+.rb-panel { width: 260px; flex-shrink: 0; padding: 12px; background: $nk-color-neutral-0; border: 1px solid $nk-color-neutral-100; border-radius: 8px; display: flex; flex-direction: column; gap: 8px; }
 .rb-panel__title { font-weight: $nk-font-weight-semibold; font-size: 13px; }
 .rb-inline { display: flex; gap: 8px; }
 .rb-legend { display: flex; gap: 16px; color: $nk-color-neutral-500; font-size: 12px; flex-wrap: wrap; }
@@ -990,12 +1022,18 @@ onBeforeUnmount(() => {
 .rb-dot--step { background: #e6f4ff; border: 1px solid #1677ff; }
 .rb-dot--item { background: #f6ffed; border: 1px solid #52c41a; }
 .rb-dot--sub { background: #fff7e6; border: 1px solid #fa8c16; }
+[data-theme='dark'] {
+  .rb-dot--start { background: #262626; border-color: #a3a3a3; }
+  .rb-dot--step { background: #12294a; border-color: #60a5fa; }
+  .rb-dot--item { background: #12331f; border-color: #4ade80; }
+  .rb-dot--sub { background: #3a2a12; border-color: #fbbf24; }
+}
 .rb-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .rb-version { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px dashed $nk-color-neutral-100; }
-.rb-ctx { position: fixed; z-index: 3000; min-width: 130px; padding: 4px; background: #fff; border: 1px solid $nk-color-neutral-200; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
-.rb-ctx__item { display: block; width: 100%; padding: 7px 10px; border: 0; background: transparent; text-align: left; font-size: 12px; cursor: pointer; border-radius: 6px; }
+.rb-ctx { position: fixed; z-index: 3000; min-width: 130px; padding: 4px; background: $nk-color-neutral-0; border: 1px solid $nk-color-neutral-200; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+.rb-ctx__item { display: block; width: 100%; padding: 7px 10px; border: 0; background: transparent; color: $nk-color-neutral-800; text-align: left; font-size: 12px; cursor: pointer; border-radius: 6px; }
 .rb-ctx__item:hover { background: $nk-color-neutral-50; }
-.rb-ctx__item--danger { color: #cf1322; }
+.rb-ctx__item--danger { color: $nk-color-error; }
 .rb-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .rb-table th, .rb-table td { padding: 8px 6px; border-bottom: 1px solid $nk-color-neutral-100; text-align: left; }
 .rb-table th { color: $nk-color-neutral-500; font-weight: 500; }

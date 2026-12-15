@@ -46,12 +46,12 @@
       </thead>
       <tbody>
         <tr v-for="cf in flows" :key="cf.id">
-          <td>{{ cf.account_id }}</td>
+          <td>{{ accountLabel(cf.account_id) }}</td>
           <td><NkTag :type="flowTypeTag(cf.flow_type)">{{ flowTypeLabel(cf.flow_type) }}</NkTag></td>
           <td class="text-right"><PnLBadge :value="cf.amount" type="amount" /></td>
           <td>{{ cf.currency || '-' }}</td>
-          <td>{{ cf.flow_date }}</td>
-          <td>{{ cf.counter_account_id || '-' }}</td>
+          <td>{{ formatDate(cf.flow_date) }}</td>
+          <td>{{ cf.counter_account_id ? accountLabel(cf.counter_account_id) : '-' }}</td>
           <td>{{ cf.remark || '-' }}</td>
           <td>
             <NkButton size="xs" type="danger" @click="handleDelete(cf)">删除</NkButton>
@@ -101,7 +101,7 @@
 
 <script setup lang="ts">
 import { computed, ref, reactive, onMounted } from 'vue'
-import { listCashFlows, createCashFlow, deleteCashFlow } from '@/api/ia'
+import { listCashFlows, createCashFlow, deleteCashFlow, listAccounts } from '@/api/ia'
 import type { CashFlow, CreateCashFlowReq } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
 import AccountSelector from '../common/AccountSelector.vue'
@@ -112,6 +112,26 @@ withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const loading = ref(false)
 const saving = ref(false)
 const flows = ref<CashFlow[]>([])
+const accountNames = ref<Record<string, string>>({})
+function accountLabel(id: string) {
+  return accountNames.value[id] || (id ? id.slice(0, 8) : '-')
+}
+function formatDate(s?: string) {
+  if (!s) return '-'
+  const d = new Date(s)
+  if (isNaN(d.getTime())) return s.slice(0, 10)
+  return d.toLocaleDateString('zh-CN')
+}
+async function loadAccounts() {
+  try {
+    const res = await listAccounts({ page: 1, page_size: 200 })
+    const map: Record<string, string> = {}
+    for (const a of res.data?.items || []) map[a.id] = a.name
+    accountNames.value = map
+  } catch (e) {
+    accountNames.value = {}
+  }
+}
 
 const cashStats = computed(() => {
   const inflow = flows.value
@@ -208,7 +228,10 @@ async function handleDelete(cf: CashFlow) {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  loadAccounts()
+  load()
+})
 </script>
 
 <style lang="scss" scoped>

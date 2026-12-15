@@ -44,12 +44,12 @@
       <tbody>
         <tr v-for="plan in plans" :key="plan.id">
           <td>{{ plan.name }}</td>
-          <td>{{ plan.account_id }}</td>
+          <td>{{ accountLabel(plan.account_id) }}</td>
           <td>{{ plan.asset?.code || plan.asset_id }}</td>
           <td class="text-right">{{ plan.amount?.toLocaleString('zh-CN', { minimumFractionDigits: 2 }) }}</td>
           <td><NkTag>{{ cycleLabel(plan.cycle) }}</NkTag></td>
           <td>{{ formatExecDay(plan) }}</td>
-          <td>{{ plan.next_exec_date }}</td>
+          <td>{{ formatDate(plan.next_exec_date) }}</td>
           <td><NkTag :type="plan.status === 'active' ? 'success' : plan.status === 'paused' ? 'warning' : 'info'">{{ statusLabel(plan.status) }}</NkTag></td>
           <td>
             <div class="ia-dca__btns">
@@ -128,7 +128,7 @@
 
 <script setup lang="ts">
 import { computed, ref, reactive, onMounted } from 'vue'
-import { listDcaPlans, createDcaPlan, updateDcaPlan, deleteDcaPlan } from '@/api/ia'
+import { listDcaPlans, createDcaPlan, updateDcaPlan, deleteDcaPlan, listAccounts } from '@/api/ia'
 import type { DcaPlan, CreateDcaPlanReq, UpdateDcaPlanReq } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
 import AccountSelector from '../common/AccountSelector.vue'
@@ -137,6 +137,26 @@ import AssetSearch from '../common/AssetSearch.vue'
 const loading = ref(false)
 const saving = ref(false)
 const plans = ref<DcaPlan[]>([])
+const accountNames = ref<Record<string, string>>({})
+function accountLabel(id: string) {
+  return accountNames.value[id] || (id ? id.slice(0, 8) : '-')
+}
+function formatDate(s?: string) {
+  if (!s) return '-'
+  const d = new Date(s)
+  if (isNaN(d.getTime())) return s.slice(0, 10)
+  return d.toLocaleDateString('zh-CN')
+}
+async function loadAccounts() {
+  try {
+    const res = await listAccounts({ page: 1, page_size: 200 })
+    const map: Record<string, string> = {}
+    for (const a of res.data?.items || []) map[a.id] = a.name
+    accountNames.value = map
+  } catch (e) {
+    accountNames.value = {}
+  }
+}
 
 const planStats = computed(() => ({
   active: plans.value.filter((item) => item.status === 'active').length,
@@ -263,7 +283,10 @@ async function handleDelete(p: DcaPlan) {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  loadAccounts()
+  load()
+})
 </script>
 
 <style lang="scss" scoped>

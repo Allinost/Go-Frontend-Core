@@ -281,7 +281,7 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 .goodser {
-  max-width: 1200px;
+  width: 100%;
 
   &__tabs {
     overflow-x: auto;

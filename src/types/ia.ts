@@ -5,6 +5,7 @@ export interface Account {
   broker: string
   currency: string
   cost_method: string
+  commission_rate: number
   status: string
   remark: string
   subject_id?: number | null
@@ -18,6 +19,7 @@ export interface CreateAccountReq {
   broker?: string
   currency?: string
   cost_method?: string
+  commission_rate?: number
   remark?: string
   subject_id?: number | null
 }
@@ -28,6 +30,7 @@ export interface UpdateAccountReq {
   broker?: string
   currency?: string
   cost_method?: string
+  commission_rate?: number
   status?: string
   remark?: string
   subject_id?: number | null
@@ -239,14 +242,21 @@ export interface ConcentrationItem {
 }
 
 export interface RiskMetricsResp {
+  scope: string
+  start_date: string
+  end_date: string
+  sample_days: number
   max_drawdown: number
   mdd_peak_date: string
   mdd_trough_date: string
   annual_volatility: number
+  total_value: number
+  concentration_threshold: number
   top1_weight: number
   top5_weight: number
   hhi: number
   concentration: ConcentrationItem[]
+  note?: string
 }
 
 export interface EquityCurvePoint {
@@ -276,8 +286,8 @@ export interface ReturnsResp {
   end_value: number
   net_external_flow: number
   simple_return: number
-  money_weighted?: number
-  xirr?: number
+  money_weighted?: number | null
+  xirr?: number | null
   flow_count: number
   note?: string
 }
@@ -299,7 +309,6 @@ export interface TradesReviewSummary {
   profit_factor: number
   total_realized: number
 }
-
 export interface AssetTradeReview {
   account_id: string
   asset_id: string
@@ -639,6 +648,18 @@ export interface SnapshotResult {
   failed: number
 }
 
+export interface DividendAssetRow {
+  account_id: string
+  asset_id: string
+  code: string
+  name: string
+  gross: number
+  tax: number
+  net: number
+  count: number
+  years?: Record<string, number>
+}
+
 export interface DividendReportResp {
   scope: string
   total_gross: number
@@ -646,19 +667,27 @@ export interface DividendReportResp {
   total_tax: number
   yield_on_cost: number
   reinvest_count: number
-  by_asset: any[]
+  by_asset: DividendAssetRow[]
+}
+
+export interface FeeYearRow {
+  year: number
+  trade_fees: number
+  trade_tax: number
+  standalone_fees: number
+  total: number
 }
 
 export interface FeesReportResp {
   scope: string
-  start_date: string
-  end_date: string
+  start_date?: string
+  end_date?: string
   grand: number
   total_trade_fees: number
   total_trade_tax: number
   total_standalone: number
   standalone_by_type: Record<string, number>
-  by_year: any[]
+  by_year: FeeYearRow[]
   base_value: number
   drag_ratio: number
 }

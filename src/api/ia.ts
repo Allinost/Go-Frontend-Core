@@ -172,7 +172,7 @@ export function listCashFlows(params?: {
   flow_type?: string
   start?: string
   end?: string
-}): Promise<ApiResponse<CashFlow[]>> {
+}): Promise<ApiResponse<PaginatedResp<CashFlow>>> {
   return getResponse('/zzz-ia/cash-flows', params)
 }
 
@@ -215,7 +215,7 @@ export function listFees(params?: {
   fee_type?: string
   start?: string
   end?: string
-}): Promise<ApiResponse<FeeRecord[]>> {
+}): Promise<ApiResponse<PaginatedResp<FeeRecord>>> {
   return getResponse('/zzz-ia/fees', params)
 }
 
@@ -244,7 +244,7 @@ export function upsertFxRate(data: UpsertFxRateReq): Promise<ApiResponse<FxRate>
 // ==================== DCA Plans ====================
 export function listDcaPlans(params?: {
   status?: string
-}): Promise<ApiResponse<DcaPlan[]>> {
+}): Promise<ApiResponse<PaginatedResp<DcaPlan>>> {
   return getResponse('/zzz-ia/dca-plans', params)
 }
 

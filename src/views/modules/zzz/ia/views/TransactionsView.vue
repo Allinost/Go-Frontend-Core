@@ -100,7 +100,9 @@
         <div class="ia-transactions__row">
           <div class="ia-transactions__field">
             <label class="ia-transactions__label">手续费</label>
-            <NkInput v-model.number="form.fee" type="number" placeholder="0" />
+            <NkInput v-model.number="form.fee" type="number" placeholder="0" :disabled="autoFee" />
+            <div class="ia-transactions__fee-hint">账户佣金：{{ commissionLabel(selectedAccount?.commission_rate) }}</div>
+            <NkCheckbox v-model="autoFee" @change="calcAmount">按账户费率自动计算</NkCheckbox>
           </div>
           <div class="ia-transactions__field">
             <label class="ia-transactions__label">税</label>
@@ -136,9 +138,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { listTransactions, createTransaction, confirmTransaction, deleteTransaction, listAccounts } from '@/api/ia'
-import type { Transaction } from '@/types/ia'
+import type { Transaction, Account } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
 import AccountSelector from '../common/AccountSelector.vue'
 import AssetSearch from '../common/AssetSearch.vue'
@@ -192,6 +194,9 @@ const createDialogVisible = ref(false)
 const createSaving = ref(false)
 const showAdvanced = ref(false)
 const accountOptions = ref<{ label: string; value: string }[]>([])
+const accountList = ref<Account[]>([])
+const autoFee = ref(true)
+const selectedAccount = computed(() => accountList.value.find((a) => a.id === form.value.account_id))
   const form = ref({
   account_id: '',
   asset_id: '',
@@ -209,15 +214,34 @@ const accountOptions = ref<{ label: string; value: string }[]>([])
 
 function calcAmount() {
   if (form.value.shares && form.value.price) {
-    form.value.amount = form.value.shares * form.value.price
+    const amount = form.value.shares * form.value.price
+    form.value.amount = amount
+    if (autoFee.value) {
+      form.value.fee = Math.round(amount * Number(selectedAccount.value?.commission_rate || 0) * 100) / 100
+    }
   }
 }
 
+function commissionLabel(rate?: number) {
+  const wan = Number(rate || 0) * 10000
+  if (!wan) return '未设置费率'
+  return `万${Number(wan.toFixed(2))}`
+}
+
+watch(() => form.value.account_id, () => {
+  if (autoFee.value) calcAmount()
+})
+
 async function loadAccounts() {
   try {
-    const res = await listAccounts({ status: 'active' })
-    accountOptions.value = (res.data?.items || []).map((a) => ({ label: `${a.name} (${a.id})`, value: a.id }))
+    const res = await listAccounts({ status: 'active', page: 1, page_size: 200 })
+    accountList.value = res.data?.items || []
+    accountOptions.value = accountList.value.map((a) => ({
+      label: `${a.name}${a.commission_rate ? ` · 佣金 ${commissionLabel(a.commission_rate)}` : ''}`,
+      value: a.id,
+    }))
   } catch (e) {
+    accountList.value = []
     accountOptions.value = []
   }
 }
@@ -348,6 +372,10 @@ onMounted(() => {
     font-size: $nk-font-size-sm;
     color: $nk-color-neutral-600;
     font-weight: $nk-font-weight-medium;
+  }
+  &__fee-hint {
+    font-size: $nk-font-size-xs;
+    color: $nk-color-neutral-400;
   }
   &__collapse {
     border: 1px solid $nk-color-neutral-200;

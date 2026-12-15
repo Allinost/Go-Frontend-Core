@@ -50,7 +50,11 @@ export interface AssetItem {
   category_id?: number | null
   name: string
   item_type: string
+  currency: string
   account_id?: number | null
+  food_card_id?: number | null
+  funding_type?: string
+  funding_id?: number | null
   vendor: string
   amount: number
   balance: number
@@ -257,6 +261,8 @@ export interface AssetSubjectMember {
   id: number
   subject_id: number
   user_id: number
+  username?: string
+  nickname?: string
   role: string
   created_at: string
 }
@@ -325,7 +331,11 @@ export interface UpsertItemPayload {
   name: string
   item_type: string
   category_id?: number | null
+  currency?: string
   account_id?: number | null
+  food_card_id?: number | null
+  funding_type?: string
+  funding_id?: number | null
   vendor?: string
   amount?: number
   balance?: number

@@ -282,6 +282,21 @@ export interface FoodUtensil {
   note: string
 }
 
+export interface FoodUtensilCategory {
+  id: number
+  parent_id?: number | null
+  name: string
+  sort_order: number
+}
+
+export interface CreateUtensilPayload {
+  category_id?: number | null
+  name: string
+  capacity?: number | null
+  unit?: string
+  note?: string
+}
+
 export interface FoodUtensilFunction {
   id: number
   utensil_id: number
@@ -292,6 +307,14 @@ export interface FoodUtensilFunction {
   note: string
 }
 
+export interface CreateUtensilFunctionPayload {
+  name: string
+  duration_mode?: string
+  duration_min_seconds?: number
+  duration_max_seconds?: number
+  note?: string
+}
+
 export interface FoodItem {
   id: number
   category_id?: number | null
@@ -300,4 +323,48 @@ export interface FoodItem {
   unit: string
   default_price: number
   note: string
+}
+
+export interface FoodItemCategory {
+  id: number
+  parent_id?: number | null
+  kind: string
+  name: string
+  sort_order: number
+}
+
+export interface CreateItemPayload {
+  category_id?: number | null
+  kind?: string
+  name: string
+  unit?: string
+  default_price?: number
+  note?: string
+}
+
+export interface FoodItemPrice {
+  id: number
+  item_id: number
+  price: number
+  source: string
+  observed_at: string
+  note: string
+}
+
+export interface CreateItemPricePayload {
+  price: number
+  source?: string
+  note?: string
+}
+
+export interface UpdateStoredValuePayload {
+  branch_id?: number | null
+  card_name?: string
+  balance?: number
+  principal?: number
+  bonus?: number
+  currency?: string
+  expire_at?: string
+  status?: string
+  note?: string
 }

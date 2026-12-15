@@ -9,12 +9,20 @@ import type {
   CreateStoredValueTxnPayload,
   FoodBranch,
   FoodItem,
+  FoodItemCategory,
+  FoodItemPrice,
   FoodMerchant,
   FoodOffer,
   FoodRecipe,
   FoodRecipePayload,
   FoodUtensil,
+  FoodUtensilCategory,
   FoodUtensilFunction,
+  CreateItemPayload,
+  CreateItemPricePayload,
+  CreateUtensilFunctionPayload,
+  CreateUtensilPayload,
+  UpdateStoredValuePayload,
   PaginatedResp,
   RecipeEdge,
   RecipeCategory,
@@ -120,6 +128,10 @@ export function createStoredValue(data: CreateStoredValuePayload): Promise<ApiRe
   return postResponse('/zzz-food/stored-values', data)
 }
 
+export function updateStoredValue(id: number, data: UpdateStoredValuePayload): Promise<ApiResponse<StoredValue>> {
+  return putResponse(`/zzz-food/stored-values/${id}`, data)
+}
+
 export function listStoredValueTxns(cardId: number): Promise<ApiResponse<StoredValueTxn[]>> {
   return getResponse(`/zzz-food/stored-values/${cardId}/transactions`)
 }
@@ -190,10 +202,88 @@ export function listUtensils(params?: { category_id?: number; keyword?: string }
   return getResponse('/zzz-food/utensils', params)
 }
 
+export function createUtensil(data: CreateUtensilPayload): Promise<ApiResponse<FoodUtensil>> {
+  return postResponse('/zzz-food/utensils', data)
+}
+
+export function updateUtensil(id: number, data: CreateUtensilPayload): Promise<ApiResponse<FoodUtensil>> {
+  return putResponse(`/zzz-food/utensils/${id}`, data)
+}
+
+export function deleteUtensil(id: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-food/utensils/${id}`)
+}
+
+export function listUtensilCategories(): Promise<ApiResponse<FoodUtensilCategory[]>> {
+  return getResponse('/zzz-food/utensil-categories')
+}
+
+export function createUtensilCategory(data: { name: string; parent_id?: number | null; sort_order?: number }): Promise<ApiResponse<FoodUtensilCategory>> {
+  return postResponse('/zzz-food/utensil-categories', data)
+}
+
+export function updateUtensilCategory(id: number, data: { name: string; parent_id?: number | null; sort_order?: number }): Promise<ApiResponse<FoodUtensilCategory>> {
+  return putResponse(`/zzz-food/utensil-categories/${id}`, data)
+}
+
+export function deleteUtensilCategory(id: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-food/utensil-categories/${id}`)
+}
+
 export function listUtensilFunctions(utensilId: number): Promise<ApiResponse<FoodUtensilFunction[]>> {
   return getResponse(`/zzz-food/utensils/${utensilId}/functions`)
 }
 
+export function createUtensilFunction(utensilId: number, data: CreateUtensilFunctionPayload): Promise<ApiResponse<FoodUtensilFunction>> {
+  return postResponse(`/zzz-food/utensils/${utensilId}/functions`, data)
+}
+
+export function updateUtensilFunction(id: number, data: CreateUtensilFunctionPayload): Promise<ApiResponse<FoodUtensilFunction>> {
+  return putResponse(`/zzz-food/utensil-functions/${id}`, data)
+}
+
+export function deleteUtensilFunction(id: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-food/utensil-functions/${id}`)
+}
+
 export function listFoodItems(params?: { kind?: string; category_id?: number; keyword?: string }): Promise<ApiResponse<FoodItem[]>> {
   return getResponse('/zzz-food/items', params)
+}
+
+export function createFoodItem(data: CreateItemPayload): Promise<ApiResponse<FoodItem>> {
+  return postResponse('/zzz-food/items', data)
+}
+
+export function updateFoodItem(id: number, data: CreateItemPayload): Promise<ApiResponse<FoodItem>> {
+  return putResponse(`/zzz-food/items/${id}`, data)
+}
+
+export function deleteFoodItem(id: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-food/items/${id}`)
+}
+
+export function listItemCategories(params?: { kind?: string }): Promise<ApiResponse<FoodItemCategory[]>> {
+  return getResponse('/zzz-food/item-categories', params)
+}
+
+export function createItemCategory(data: { name: string; kind?: string; parent_id?: number | null; sort_order?: number }): Promise<ApiResponse<FoodItemCategory>> {
+  const kind = data.kind || 'ingredient'
+  return postResponse(`/zzz-food/item-categories?kind=${encodeURIComponent(kind)}`, data)
+}
+
+export function updateItemCategory(id: number, data: { name: string; kind?: string; parent_id?: number | null; sort_order?: number }): Promise<ApiResponse<FoodItemCategory>> {
+  const kind = data.kind || 'ingredient'
+  return putResponse(`/zzz-food/item-categories/${id}?kind=${encodeURIComponent(kind)}`, data)
+}
+
+export function deleteItemCategory(id: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-food/item-categories/${id}`)
+}
+
+export function listItemPrices(itemId: number, limit = 50): Promise<ApiResponse<FoodItemPrice[]>> {
+  return getResponse(`/zzz-food/items/${itemId}/prices`, { limit })
+}
+
+export function createItemPrice(itemId: number, data: CreateItemPricePayload): Promise<ApiResponse<FoodItemPrice>> {
+  return postResponse(`/zzz-food/items/${itemId}/prices`, data)
 }

@@ -39,11 +39,11 @@ async function loadAccounts() {
     const res = await listAccounts({ status: 'active', page: 1, page_size: props.pageSize })
     const accounts: Account[] = res.data?.items || []
     options.value = [
-      { label: '全部账户', value: '' },
+      ...(props.clearable ? [{ label: '全部账户', value: '' }] : []),
       ...accounts.map((a) => ({ label: `${a.name} (${a.type})`, value: a.id })),
     ]
   } catch (e) {
-    options.value = [{ label: '全部账户', value: '' }]
+    options.value = props.clearable ? [{ label: '全部账户', value: '' }] : []
   }
 }
 

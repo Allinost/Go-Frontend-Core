@@ -14,6 +14,7 @@
             <div class="ia-risk__metric">
               <span class="ia-risk__metric-value ia-risk__metric-value--error">{{ (risk.max_drawdown * 100).toFixed(2) }}%</span>
               <span class="ia-risk__metric-detail">{{ dateOnly(risk.mdd_peak_date) }} → {{ dateOnly(risk.mdd_trough_date) }}</span>
+              <span class="ia-risk__metric-detail">样本 {{ risk.sample_days }} 个交易日</span>
             </div>
           </NkCard>
           <NkCard>

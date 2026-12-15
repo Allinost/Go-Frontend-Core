@@ -370,3 +370,45 @@ watch(activeTab, () => {
   }
 }
 </style>
+
+<style lang="scss">
+// 列表页的表格统一成卡片式外观；放在非 scoped 块中以便作用到子视图。
+.ia-page__content {
+  > div > table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: $nk-color-neutral-0;
+    border: 1px solid $nk-color-neutral-100;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    th {
+      padding: 11px 14px;
+      background: $nk-color-neutral-50;
+      border-bottom: 1px solid $nk-color-neutral-100;
+      font-weight: $nk-font-weight-medium;
+      color: $nk-color-neutral-600;
+      font-size: $nk-font-size-sm;
+      text-align: left;
+      white-space: nowrap;
+    }
+    td {
+      padding: 11px 14px;
+      border-bottom: 1px solid $nk-color-neutral-100;
+      color: $nk-color-neutral-800;
+      text-align: left;
+      white-space: nowrap;
+    }
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+    tbody tr:hover td {
+      background: $nk-color-neutral-50;
+    }
+    .text-right {
+      text-align: right;
+    }
+  }
+}
+</style>

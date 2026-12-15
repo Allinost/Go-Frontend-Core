@@ -4,6 +4,7 @@
       <h2 class="ia-screen__title">个股筛选</h2>
     </div>
     <NkTabs v-model="activeTab" :items="tabs" />
+    <div v-if="!loading && error" class="ia-screen__error">{{ error }}</div>
     <NkLoading v-if="loading" />
     <div v-else-if="activeTab === 'potential'" class="ia-screen__content">
       <div class="ia-screen__meta">
@@ -101,7 +102,7 @@
         </tbody>
       </table>
     </div>
-    <NkEmpty v-if="!loading && currentItems.length === 0" description="暂无数据" />
+    <NkEmpty v-if="!loading && !error && currentItems.length === 0" description="暂无数据" />
   </div>
 </template>
 
@@ -114,6 +115,7 @@ import PnLBadge from '../common/PnLBadge.vue'
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
 const loading = ref(false)
+const error = ref('')
 const activeTab = ref('potential')
 const tabs = [
   { label: '潜力股', value: 'potential' },
@@ -179,13 +181,15 @@ function formatTime(s: string) {
 
 async function loadPotential() {
   loading.value = true
+  error.value = ''
   try {
     const res = await listDynamicPotential({ top: potentialTop.value })
     potentialMeta.value = res.data
     potentialItems.value = res.data?.items || []
-  } catch (e) {
+  } catch (e: any) {
     potentialItems.value = []
     potentialMeta.value = null
+    error.value = e?.message || '潜力股数据加载失败，请稍后重试'
   } finally {
     loading.value = false
   }
@@ -193,6 +197,7 @@ async function loadPotential() {
 
 async function loadQuality() {
   loading.value = true
+  error.value = ''
   try {
     const res = await listQualityStocks({
       top: qualityTop.value,
@@ -201,9 +206,10 @@ async function loadQuality() {
     })
     qualityMeta.value = res.data
     qualityItems.value = res.data?.items || []
-  } catch (e) {
+  } catch (e: any) {
     qualityItems.value = []
     qualityMeta.value = null
+    error.value = e?.message || '质量股数据加载失败，请稍后重试'
   } finally {
     loading.value = false
   }
@@ -229,6 +235,15 @@ onMounted(() => {
     font-size: $nk-font-size-sm;
     color: $nk-color-neutral-500;
     margin-bottom: $nk-spacing-sm;
+  }
+  &__error {
+    margin-bottom: $nk-spacing-md;
+    padding: $nk-spacing-sm $nk-spacing-md;
+    border: 1px solid rgba(207, 19, 34, 0.2);
+    border-radius: 8px;
+    background: rgba(207, 19, 34, 0.04);
+    color: $nk-color-error;
+    font-size: $nk-font-size-sm;
   }
   &__controls {
     display: flex;

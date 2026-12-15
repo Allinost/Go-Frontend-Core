@@ -469,7 +469,7 @@ onMounted(loadRoles)
 
 <style lang="scss" scoped>
 .role-manage {
-  max-width: 1200px;
+  width: 100%;
 
   &__title {
     font-size: $nk-font-size-xl;

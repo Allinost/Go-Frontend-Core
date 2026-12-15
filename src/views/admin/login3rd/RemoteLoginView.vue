@@ -353,7 +353,7 @@ onUnmounted(() => {
 
 <style lang="scss" scoped>
 .l3-remote {
-  max-width: 1200px;
+  width: 100%;
 
   &__header {
     display: flex;

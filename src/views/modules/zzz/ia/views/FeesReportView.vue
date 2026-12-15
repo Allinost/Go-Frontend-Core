@@ -18,17 +18,18 @@
             <div class="ia-fees-report__stat"><span>总费用</span><span>{{ formatMoney(data.grand) }}</span></div>
             <div class="ia-fees-report__stat"><span>交易费税</span><span>{{ formatMoney((data.total_trade_fees || 0) + (data.total_trade_tax || 0)) }}</span></div>
             <div class="ia-fees-report__stat"><span>独立费用</span><span>{{ formatMoney(data.total_standalone) }}</span></div>
-            <div class="ia-fees-report__stat"><span>资产侵蚀度</span><span>{{ (data.drag_ratio * 100).toFixed(3) }}%</span></div>
+            <div class="ia-fees-report__stat"><span>资产侵蚀度</span><span>{{ formatRatio(data.drag_ratio) }}</span></div>
             <div class="ia-fees-report__stat"><span>资产基数</span><span>{{ formatMoney(data.base_value) }}</span></div>
           </div>
         </NkCard>
-        <NkCard v-if="data.standalone_by_type">
+        <NkCard>
           <template #header>独立费用分类</template>
           <div class="ia-fees-report__by-type">
             <div v-for="(v, k) in data.standalone_by_type" :key="k" class="ia-fees-report__row">
               <span>{{ k }}</span>
               <span>{{ formatMoney(v) }}</span>
             </div>
+            <div v-if="!typeRows.length" class="ia-fees-report__empty">暂无独立费用</div>
           </div>
         </NkCard>
       </div>
@@ -40,7 +41,7 @@
           </thead>
           <tbody>
             <tr v-for="(row, i) in data.by_year" :key="i">
-              <td>{{ row.year || row.period }}</td>
+              <td>{{ row.year }}</td>
               <td class="text-right">{{ formatMoney(row.trade_fees) }}</td>
               <td class="text-right">{{ formatMoney(row.trade_tax) }}</td>
               <td class="text-right">{{ formatMoney(row.standalone_fees) }}</td>
@@ -55,7 +56,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { getFeesReport } from '@/api/ia'
 import type { FeesReportResp } from '@/types/ia'
 import AccountSelector from '../common/AccountSelector.vue'
@@ -68,9 +69,16 @@ const accountId = ref('')
 const start = ref('')
 const end = ref('')
 
+const typeRows = computed(() => Object.entries(data.value?.standalone_by_type || {}))
+
 function formatMoney(v: any) {
   if (v == null) return '-'
   return Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+function formatRatio(v?: number | null) {
+  if (v == null || !isFinite(v)) return '-'
+  return (v * 100).toFixed(3) + '%'
 }
 
 async function load() {

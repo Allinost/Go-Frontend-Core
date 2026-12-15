@@ -41,6 +41,7 @@
           <th>币种</th>
           <th>主体</th>
           <th>成本法</th>
+          <th>佣金费率</th>
           <th>状态</th>
           <th>备注</th>
           <th>操作</th>
@@ -54,6 +55,7 @@
           <td>{{ acc.currency || '-' }}</td>
           <td>{{ subjectName(acc.subject_id) }}</td>
           <td>{{ acc.cost_method || '-' }}</td>
+          <td>{{ commissionLabel(acc.commission_rate) }}</td>
           <td><NkTag :type="acc.status === 'active' ? 'success' : 'info'">{{ statusLabel(acc.status) }}</NkTag></td>
           <td>{{ acc.remark || '-' }}</td>
           <td>
@@ -94,6 +96,11 @@
             <label class="ia-accounts__label">成本法</label>
             <NkSelect v-model="form.cost_method" :options="costMethodOptions" clearable />
           </div>
+        </div>
+        <div class="ia-accounts__field">
+          <label class="ia-accounts__label">佣金费率（万分之）</label>
+          <NkInput v-model.number="commissionWan" type="number" placeholder="5 = 万5" />
+          <div class="ia-accounts__hint">例如填 5 表示万5，填 2.5 表示万2.5。</div>
         </div>
         <div class="ia-accounts__field">
           <label class="ia-accounts__label">财务主体</label>
@@ -167,15 +174,22 @@ const typeMap: Record<string, string> = { broker: '券商', bank: '银行', fund
 const statusMap: Record<string, string> = { active: '正常', paused: '停用' }
 function typeLabel(t: string) { return typeMap[t] || t }
 function statusLabel(s: string) { return statusMap[s] || s }
+function commissionLabel(rate?: number) {
+  const wan = Number(rate || 0) * 10000
+  if (!wan) return '-'
+  return `万${Number(wan.toFixed(2))}`
+}
 
 const dialogVisible = ref(false)
 const editingId = ref<string>('')
+const commissionWan = ref<number>(0)
 const form = reactive<CreateAccountReq & UpdateAccountReq & { status: string }>({
   name: '',
   type: 'broker',
   broker: '',
   currency: 'CNY',
   cost_method: 'wa',
+  commission_rate: 0,
   remark: '',
   status: 'active',
   subject_id: 0,
@@ -213,21 +227,24 @@ function reset() {
 
 function openCreate() {
   editingId.value = ''
+  commissionWan.value = 0
   Object.assign(form, {
     name: '', type: 'broker', broker: '', currency: 'CNY',
-    cost_method: 'wa', remark: '', status: 'active', subject_id: 0,
+    cost_method: 'wa', commission_rate: 0, remark: '', status: 'active', subject_id: 0,
   })
   dialogVisible.value = true
 }
 
 function openEdit(acc: Account) {
   editingId.value = acc.id
+  commissionWan.value = Number((Number(acc.commission_rate || 0) * 10000).toFixed(4))
   Object.assign(form, {
     name: acc.name,
     type: acc.type,
     broker: acc.broker,
     currency: acc.currency,
     cost_method: acc.cost_method,
+    commission_rate: acc.commission_rate || 0,
     remark: acc.remark,
     status: acc.status,
     subject_id: acc.subject_id || 0,
@@ -249,6 +266,7 @@ async function handleSave() {
         broker: form.broker,
         currency: form.currency,
         cost_method: form.cost_method,
+        commission_rate: Number(commissionWan.value || 0) / 10000,
         remark: form.remark,
         status: form.status,
         subject_id: form.subject_id || 0,
@@ -261,6 +279,7 @@ async function handleSave() {
         broker: form.broker,
         currency: form.currency,
         cost_method: form.cost_method,
+        commission_rate: Number(commissionWan.value || 0) / 10000,
         remark: form.remark,
         subject_id: form.subject_id || 0,
       })
@@ -361,6 +380,10 @@ onMounted(() => {
     font-size: $nk-font-size-sm;
     color: $nk-color-neutral-600;
     font-weight: $nk-font-weight-medium;
+  }
+  &__hint {
+    font-size: $nk-font-size-xs;
+    color: $nk-color-neutral-400;
   }
 }
 

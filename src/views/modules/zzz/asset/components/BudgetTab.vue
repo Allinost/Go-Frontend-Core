@@ -9,7 +9,7 @@
     <NkCard>
       <div class="asset-table-wrap">
         <table class="asset-table">
-          <thead><tr><th>预算</th><th>分类</th><th>预算</th><th>已用</th><th>剩余</th><th>使用率</th><th>操作</th></tr></thead>
+          <thead><tr><th>名称</th><th>分类</th><th>预算</th><th>已用</th><th>剩余</th><th>使用率</th><th>操作</th></tr></thead>
           <tbody>
             <tr v-for="p in progress" :key="p.budget_id">
               <td>{{ p.name }}<div class="asset-muted">{{ p.period_key }}</div></td>

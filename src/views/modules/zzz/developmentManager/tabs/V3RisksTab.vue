@@ -262,7 +262,7 @@ function levelType(level: string) {
 
 function formatDate(value: string) {
   if (!value) return '-'
-  return new Date(value).toLocaleDateString()
+  return new Date(value).toLocaleDateString('zh-CN')
 }
 
 async function loadRisks() {

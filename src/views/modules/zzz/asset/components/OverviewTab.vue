@@ -1,5 +1,5 @@
 <template>
-  <div class="asset-grid">
+  <div class="asset-grid asset-grid--overview">
     <NkCard class="asset-card">
       <div class="asset-card__title">流动性</div>
       <div class="asset-donut-wrap">
@@ -51,7 +51,7 @@
       </div>
       <div v-if="overview?.missing_fx?.length" class="asset-warn">缺少汇率：{{ overview?.missing_fx?.join('、') }}</div>
       <div v-if="staleFx.length" class="asset-warn">
-        汇率已过期：{{ staleFx.map((x: any) => `${x.currency} ${x.age_hours}h`).join('、') }}，请点击顶部“同步汇率”
+        汇率已过期：{{ staleFxText }}，请点击顶部“同步汇率”
       </div>
     </NkCard>
 
@@ -71,11 +71,11 @@
             <tbody>
               <tr v-for="r in reconciliation.items" :key="r.asset_account_id">
                 <td>{{ r.asset_name }}</td>
-                <td>{{ r.ia_account_name || r.ia_account_id }}</td>
+                <td>{{ r.ia_account_name || shortId(r.ia_account_id) }}</td>
                 <td>{{ money(r.asset_balance) }}</td>
                 <td>{{ money(r.ia_value) }}</td>
                 <td :class="r.status === 'diff' ? 'asset-danger' : ''">{{ money(r.difference) }}</td>
-                <td><NkTag size="sm" :type="r.status === 'ok' ? 'success' : r.status === 'diff' ? 'danger' : 'neutral'">{{ r.status }}</NkTag></td>
+                <td><NkTag size="sm" :type="r.status === 'ok' ? 'success' : r.status === 'diff' ? 'danger' : 'neutral'">{{ reconStatusLabel(r.status) }}</NkTag></td>
               </tr>
             </tbody>
           </table>
@@ -110,6 +110,7 @@ const overview = computed(() => s.overview)
 const reconciliation = computed(() => s.reconciliation)
 const trend = computed(() => s.trend)
 const staleFx = computed(() => (s.fxStatus || []).filter((x: any) => x.stale))
+const staleFxText = computed(() => staleFx.value.map((x: any) => `${x.currency} ${x.age_hours}h`).join('、'))
 const liquidityDonut = computed(() => s.liquidityDonut)
 const accountStack = computed(() => s.accountStack)
 const money = s.money
@@ -118,4 +119,13 @@ const liquidityLabel = s.liquidityLabel
 const barWidth = s.barWidth
 const trendHeight = s.trendHeight
 const exportTrendChart = s.exportTrendChart
+
+function shortId(id?: string) {
+  if (!id) return '-'
+  return id.length > 8 ? id.slice(0, 8) + '…' : id
+}
+
+function reconStatusLabel(status: string) {
+  return ({ ok: '一致', diff: '差异', missing: '缺失' } as Record<string, string>)[status] || status
+}
 </script>

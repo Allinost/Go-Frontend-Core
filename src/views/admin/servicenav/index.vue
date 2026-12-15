@@ -879,7 +879,7 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .servicenav {
-  max-width: 1400px;
+  width: 100%;
 
   &__title {
     font-size: $nk-font-size-xl;

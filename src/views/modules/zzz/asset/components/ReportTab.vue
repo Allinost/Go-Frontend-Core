@@ -9,7 +9,7 @@
       <NkButton size="sm" type="primary" @click="archive">归档本年</NkButton>
     </div>
 
-    <div class="asset-grid">
+    <div class="asset-grid asset-grid--3">
       <NkCard class="asset-card">
         <div class="asset-card__title">年度收入</div>
         <div class="asset-stat__value">{{ moneyText(report?.income) }}</div>

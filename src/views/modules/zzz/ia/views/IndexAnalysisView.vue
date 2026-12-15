@@ -12,7 +12,7 @@
     <div v-else-if="data" class="ia-index__grid">
       <NkCard v-for="item in data.items" :key="item.secid || item.name">
         <template #header>{{ item.name }} <NkTag v-if="item.secid" size="sm" type="info">{{ item.secid }}</NkTag></template>
-        <div v-if="item.error" class="ia-index__error">{{ item.error }}</div>
+        <div v-if="item.error" class="ia-index__error">{{ friendlyError(item.error) }}</div>
         <div v-else class="ia-index__card-body">
           <div class="ia-index__metric">
             <span class="ia-index__metric-label">最新点位</span>
@@ -107,6 +107,17 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+function friendlyError(msg: string) {
+  if (!msg) return '-'
+  if (msg.includes('断路器') || msg.includes('熔断') || msg.includes('circuit')) {
+    return '上游行情数据源暂时不可用，请稍后重试'
+  }
+  if (msg.includes('timeout') || msg.includes('超时')) {
+    return '上游行情数据源响应超时，请稍后重试'
+  }
+  return msg
 }
 
 onMounted(load)

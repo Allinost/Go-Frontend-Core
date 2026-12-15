@@ -177,7 +177,7 @@
           </div>
           <div v-if="logs.length === 0" class="v3pm-muted">暂无日志</div>
           <div v-for="l in logs" :key="l.id" class="v3pm-list-item">
-            <span>{{ l.created_at ? new Date(l.created_at).toLocaleString() : '' }}</span>
+            <span>{{ l.created_at ? new Date(l.created_at).toLocaleString('zh-CN', { hour12: false }) : '' }}</span>
             <span>{{ l.from_status }} → {{ l.to_status }}</span>
             <span>{{ l.hours }}h</span>
             <span class="v3pm-muted">{{ l.note }}</span>
@@ -268,7 +268,7 @@
             <NkButton size="sm" @click="saveComment">发送</NkButton>
           </div>
           <div v-for="c in comments" :key="c.id" class="v3pm-comment">
-            <div class="v3pm-muted">{{ c.operator }} · {{ new Date(c.created_at).toLocaleString() }}</div>
+            <div class="v3pm-muted">{{ c.operator }} · {{ new Date(c.created_at).toLocaleString('zh-CN', { hour12: false }) }}</div>
             <div>{{ c.content }}</div>
           </div>
         </div>
@@ -415,7 +415,7 @@ function parseGanttDate(value: string | Date) {
 
 function formatGanttDate(value?: string | Date) {
   if (!value) return '-'
-  return parseGanttDate(value).toLocaleDateString()
+  return parseGanttDate(value).toLocaleDateString('zh-CN')
 }
 
 function ganttBarStyle(task: Task) {

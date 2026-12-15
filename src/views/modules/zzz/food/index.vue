@@ -138,13 +138,16 @@
         </div>
         <div class="food-rec-grid">
           <NkCard v-for="s in storedValues" :key="s.id" class="food-stored-card">
-            <div class="food-rec-card__head"><strong>{{ s.card_name }}</strong><NkTag size="sm">{{ s.status }}</NkTag></div>
+            <div class="food-rec-card__head"><strong>{{ s.card_name }}</strong><NkTag size="sm">{{ storedStatusLabel(s.status) }}</NkTag></div>
             <div class="food-muted">{{ s.merchant_name }} · {{ s.branch_name || '全部门店' }}</div>
+            <div class="food-muted">当前余额</div>
             <div class="food-stored-card__balance">{{ s.currency }} {{ s.balance }}</div>
-            <div class="food-muted">本金 {{ s.principal }} · 赠送 {{ s.bonus }}</div>
+            <div class="food-muted">本金 {{ s.principal }} · 赠金 {{ s.bonus }} · 初始 {{ s.principal + s.bonus }}</div>
+            <div v-if="s.principal + s.bonus - s.balance > 0" class="food-muted">已消费/扣减 {{ s.principal + s.bonus - s.balance }}</div>
             <div class="food-inline" style="margin-top: 8px">
               <NkButton size="sm" @click="openTxn(s)">充值/消费</NkButton>
               <NkButton size="sm" variant="ghost" @click="openHistory(s)">流水</NkButton>
+              <NkButton size="sm" variant="ghost" @click="openStored(s)">编辑</NkButton>
             </div>
           </NkCard>
         </div>
@@ -164,7 +167,7 @@
           <NkCard v-for="r in recipes" :key="r.id" class="food-recipe-card">
             <div class="food-rec-card__head">
               <strong>{{ r.name }}</strong>
-              <NkTag size="sm" :type="r.status === 'published' ? 'success' : 'neutral'">{{ r.status }}</NkTag>
+              <NkTag size="sm" :type="r.status === 'published' ? 'success' : 'neutral'">{{ recipeStatusLabel(r.status) }}</NkTag>
             </div>
             <div class="food-muted">{{ r.description || '暂无描述' }}</div>
             <div class="food-recipe-card__meta">基准份数 {{ r.base_servings }} · 耗时 {{ formatDuration(r.total_duration_seconds) }} · 成本 ¥{{ r.total_cost }}</div>
@@ -179,6 +182,12 @@
           </NkCard>
         </div>
       </div>
+
+      <!-- 厨具 -->
+      <UtensilsView v-else-if="activeTab === 'utensils'" />
+
+      <!-- 食材/调料 -->
+      <ItemsView v-else-if="activeTab === 'items'" />
 
       <!-- 地图 -->
       <GeoView v-else-if="activeTab === 'geo'" />
@@ -246,16 +255,17 @@
     </NkDialog>
 
     <!-- 储值弹窗 -->
-    <NkDialog v-model:visible="storedDialog" title="新建储值卡" :width="500">
+    <NkDialog v-model:visible="storedDialog" :title="storedForm.id ? '编辑储值卡' : '新建储值卡'" :width="500">
       <div class="food-form">
         <NkSelect v-model="storedForm.merchant_id" :options="merchantOptions" placeholder="店铺" filterable />
         <NkInput v-model="storedForm.card_name" placeholder="卡名称" />
         <NkInput v-model.number="storedForm.principal" type="number" placeholder="本金" />
-        <NkInput v-model.number="storedForm.bonus" type="number" placeholder="赠送" />
+        <NkInput v-model.number="storedForm.bonus" type="number" placeholder="赠金" />
         <NkInput v-model="storedForm.currency" placeholder="币种 CNY" />
         <NkInput v-model="storedForm.expire_at" placeholder="有效期 YYYY-MM-DD" />
+        <NkInput v-model="storedForm.note" placeholder="备注" />
       </div>
-      <template #footer><NkButton size="sm" type="primary" @click="saveStored">保存</NkButton></template>
+      <template #footer><NkButton size="sm" type="primary" :loading="savingStored" @click="saveStored">保存</NkButton></template>
     </NkDialog>
 
     <!-- 储值流水弹窗 -->
@@ -265,6 +275,7 @@
         <NkInput v-model.number="txnForm.amount" type="number" placeholder="金额" />
         <NkInput v-model="txnForm.note" placeholder="备注" />
       </div>
+      <div class="food-muted" style="margin-top: 8px">赠金会增加余额和赠金，不计入本金。</div>
       <template #footer><NkButton size="sm" type="primary" @click="saveTxn">提交</NkButton></template>
     </NkDialog>
 
@@ -289,11 +300,14 @@ import {
   deleteFoodRecipe, listFoodMerchants, listFoodOffers, listFoodRecipes,
   listRecipeCategories, listStoredValues, listStoredValueTxns, lowPriceCalendar,
   todayRecommendations, updateFoodMerchant, updateFoodOffer, updateFoodRecipe, copyFoodRecipe,
+  updateStoredValue,
 } from '@/api/food'
 import type {
   CalendarDay, FoodBranch, FoodMerchant, FoodOffer, FoodRecipe, RecipeCategory, StoredValue, StoredValueTxn,
 } from '@/types/food'
 import GeoView from './GeoView.vue'
+import UtensilsView from './UtensilsView.vue'
+import ItemsView from './ItemsView.vue'
 import { measureDistance } from '@/api/geo'
 import type { GeoPoint } from '@/types/geo'
 
@@ -304,6 +318,8 @@ const tabs = [
   { label: '优惠', value: 'offers' },
   { label: '储值', value: 'stored' },
   { label: '菜谱', value: 'recipes' },
+  { label: '厨具', value: 'utensils' },
+  { label: '食材调料', value: 'items' },
   { label: '地图', value: 'geo' },
 ]
 const activeTab = ref('today')
@@ -357,7 +373,7 @@ const dayScopeOptions = [
 ]
 const weekdayOptions = [1, 2, 3, 4, 5, 6, 7].map((v) => ({ label: `周${['一','二','三','四','五','六','日'][v - 1]}`, value: v }))
 const txnTypeOptions = [
-  { label: '充值', value: 'recharge' }, { label: '消费', value: 'consume' },
+  { label: '充值', value: 'recharge' }, { label: '赠金', value: 'bonus' }, { label: '消费', value: 'consume' },
   { label: '退款', value: 'refund' }, { label: '退卡', value: 'withdraw' }, { label: '调整', value: 'adjust' },
 ]
 const merchantOptions = computed(() => merchants.value.map((m) => ({ label: m.name, value: m.id })))
@@ -374,7 +390,8 @@ const merchantCons = ref('')
 const branchForm = reactive<any>({ merchant_id: 0, name: '', province: '', city: '', district: '', address: '', lat: null, lng: null })
 const offerForm = reactive<any>({ merchant_id: null, title: '', platform: '', price: 0, original_price: 0, channel: 'groupbuy', valid_from: '', valid_to: '' })
 const offerRule = reactive<any>({ weekday: [1,2,3,4,5], day_part: ['lunch','dinner'], day_scope: 'workday' })
-const storedForm = reactive<any>({ merchant_id: null, card_name: '', principal: 0, bonus: 0, currency: 'CNY', expire_at: '' })
+const storedForm = reactive<any>({ id: 0, merchant_id: null, card_name: '', principal: 0, bonus: 0, currency: 'CNY', expire_at: '', status: 'active', note: '' })
+const savingStored = ref(false)
 const txnForm = reactive<any>({ txn_type: 'consume', amount: 0, note: '' })
 const txnCardID = ref(0)
 const recipeForm = reactive<any>({ name: '', base_servings: 1, description: '' })
@@ -570,18 +587,46 @@ async function removeOffer(o: FoodOffer) {
   if (!confirm(`删除优惠 ${o.title}？`)) return
   try { await deleteFoodOffer(o.id); await loadOffers() } catch (e: any) { NKMessage.error(e.message) }
 }
-function openStored() {
-  Object.assign(storedForm, { merchant_id: merchants.value[0]?.id || null, card_name: '', principal: 0, bonus: 0, currency: 'CNY', expire_at: '' })
+function openStored(s?: StoredValue) {
+  Object.assign(storedForm, s ? {
+    id: s.id,
+    merchant_id: s.merchant_id,
+    card_name: s.card_name,
+    principal: s.principal,
+    bonus: s.bonus,
+    currency: s.currency || 'CNY',
+    expire_at: s.expire_at ? String(s.expire_at).slice(0, 10) : '',
+    status: s.status || 'active',
+    note: s.note || '',
+  } : {
+    id: 0,
+    merchant_id: merchants.value[0]?.id || null,
+    card_name: '', principal: 0, bonus: 0,
+    currency: 'CNY', expire_at: '', status: 'active', note: '',
+  })
   storedDialog.value = true
 }
 async function saveStored() {
   if (!storedForm.merchant_id || !storedForm.card_name) { NKMessage.error('请选择店铺并填写卡名称'); return }
+  savingStored.value = true
   try {
-    await createStoredValue(storedForm)
+    const payload = {
+      merchant_id: storedForm.merchant_id,
+      card_name: storedForm.card_name,
+      principal: Number(storedForm.principal) || 0,
+      bonus: Number(storedForm.bonus) || 0,
+      currency: storedForm.currency || 'CNY',
+      expire_at: storedForm.expire_at || undefined,
+      status: storedForm.status || 'active',
+      note: storedForm.note || '',
+    }
+    if (storedForm.id) await updateStoredValue(storedForm.id, payload)
+    else await createStoredValue(payload)
     storedDialog.value = false
     await loadStored()
     NKMessage.success('储值卡已保存')
   } catch (e: any) { NKMessage.error(e.message) }
+  finally { savingStored.value = false }
 }
 async function loadTxns(s: StoredValue) {
   try { txns.value = (await listStoredValueTxns(s.id)).data || [] } catch (e: any) { NKMessage.error(e.message) }
@@ -638,6 +683,10 @@ function ruleText(o: FoodOffer): string {
 }
 function channelLabel(v: string) { return channelOptions.find((x) => x.value === v)?.label || v }
 function txnLabel(v: string) { return txnTypeOptions.find((x) => x.value === v)?.label || v }
+const storedStatusMap: Record<string, string> = { active: '生效中', expired: '已过期', used_up: '已用完', closed: '已停用' }
+const recipeStatusMap: Record<string, string> = { draft: '草稿', published: '已发布', archived: '已归档' }
+function storedStatusLabel(v: string) { return storedStatusMap[v] || v }
+function recipeStatusLabel(v: string) { return recipeStatusMap[v] || v }
 function formatDuration(sec: number) {
   if (!sec) return '0 分钟'
   const h = Math.floor(sec / 3600)
@@ -675,16 +724,16 @@ onMounted(() => {
 .food-rec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .food-rec-card, .food-stored-card, .food-recipe-card { padding: 14px; display: flex; flex-direction: column; gap: 6px; }
 .food-rec-card__head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.food-rec-card__price { font-size: 18px; font-weight: $nk-font-weight-bold; color: #cf1322; }
+.food-rec-card__price { font-size: 18px; font-weight: $nk-font-weight-bold; color: $nk-color-error; }
 .food-rec-card__price del { margin-left: 8px; font-size: 12px; color: $nk-color-neutral-400; font-weight: normal; }
 .food-stored-card__balance { font-size: 22px; font-weight: $nk-font-weight-bold; color: $nk-color-primary-600; }
 .food-recipe-card__meta { font-size: 12px; color: $nk-color-neutral-600; }
 .food-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-.food-day { min-height: 130px; padding: 10px; border: 1px solid $nk-color-neutral-100; border-radius: 8px; background: #fff; display: flex; flex-direction: column; gap: 4px; }
+.food-day { min-height: 130px; padding: 10px; border: 1px solid $nk-color-neutral-100; border-radius: 8px; background: $nk-color-neutral-0; display: flex; flex-direction: column; gap: 4px; }
 .food-day--empty { background: $nk-color-neutral-50; opacity: 0.7; }
 .food-day__date { font-weight: $nk-font-weight-semibold; }
 .food-day__week { color: $nk-color-neutral-500; font-size: 12px; }
-.food-day__price { color: #cf1322; font-weight: $nk-font-weight-bold; font-size: 18px; }
+.food-day__price { color: $nk-color-error; font-weight: $nk-font-weight-bold; font-size: 18px; }
 .food-day__title { font-size: 12px; color: $nk-color-neutral-700; }
 .food-day__platform { font-size: 11px; color: $nk-color-neutral-500; }
 .food-table { width: 100%; border-collapse: collapse; font-size: $nk-font-size-sm; }

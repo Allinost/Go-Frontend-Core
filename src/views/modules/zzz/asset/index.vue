@@ -40,7 +40,9 @@
       <OverviewTab v-if="activeTab === 'overview'" />
       <SubjectsTab v-else-if="activeTab === 'subjects'" />
       <AccountsTab v-else-if="activeTab === 'accounts'" />
-      <ItemsTab v-else-if="activeTab === 'items'" />
+      <ItemsTab v-else-if="activeTab === 'stored'" kind="stored_value" />
+      <ItemsTab v-else-if="activeTab === 'renewal'" kind="renewal" />
+      <ItemsTab v-else-if="activeTab === 'fixed'" kind="fixed" />
       <LedgerTab v-else-if="activeTab === 'ledger'" />
       <BillsTab v-else-if="activeTab === 'bills'" />
       <RetirementTab v-else-if="activeTab === 'retirement'" />
@@ -110,18 +112,20 @@
 
     <!-- 主体成员弹窗 -->
     <NkDialog v-model:visible="memberDialog" :title="`成员 · ${memberSubject?.name || ''}`" :width="520">
-      <div class="asset-muted">主体有成员后，账户级鉴权自动生效。</div>
-      <div class="asset-toolbar" style="margin-top: 12px">
-        <NkInput v-model.number="memberForm.user_id" type="number" placeholder="用户 ID" style="width: 130px" />
-        <NkSelect v-model="memberForm.role" :options="subjectRoleOptions" style="width: 140px" />
-        <NkButton size="sm" @click="saveMember">添加</NkButton>
+      <div class="asset-form">
+        <div class="asset-muted">主体有成员后，账户级鉴权自动生效。</div>
+        <div class="food-inline">
+          <NkSelect v-model="memberForm.user_id" :options="memberUserOptions" placeholder="选择用户（ID + 用户名）" filterable size="sm" style="width: 260px" />
+          <NkSelect v-model="memberForm.role" :options="subjectRoleOptions" size="sm" />
+          <NkButton size="sm" @click="saveMember">添加</NkButton>
+        </div>
       </div>
       <div class="asset-table-wrap">
         <table class="asset-table">
-          <thead><tr><th>用户 ID</th><th>角色</th><th>操作</th></tr></thead>
+          <thead><tr><th>用户</th><th>角色</th><th>操作</th></tr></thead>
           <tbody>
             <tr v-for="m in members" :key="m.id">
-              <td>{{ m.user_id }}</td>
+              <td>{{ memberLabel(m) }}</td>
               <td><NkTag size="sm">{{ subjectRoleLabel(m.role) }}</NkTag></td>
               <td><NkButton size="sm" variant="ghost" type="danger" @click="removeMember(m)">移除</NkButton></td>
             </tr>
@@ -133,17 +137,72 @@
     </NkDialog>
 
     <!-- 条目弹窗 -->
-    <NkDialog v-model:visible="itemDialog" :title="itemForm.id ? '编辑条目' : '新建条目'" :width="560" :loading="saving" confirm-text="保存" @confirm="saveItem">
+    <NkDialog v-model:visible="itemDialog" :title="(itemForm.id ? '编辑' : '新建') + (itemForm.item_type === 'renewal' ? '续费' : itemForm.item_type === 'fixed' ? '固定资产' : '储值')" :width="560" :loading="saving" confirm-text="保存" @confirm="saveItem">
       <div class="asset-form">
         <NkInput v-model="itemForm.name" label="条目名称" placeholder="请输入条目名称" />
-        <NkSelect v-model="itemForm.item_type" :options="itemTypeOptions" label="条目类型" />
+        <NkSelect v-model="itemForm.currency" :options="currencyOptions" label="计费币种" placeholder="请选择币种" />
+        <NkSelect v-if="itemForm.item_type === 'renewal'" v-model="itemForm.category_id" :options="renewalCategoryOptions" clearable label="续费分类" placeholder="请选择分类" />
         <NkInput v-model="itemForm.vendor" label="供应商" placeholder="可选" />
-        <NkInput v-model.number="itemForm.amount" type="number" label="金额" placeholder="0" />
-        <NkInput v-model.number="itemForm.balance" type="number" label="余额" placeholder="0" />
-        <NkSelect v-model="itemForm.cycle" :options="cycleOptions" label="周期" />
-        <NkInput v-model="itemForm.next_renew_at" label="下次续费" placeholder="YYYY-MM-DD" />
+        <NkSelect
+          v-if="itemForm.item_type === 'stored_value'"
+          v-model="itemForm.food_card_id"
+          :options="foodCardOptions"
+          clearable
+          filterable
+          label="关联美食储值卡"
+          placeholder="关联美食储值卡（可选）"
+          @change="onFoodCardChange"
+        />
+        <NkInput
+          v-model.number="itemForm.amount"
+          type="number"
+          :label="itemForm.item_type === 'renewal' ? '每期续费金额' : itemForm.item_type === 'fixed' ? '资产金额' : '充值/购买金额'"
+          placeholder="0"
+        />
+        <NkInput
+          v-if="itemForm.item_type === 'stored_value'"
+          v-model.number="itemForm.balance"
+          type="number"
+          label="当前余额"
+          placeholder="0"
+          :disabled="!!itemForm.food_card_id"
+        />
+        <NkSelect v-if="itemForm.item_type !== 'fixed'" v-model="fundingKey" :options="fundingOptions" label="付款来源" placeholder="银行卡 / 信用卡 / 储值" filterable />
+        <NkSelect v-if="itemForm.item_type === 'renewal'" v-model="itemForm.cycle" :options="cycleOptions" label="续费周期" placeholder="请选择周期" />
+        <NkInput v-if="itemForm.item_type === 'renewal'" v-model="itemForm.next_renew_at" type="date" label="下次续费" placeholder="下次续费" />
+        <NkInput v-if="itemForm.item_type === 'renewal'" v-model="itemForm.expire_at" type="date" label="续费截止期" placeholder="留空=长期" />
+        <div v-if="itemForm.item_type !== 'renewal'" class="asset-field">
+          <span class="asset-field__label">资产统计</span>
+          <label class="asset-check"><NkSwitch v-model="itemForm.include_in_assets" size="sm" /> 计入资产</label>
+        </div>
         <NkInput v-model="itemForm.note" label="备注" placeholder="可选" />
+        <div v-if="itemForm.item_type === 'renewal'" class="asset-muted" style="grid-column: 1 / -1">
+          续费按消费处理，不计入资产；请选择实际扣款的银行卡、信用卡或储值来源。
+        </div>
+        <div v-else-if="itemForm.item_type === 'fixed'" class="asset-muted" style="grid-column: 1 / -1">
+          固定资产可自行选择是否计入总资产。
+        </div>
+        <div v-else-if="itemForm.food_card_id" class="asset-muted" style="grid-column: 1 / -1">
+          已关联美食储值卡，可在美食管理和资产管理两边查看、充值、消费。
+        </div>
+        <div v-else class="asset-muted" style="grid-column: 1 / -1">
+          储值默认作为消费记录；勾选「计入资产」后，剩余余额会计入资产总览。
+        </div>
       </div>
+    </NkDialog>
+
+    <!-- 储值条目充值/消费 -->
+    <NkDialog v-model:visible="itemTxnDialog" :title="`储值操作 · ${itemTxnTarget?.name || ''}`" :width="460">
+      <div class="asset-form">
+        <NkSelect v-model="itemTxnForm.txn_type" :options="itemTxnOptions" />
+        <NkInput v-model.number="itemTxnForm.amount" type="number" placeholder="金额" />
+        <NkInput v-model="itemTxnForm.note" placeholder="备注" />
+      </div>
+      <div class="asset-muted" style="margin-top: 8px">
+        <template v-if="itemTxnTarget?.food_card_id">该条目已关联美食储值卡，操作会同步到美食管理。</template>
+        <template v-else>加油卡、运营商预付费等资产储值只更新资产余额。</template>
+      </div>
+      <template #footer><NkButton size="sm" type="primary" @click="saveItemTxn">提交</NkButton></template>
     </NkDialog>
 
     <!-- 流水弹窗 -->
@@ -201,9 +260,13 @@ import {
   listAssetSubjectMembers, listAssetSubjects, listAssetTrash, listRetirementPlans,
   purgeAssetTrash, removeAssetSubjectMember, restoreAssetJournal,
   simulateRetirementPlan, syncAssetFxRates, updateAssetAccount, updateAssetItem, updateAssetSubject,
-  updateRetirementPlan,
+  updateRetirementPlan, createAssetItemStoredValueTxn,
 } from '@/api/asset'
 import { listAccounts as listIAAccounts } from '@/api/ia'
+import { listStoredValues } from '@/api/food'
+import type { StoredValue as FoodStoredValue } from '@/types/food'
+import { listUsers } from '@/api/auth'
+import type { UserInfo } from '@/types/api'
 import type {
   AssetAccount, AssetCategory, AssetItem, AssetLedger, AssetOverview, BillSummary, BillCategory,
   AssetIAValuation, AssetJournal, AssetReconciliation, AssetSubject, AssetSubjectMember,
@@ -214,7 +277,9 @@ const tabs = [
   { label: '总览', value: 'overview' },
   { label: '主体', value: 'subjects' },
   { label: '账户', value: 'accounts' },
-  { label: '条目', value: 'items' },
+  { label: '储值', value: 'stored' },
+  { label: '续费', value: 'renewal' },
+  { label: '固定资产', value: 'fixed' },
   { label: '流水', value: 'ledger' },
   { label: '凭证', value: 'journals' },
   { label: '预算规则', value: 'budget' },
@@ -231,6 +296,7 @@ const saving = ref(false)
 const overview = ref<AssetOverview | null>(null)
 const accounts = ref<AssetAccount[]>([])
 const items = ref<AssetItem[]>([])
+const foodCards = ref<FoodStoredValue[]>([])
 const categories = ref<AssetCategory[]>([])
 const subjects = ref<AssetSubject[]>([])
 const fxSyncing = ref(false)
@@ -292,6 +358,7 @@ const entryOptions = [
   { label: '费用', value: 'fee' }, { label: '利息', value: 'interest' },
 ]
 const categoryOptions = computed(() => categories.value.map((c) => ({ label: `${c.name} (${c.kind})`, value: c.id })))
+const renewalCategoryOptions = computed(() => categories.value.filter((c) => c.kind === 'renewal').map((c) => ({ label: c.name, value: c.id })))
 
 const subjectDialog = ref(false)
 const subjectForm = reactive<any>({ id: 0, name: '', subject_type: 'person', parent_id: 0, currency: 'CNY', include_in_stats: true, note: '' })
@@ -308,7 +375,14 @@ const subjectParentOptions = computed(() => [
 const memberDialog = ref(false)
 const memberSubject = ref<AssetSubject | null>(null)
 const members = ref<AssetSubjectMember[]>([])
+const memberUsers = ref<UserInfo[]>([])
 const memberForm = reactive({ user_id: 0, role: 'viewer' })
+const memberUserOptions = computed(() =>
+  memberUsers.value.map((u) => ({
+    label: `#${u.id} ${u.username}${u.nickname && u.nickname !== u.username ? `（${u.nickname}）` : ''}`,
+    value: u.id,
+  })),
+)
 
 const accountDialog = ref(false)
 const itemDialog = ref(false)
@@ -329,7 +403,45 @@ const iaAccountOptions = computed(() => [
   { label: '不关联', value: '' },
   ...iaAccounts.value.map((a) => ({ label: a.name, value: a.id })),
 ])
-const itemForm = reactive<any>({ id: 0, name: '', item_type: 'stored_value', vendor: '', amount: 0, balance: 0, cycle: 'monthly', next_renew_at: '', note: '' })
+const itemForm = reactive<any>({ id: 0, name: '', item_type: 'stored_value', category_id: null, currency: 'CNY', food_card_id: null, funding_type: '', funding_id: null, vendor: '', amount: 0, balance: 0, cycle: 'monthly', next_renew_at: '', expire_at: '', include_in_assets: true, note: '' })
+const foodCardOptions = computed(() => foodCards.value.map((c) => ({
+  label: `${c.card_name} · ${c.merchant_name || '未知店铺'} · ${c.currency} ${c.balance}`,
+  value: c.id,
+})))
+const fundingOptions = computed(() => [
+  ...accounts.value.map((a) => ({
+    label: `${accountTypeLabel(a.account_type)} · ${a.name}`,
+    value: `account:${a.id}`,
+  })),
+  ...items.value.filter((i) => i.item_type === 'stored_value').map((i) => ({
+    label: `资产储值 · ${i.name}`,
+    value: `asset_item:${i.id}`,
+  })),
+  ...foodCards.value.map((c) => ({
+    label: `美食储值 · ${c.card_name} · ${c.merchant_name || ''}`,
+    value: `food_card:${c.id}`,
+  })),
+])
+const fundingKey = computed({
+  get: () => itemForm.funding_type && itemForm.funding_id ? `${itemForm.funding_type}:${itemForm.funding_id}` : '',
+  set: (v: string) => {
+    if (!v) { itemForm.funding_type = ''; itemForm.funding_id = null; return }
+    const [type, id] = v.split(':')
+    itemForm.funding_type = type
+    itemForm.funding_id = Number(id) || null
+  },
+})
+const itemTxnDialog = ref(false)
+const itemTxnTarget = ref<AssetItem | null>(null)
+const itemTxnForm = reactive({ txn_type: 'recharge', amount: 0, note: '' })
+const itemTxnOptions = [
+  { label: '充值', value: 'recharge' },
+  { label: '赠金', value: 'bonus' },
+  { label: '消费', value: 'consume' },
+  { label: '退款', value: 'refund' },
+  { label: '退卡', value: 'withdraw' },
+  { label: '调整', value: 'adjust' },
+]
 const ledgerForm = reactive<any>({ entry_type: 'expense', amount: 0, category_id: null, occurred_at: '', note: '' })
 const planForm = reactive<any>({ id: 0, name: '基准方案', current_age: 30, retire_age: 60, net_worth: 1000000, monthly_expense: 8000, monthly_saving: 10000, expected_return: 0.05, inflation: 0.03, pension: 3000, scenario: 'base', note: '' })
 
@@ -346,7 +458,9 @@ async function loadAll() {
     categories.value = cat.data || []
     plans.value = pl.data || []
     subjects.value = subj.data || []
+    if (plans.value.length && !sim.value) void selectPlan(plans.value[0])
     void loadIAAccounts()
+    void loadFoodCards()
     void loadReconciliation()
     void loadFxStatus()
     await Promise.all([loadLedger(), loadBill(), loadTrend(), loadJournals(), loadTrash()])
@@ -366,6 +480,13 @@ async function loadIAAccounts() {
     iaAccounts.value = (res.data?.items || []).map((a: any) => ({ id: a.id, name: a.name }))
   } catch {
     iaAccounts.value = []
+  }
+}
+async function loadFoodCards() {
+  try {
+    foodCards.value = (await listStoredValues()).data || []
+  } catch {
+    foodCards.value = []
   }
 }
 async function loadReconciliation() {
@@ -552,14 +673,27 @@ async function openMembers(s: AssetSubject) {
   memberForm.user_id = 0
   memberForm.role = 'viewer'
   memberDialog.value = true
-  await loadMembers(s.id)
+  await Promise.all([loadMembers(s.id), loadMemberUsers()])
+}
+async function loadMemberUsers() {
+  try {
+    const res = await listUsers({ page: 1, page_size: 200 })
+    memberUsers.value = res.data?.data || []
+  } catch {
+    memberUsers.value = []
+  }
+}
+function memberLabel(m: AssetSubjectMember) {
+  const name = m.username || ''
+  const nick = m.nickname && m.nickname !== m.username ? `（${m.nickname}）` : ''
+  return name ? `#${m.user_id} ${name}${nick}` : `#${m.user_id}`
 }
 async function loadMembers(subjectID: number) {
   try { members.value = (await listAssetSubjectMembers(subjectID)).data || [] } catch (e: any) { NKMessage.error(e.message) }
 }
 async function saveMember() {
   if (!memberSubject.value) return
-  if (!memberForm.user_id) { NKMessage.warning('请输入用户 ID'); return }
+  if (!memberForm.user_id) { NKMessage.warning('请选择用户'); return }
   try {
     await addAssetSubjectMember(memberSubject.value.id, { ...memberForm })
     await loadMembers(memberSubject.value.id)
@@ -615,19 +749,78 @@ async function removeAccount(a: AssetAccount) {
   try { await deleteAssetAccount(a.id); await loadAll() } catch (e: any) { NKMessage.error(e.message) }
 }
 
-function openItem(i?: AssetItem) {
-  Object.assign(itemForm, i ? { ...i } : { id: 0, name: '', item_type: 'stored_value', vendor: '', amount: 0, balance: 0, cycle: 'monthly', next_renew_at: '', note: '' })
+function openItem(i?: AssetItem, kind: 'stored_value' | 'renewal' | 'fixed' = 'stored_value') {
+  Object.assign(itemForm, i ? {
+    ...i,
+    food_card_id: i.food_card_id ?? null,
+    funding_type: i.funding_type || '',
+    funding_id: i.funding_id ?? null,
+    next_renew_at: i.next_renew_at ? String(i.next_renew_at).slice(0, 10) : '',
+    expire_at: i.expire_at ? String(i.expire_at).slice(0, 10) : '',
+    include_in_assets: i.include_in_assets !== false,
+  } : {
+    id: 0, name: '', item_type: kind, category_id: null, currency: 'CNY', food_card_id: null,
+    funding_type: '', funding_id: null, vendor: '', amount: 0, balance: 0,
+    cycle: kind === 'renewal' ? 'monthly' : '', next_renew_at: '', expire_at: '',
+    include_in_assets: kind !== 'renewal', note: '',
+  })
   itemDialog.value = true
 }
+function onFoodCardChange(cardID?: number | null) {
+  if (!cardID) return
+  const card = foodCards.value.find((c) => c.id === cardID)
+  if (!card) return
+  itemForm.name = card.card_name
+  itemForm.vendor = card.merchant_name || ''
+  itemForm.currency = card.currency || 'CNY'
+  itemForm.amount = card.principal ?? 0
+  itemForm.balance = card.balance ?? 0
+}
 async function saveItem() {
+  const needsFunding = itemForm.item_type === 'renewal' || (itemForm.item_type === 'stored_value' && !itemForm.food_card_id)
+  if (needsFunding && (!itemForm.funding_type || !itemForm.funding_id)) {
+    NKMessage.warning('请选择付款来源')
+    return
+  }
+  if (itemForm.item_type === 'renewal' && !itemForm.cycle) {
+    NKMessage.warning('请选择续费周期')
+    return
+  }
   saving.value = true
   try {
-    if (itemForm.id) await updateAssetItem(itemForm.id, itemForm)
-    else await createAssetItem(itemForm)
+    const payload: any = { ...itemForm }
+    payload.cycle = itemForm.item_type === 'renewal' ? itemForm.cycle : ''
+    payload.next_renew_at = itemForm.item_type === 'renewal' ? itemForm.next_renew_at : ''
+    payload.include_in_assets = itemForm.item_type === 'renewal' ? false : !!itemForm.include_in_assets
+    if (itemForm.item_type === 'fixed') {
+      payload.funding_type = ''
+      payload.funding_id = null
+    }
+    if (itemForm.food_card_id) {
+      payload.item_type = 'stored_value'
+      delete payload.balance
+    }
+    if (itemForm.id) await updateAssetItem(itemForm.id, payload)
+    else await createAssetItem(payload)
     itemDialog.value = false
     await loadAll()
     NKMessage.success('已保存')
   } catch (e: any) { NKMessage.error(e.message) } finally { saving.value = false }
+}
+function openItemTxn(i: AssetItem) {
+  itemTxnTarget.value = i
+  Object.assign(itemTxnForm, { txn_type: 'recharge', amount: 0, note: '' })
+  itemTxnDialog.value = true
+}
+async function saveItemTxn() {
+  if (!itemTxnTarget.value) return
+  if (!itemTxnForm.amount) { NKMessage.warning('请输入金额'); return }
+  try {
+    await createAssetItemStoredValueTxn(itemTxnTarget.value.id, { ...itemTxnForm })
+    itemTxnDialog.value = false
+    await loadAll()
+    NKMessage.success('已提交')
+  } catch (e: any) { NKMessage.error(e.message) }
 }
 async function removeItem(i: AssetItem) {
   if (!confirm(`删除条目 ${i.name}？`)) return
@@ -686,7 +879,14 @@ async function selectPlan(p: RetirementPlan) {
 }
 async function removePlan(p: RetirementPlan) {
   if (!confirm(`删除方案 ${p.name}？`)) return
-  try { await deleteRetirementPlan(p.id); plans.value = plans.value.filter((x) => x.id !== p.id); if (sim.value?.plan_id === p.id) sim.value = null } catch (e: any) { NKMessage.error(e.message) }
+  try {
+    await deleteRetirementPlan(p.id)
+    plans.value = plans.value.filter((x) => x.id !== p.id)
+    if (sim.value?.plan_id === p.id) {
+      sim.value = null
+      if (plans.value.length) void selectPlan(plans.value[0])
+    }
+  } catch (e: any) { NKMessage.error(e.message) }
 }
 
 async function snapshot() {
@@ -756,6 +956,29 @@ function trendHeight(value: number) {
 function liquidityLabel(v: string) { return ({ liquid: '流动性', short_term: '短期活钱', long_term: '长线投资', fixed: '固定资产', liability: '负债' } as Record<string, string>)[v] || v }
 function accountTypeLabel(v: string) { return ({ bank_card: '银行卡', credit_card: '信用卡', cash: '现金', investment: '投资', stored_value: '储值', other: '其他', expense: '费用科目', revenue: '收入科目' } as Record<string, string>)[v] || v }
 function itemTypeLabel(v: string) { return ({ stored_value: '储值', renewal: '续费', fixed: '固定资产' } as Record<string, string>)[v] || v }
+function fundingLabel(i: AssetItem) {
+  if (!i.funding_type || !i.funding_id) return ''
+  if (i.funding_type === 'account') {
+    const a = accounts.value.find((x) => x.id === i.funding_id)
+    return a ? `${accountTypeLabel(a.account_type)} · ${a.name}` : `账户 #${i.funding_id}`
+  }
+  if (i.funding_type === 'asset_item') {
+    const item = items.value.find((x) => x.id === i.funding_id)
+    return item ? `资产储值 · ${item.name}` : `资产储值 #${i.funding_id}`
+  }
+  if (i.funding_type === 'food_card') {
+    const card = foodCards.value.find((x) => x.id === i.funding_id)
+    return card ? `美食储值 · ${card.card_name}` : `美食储值 #${i.funding_id}`
+  }
+  return ''
+}
+function foodCardSummary(i: AssetItem) {
+  if (!i.food_card_id) return ''
+  const card = foodCards.value.find((c) => c.id === i.food_card_id)
+  if (!card) return ''
+  return `本金 ${card.principal} · 赠金 ${card.bonus} · 初始 ${card.principal + card.bonus}`
+}
+function cycleLabel(v: string) { return ({ monthly: '每月', quarterly: '每季', yearly: '每年', once: '一次' } as Record<string, string>)[v] || v }
 function entryLabel(v: string) { return ({ income: '收入', expense: '支出', transfer: '转账', revalue: '调整', fee: '费用', interest: '利息' } as Record<string, string>)[v] || v }
 function categoryName(id?: number | null) { return categories.value.find((c) => c.id === id)?.name || '-' }
 
@@ -766,7 +989,7 @@ provide('assetTabState', reactive({
   ledgerCategoryID, accountKeyword, itemKeyword, bill, trend, plans, sim, journals, journalTotal, trash,
   reconciliation, liquidityDonut, accountStack, retirePoints, categoryOptions,
   money, dateOnly, dateTime, liquidityColor, liquidityLabel, accountTypeLabel, itemTypeLabel,
-  entryLabel, categoryName, barWidth, trendHeight,
+  entryLabel, categoryName, barWidth, trendHeight, cycleLabel, fundingLabel, openItemTxn, foodCardSummary,
   loadAll, loadAccounts, loadItems, loadLedger, loadBill, loadTrend, loadJournals, loadTrash,
   exportLedger, exportTrendChart, exportRetirementChart, drillCategory, clearLedgerCategory,
   openAccount, removeAccount, openItem, removeItem, openLedger, removeLedger,
@@ -787,15 +1010,17 @@ provide('assetTabState', reactive({
 .asset-stat__label { color: $nk-color-neutral-500; font-size: $nk-font-size-sm; }
 .asset-stat__value { margin-top: 6px; font-size: 24px; font-weight: $nk-font-weight-bold; color: $nk-color-neutral-900; }
 .asset-stat__value--primary { color: $nk-color-primary-600; }
-.asset-stat__value--danger, .asset-danger { color: #cf1322; }
+.asset-stat__value--danger, .asset-danger { color: $nk-color-error; }
 .asset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.asset-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.asset-grid--overview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .asset-card { padding: 14px; }
 .asset-card--wide { grid-column: 1 / -1; }
 .asset-card__title { margin-bottom: 12px; font-weight: $nk-font-weight-semibold; color: $nk-color-neutral-800; }
 .asset-card__title--row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .asset-donut-wrap { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
 .asset-donut { width: 132px; height: 132px; border-radius: 50%; position: relative; flex-shrink: 0; }
-.asset-donut__hole { position: absolute; inset: 22px; border-radius: 50%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.asset-donut__hole { position: absolute; inset: 22px; border-radius: 50%; background: $nk-color-neutral-0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .asset-donut__hole span { color: $nk-color-neutral-500; font-size: 11px; }
 .asset-donut__hole strong { font-size: 16px; }
 .asset-donut__legend { flex: 1; min-width: 150px; display: flex; flex-direction: column; gap: 6px; }
@@ -810,11 +1035,12 @@ provide('assetTabState', reactive({
 .asset-bar-row__value { text-align: right; }
 .asset-bar { height: 8px; border-radius: 999px; background: $nk-color-neutral-100; overflow: hidden; }
 .asset-bar span { display: block; height: 100%; border-radius: 999px; background: $nk-color-primary-500; }
+.asset-bar span.asset-bar__danger { background: $nk-color-error; }
 .asset-currency-row, .asset-list-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed $nk-color-neutral-100; font-size: $nk-font-size-sm; }
 .asset-list-row--click { cursor: pointer; border-radius: 6px; padding-left: 6px; padding-right: 6px; }
 .asset-list-row--click:hover { background: $nk-color-neutral-50; }
 .asset-link { color: $nk-color-primary-600; cursor: pointer; margin-left: 6px; text-decoration: underline; }
-.asset-warn { margin-top: 8px; color: #d46b08; font-size: $nk-font-size-sm; }
+.asset-warn { margin-top: 8px; color: $nk-color-warning; font-size: $nk-font-size-sm; }
 .asset-trend { display: flex; align-items: flex-end; gap: 6px; height: 140px; padding-top: 8px; }
 .asset-trend__item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
 .asset-trend__bars { display: flex; align-items: flex-end; gap: 2px; width: 100%; height: 110px; }
@@ -850,16 +1076,20 @@ provide('assetTabState', reactive({
 .asset-inline-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; min-height: 38px; }
 .asset-attachments { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px dashed $nk-color-neutral-200; border-radius: 8px; }
 .asset-attachment { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: $nk-color-neutral-700; }
-.asset-bar__danger { background: #cf1322; }
+.asset-inline { display: flex; align-items: center; gap: 8px; font-size: $nk-font-size-sm; color: $nk-color-neutral-600; }
+.asset-bar__danger { background: $nk-color-error; }
 .asset-check { display: flex; align-items: center; gap: 8px; min-height: 38px; font-size: $nk-font-size-sm; color: $nk-color-neutral-600; cursor: pointer; }
 .asset-plan { display: flex; justify-content: space-between; gap: 8px; padding: 10px; border: 1px solid $nk-color-neutral-100; border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
 .asset-plan--active { border-color: $nk-color-primary-500; background: rgba(22, 119, 255, 0.04); }
 .asset-plan__right { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .asset-retire { display: flex; flex-direction: column; gap: 8px; }
 .asset-svg { width: 100%; height: 180px; background: $nk-color-neutral-50; border-radius: 8px; }
+@media (max-width: 1100px) {
+  .asset-grid--3, .asset-grid--overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 900px) {
   .asset-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .asset-grid, .asset-bill-grid { grid-template-columns: 1fr; }
+  .asset-grid, .asset-grid--3, .asset-grid--overview, .asset-bill-grid { grid-template-columns: 1fr; }
   .asset-form, .asset-form--triple { grid-template-columns: 1fr; }
 }
 @media (max-width: 480px) {

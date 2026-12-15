@@ -440,7 +440,7 @@ async function openLogDialog(task: Task) {
 
 <style lang="scss" scoped>
 .schedule {
-  max-width: 1400px;
+  width: 100%;
 
   &__header {
     display: flex;

@@ -39,9 +39,10 @@
               <NkTag v-if="statusMap[acc.id] === 'valid'" type="success" size="xs">有效</NkTag>
               <NkTag v-else-if="statusMap[acc.id] === 'expired'" type="warning" size="xs">已过期</NkTag>
               <NkTag v-else-if="statusMap[acc.id] === 'error'" type="danger" size="xs">异常</NkTag>
+              <NkTag v-else-if="statusMap[acc.id] === 'unverified'" type="info" size="xs">待验证</NkTag>
               <NkTag v-else size="xs" variant="outline">未登录</NkTag>
             </td>
-            <td class="l3-table__time">{{ expiresMap[acc.id] || '-' }}</td>
+            <td class="l3-table__time">{{ formatExpires(expiresMap[acc.id]) }}</td>
             <td class="l3-table__time">{{ formatDate(acc.created_at) }}</td>
             <td>
               <div class="l3-table__actions">
@@ -158,7 +159,7 @@
         </div>
         <div class="l3-status__row">
           <span class="l3-status__label">过期时间</span>
-          <span>{{ currentStatus.session_expires_in || '-' }}</span>
+          <span>{{ formatExpires(currentStatus.session_expires_in) }}</span>
         </div>
         <div class="l3-status__row">
           <span class="l3-status__label">自动登录</span>
@@ -335,8 +336,11 @@ async function loadAccounts() {
 
     for (const acc of accounts.value) {
       getAccountStatus(acc.id).then(s => {
-        statusMap.value[acc.id] = s.data.session_valid ? 'valid' : 'expired'
-        expiresMap.value[acc.id] = s.data.session_expires_in
+        const expires = s.data.session_expires_in || ''
+        statusMap.value[acc.id] = s.data.session_valid
+          ? 'valid'
+          : expires.startsWith('-') ? 'expired' : 'unverified'
+        expiresMap.value[acc.id] = expires
       }).catch(() => {
         statusMap.value[acc.id] = 'error'
       })
@@ -562,6 +566,24 @@ function formatDate(dateStr?: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+function formatExpires(value?: string): string {
+  if (!value) return '-'
+  const m = value.trim().match(/^(-?)(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?$/)
+  if (!m) return value
+  const negative = m[1] === '-'
+  const total = Number(m[2] || 0) * 3600 + Number(m[3] || 0) * 60 + Number(m[4] || 0)
+  if (!isFinite(total)) return value
+  const days = Math.floor(total / 86400)
+  const hours = Math.floor((total % 86400) / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const parts: string[] = []
+  if (days > 0) parts.push(`${days} 天`)
+  if (hours > 0) parts.push(`${hours} 小时`)
+  if (days === 0 && minutes > 0) parts.push(`${minutes} 分钟`)
+  if (!parts.length) parts.push(`${Math.round(total)} 秒`)
+  return `${negative ? '已过期' : '剩余'} ${parts.join(' ')}`
+}
+
 function logDuration(log: SchedulerTaskLog): string {
   if (log.duration_ms) return `${log.duration_ms}ms`
   const end = log.ended_at || log.finished_at
@@ -579,7 +601,7 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .l3-page {
-  max-width: 1200px;
+  width: 100%;
 
   &__header {
     margin-bottom: $nk-spacing-lg;

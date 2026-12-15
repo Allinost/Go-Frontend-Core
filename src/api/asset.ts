@@ -155,6 +155,10 @@ export function updateAssetItem(id: number, data: Partial<UpsertItemPayload>): P
   return putResponse(`/zzz-asset/items/${id}`, data)
 }
 
+export function createAssetItemStoredValueTxn(id: number, data: { txn_type: string; amount: number; note?: string }): Promise<ApiResponse<AssetItem>> {
+  return postResponse(`/zzz-asset/items/${id}/stored-value-txn`, data)
+}
+
 export function deleteAssetItem(id: number): Promise<ApiResponse<void>> {
   return deleteResponse(`/zzz-asset/items/${id}`)
 }

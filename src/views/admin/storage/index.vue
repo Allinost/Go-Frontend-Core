@@ -1293,7 +1293,7 @@ function onFileSelection(rows: RustFSFile[]) {
 
 <style lang="scss" scoped>
 .storage-mgmt {
-  max-width: 1200px;
+  width: 100%;
 
   &__title {
     font-size: $nk-font-size-xl;

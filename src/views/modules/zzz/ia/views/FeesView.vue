@@ -42,12 +42,12 @@
       </thead>
       <tbody>
         <tr v-for="f in fees" :key="f.id">
-          <td>{{ f.account_id }}</td>
+          <td>{{ accountLabel(f.account_id) }}</td>
           <td>{{ f.fee_type }}</td>
           <td class="text-right"><PnLBadge :value="-Math.abs(f.amount)" type="amount" /></td>
           <td>{{ f.currency || '-' }}</td>
           <td>{{ f.period || '-' }}</td>
-          <td>{{ f.charge_date || '-' }}</td>
+          <td>{{ f.charge_date ? formatDate(f.charge_date) : '-' }}</td>
           <td>{{ f.remark || '-' }}</td>
           <td><NkButton size="xs" type="danger" @click="handleDelete(f)">删除</NkButton></td>
         </tr>
@@ -101,7 +101,7 @@
 
 <script setup lang="ts">
 import { computed, ref, reactive, onMounted } from 'vue'
-import { listFees, createFee, deleteFee } from '@/api/ia'
+import { listFees, createFee, deleteFee, listAccounts } from '@/api/ia'
 import type { FeeRecord, CreateFeeReq } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
 import AccountSelector from '../common/AccountSelector.vue'
@@ -113,6 +113,26 @@ withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const loading = ref(false)
 const saving = ref(false)
 const fees = ref<FeeRecord[]>([])
+const accountNames = ref<Record<string, string>>({})
+function accountLabel(id: string) {
+  return accountNames.value[id] || (id ? id.slice(0, 8) : '-')
+}
+function formatDate(s?: string) {
+  if (!s) return '-'
+  const d = new Date(s)
+  if (isNaN(d.getTime())) return s.slice(0, 10)
+  return d.toLocaleDateString('zh-CN')
+}
+async function loadAccounts() {
+  try {
+    const res = await listAccounts({ page: 1, page_size: 200 })
+    const map: Record<string, string> = {}
+    for (const a of res.data?.items || []) map[a.id] = a.name
+    accountNames.value = map
+  } catch (e) {
+    accountNames.value = {}
+  }
+}
 
 const feeStats = computed(() => {
   const total = fees.value.reduce((sum, item) => sum + Math.abs(Number(item.amount) || 0), 0)
@@ -197,7 +217,10 @@ async function handleDelete(f: FeeRecord) {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  loadAccounts()
+  load()
+})
 </script>
 
 <style lang="scss" scoped>
