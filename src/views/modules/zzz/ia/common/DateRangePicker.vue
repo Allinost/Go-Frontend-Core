@@ -77,4 +77,26 @@ function emitRange() {
     color: $nk-color-neutral-400;
   }
 }
+
+@media (max-width: 640px) {
+  .ia-date-range {
+    flex-wrap: wrap;
+    width: 100%;
+
+    &__quick {
+      flex: 1 1 100%;
+      width: 100%;
+    }
+
+    &__input {
+      flex: 1 1 calc(50% - 16px);
+      width: auto;
+      min-width: 0;
+    }
+
+    &__sep {
+      display: none;
+    }
+  }
+}
 </style>

@@ -1,6 +1,6 @@
 <template>
   <div class="ia-tasks">
-    <div class="ia-tasks__header">
+    <div v-if="!embedded" class="ia-tasks__header">
       <h2 class="ia-tasks__title">手动任务</h2>
     </div>
     <div class="ia-tasks__grid">
@@ -20,6 +20,8 @@
 import { reactive, ref } from 'vue'
 import { runAccrue, runCheckAlerts, runCheckRisk, runMaturityCheck, runRefreshFx, runSnapshot, refreshQuotes } from '@/api/ia'
 import { NKMessage } from '@nkui/vue'
+
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
 const loadingKey = ref('')
 const results = reactive<Record<string, any>>({})

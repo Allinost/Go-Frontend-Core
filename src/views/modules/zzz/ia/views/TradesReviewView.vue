@@ -1,9 +1,9 @@
 <template>
   <div class="ia-trades-review">
-    <div class="ia-trades-review__header">
-      <h2 class="ia-trades-review__title">交易复盘</h2>
+    <div class="ia-trades-review__header" :class="{ 'ia-trades-review__header--embedded': embedded }">
+      <h2 v-if="!embedded" class="ia-trades-review__title">交易复盘</h2>
       <div class="ia-trades-review__filters">
-        <AccountSelector v-model="accountId" @change="load" />
+        <AccountSelector v-model="accountId" class="ia-trades-review__account" @change="load" />
       </div>
     </div>
     <NkLoading v-if="loading" />
@@ -74,6 +74,8 @@ import type { TradesReviewResp } from '@/types/ia'
 import AccountSelector from '../common/AccountSelector.vue'
 import PnLBadge from '../common/PnLBadge.vue'
 
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
 const loading = ref(false)
 const review = ref<TradesReviewResp | null>(null)
 const accountId = ref('')
@@ -107,6 +109,10 @@ onMounted(load)
     justify-content: space-between;
     align-items: center;
     margin-bottom: $nk-spacing-lg;
+
+    &--embedded {
+      justify-content: flex-end;
+    }
   }
   &__title {
     font-size: $nk-font-size-xl;
@@ -117,6 +123,7 @@ onMounted(load)
     display: flex;
     gap: $nk-spacing-sm;
   }
+  &__account { width: 160px; }
   &__stats {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -152,4 +159,8 @@ onMounted(load)
 }
 .ia-positive { color: $nk-color-success; }
 .ia-negative { color: $nk-color-error; }
+
+@media (max-width: 640px) {
+  .ia-trades-review__account { width: 100%; }
+}
 </style>

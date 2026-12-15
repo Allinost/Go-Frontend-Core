@@ -1,6 +1,6 @@
 <template>
   <div class="ia-screen">
-    <div class="ia-screen__header">
+    <div v-if="!embedded" class="ia-screen__header">
       <h2 class="ia-screen__title">个股筛选</h2>
     </div>
     <NkTabs v-model="activeTab" :items="tabs" />
@@ -110,6 +110,8 @@ import { ref, computed, onMounted } from 'vue'
 import { listDynamicPotential, listQualityStocks } from '@/api/ia'
 import type { ScreenItem, DynamicPotentialResp, QualityStockResp } from '@/types/ia'
 import PnLBadge from '../common/PnLBadge.vue'
+
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
 const loading = ref(false)
 const activeTab = ref('potential')

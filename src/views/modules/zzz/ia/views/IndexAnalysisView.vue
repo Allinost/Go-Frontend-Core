@@ -1,10 +1,10 @@
 <template>
   <div class="ia-index">
-    <div class="ia-index__header">
-      <h2 class="ia-index__title">指数分析</h2>
+    <div class="ia-index__header" :class="{ 'ia-index__header--embedded': embedded }">
+      <h2 v-if="!embedded" class="ia-index__title">指数分析</h2>
       <div class="ia-index__filters">
-        <NkSelect v-model="selectedIndexes" :options="indexOptions" multiple placeholder="选择指数" />
-        <NkSelect v-model="years" :options="yearOptions" @change="load" />
+        <NkSelect v-model="selectedIndexes" :options="indexOptions" multiple placeholder="选择指数" class="ia-index__select" />
+        <NkSelect v-model="years" :options="yearOptions" class="ia-index__select ia-index__select--year" @change="load" />
         <NkButton @click="load">刷新</NkButton>
       </div>
     </div>
@@ -67,6 +67,8 @@ import { getIndexAnalysis } from '@/api/ia'
 import type { IndexAnalysisResp } from '@/types/ia'
 import PnLBadge from '../common/PnLBadge.vue'
 
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
 const loading = ref(false)
 const data = ref<IndexAnalysisResp | null>(null)
 const selectedIndexes = ref(['NASDAQ100', 'NASDAQ', 'SP500', 'STAR50', 'CSI300'])
@@ -119,6 +121,10 @@ onMounted(load)
     margin-bottom: $nk-spacing-lg;
     flex-wrap: wrap;
     gap: $nk-spacing-sm;
+
+    &--embedded {
+      justify-content: flex-end;
+    }
   }
   &__title {
     font-size: $nk-font-size-xl;
@@ -127,9 +133,12 @@ onMounted(load)
   }
   &__filters {
     display: flex;
+    flex-wrap: wrap;
     gap: $nk-spacing-sm;
     align-items: center;
   }
+  &__select { width: 220px; }
+  &__select--year { width: 110px; }
   &__grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -178,4 +187,9 @@ onMounted(load)
 .ia-ma--up { color: $nk-color-success; }
 .ia-ma--down { color: $nk-color-error; }
 .ia-negative { color: $nk-color-error; }
+
+@media (max-width: 640px) {
+  .ia-index__select { flex: 1 1 100%; width: 100%; }
+  .ia-index__select--year { flex: 1 1 100%; width: 100%; }
+}
 </style>

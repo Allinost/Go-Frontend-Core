@@ -1,9 +1,9 @@
 <template>
   <div class="ia-returns">
-    <div class="ia-returns__header">
-      <h2 class="ia-returns__title">收益率</h2>
+    <div class="ia-returns__header" :class="{ 'ia-returns__header--embedded': embedded }">
+      <h2 v-if="!embedded" class="ia-returns__title">收益率</h2>
       <div class="ia-returns__filters">
-        <AccountSelector v-model="accountId" @change="load" />
+        <AccountSelector v-model="accountId" class="ia-returns__account" @change="load" />
         <DateRangePicker @change="handleRangeChange" />
       </div>
     </div>
@@ -49,6 +49,8 @@ import type { ReturnsResp } from '@/types/ia'
 import AccountSelector from '../common/AccountSelector.vue'
 import DateRangePicker from '../common/DateRangePicker.vue'
 
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
 const loading = ref(false)
 const returns = ref<ReturnsResp | null>(null)
 const accountId = ref('')
@@ -89,6 +91,10 @@ onMounted(load)
     margin-bottom: $nk-spacing-lg;
     flex-wrap: wrap;
     gap: $nk-spacing-sm;
+
+    &--embedded {
+      justify-content: flex-end;
+    }
   }
   &__title {
     font-size: $nk-font-size-xl;
@@ -100,6 +106,7 @@ onMounted(load)
     gap: $nk-spacing-sm;
     align-items: center;
   }
+  &__account { width: 160px; }
   &__cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -124,4 +131,8 @@ onMounted(load)
 }
 .ia-positive { color: $nk-color-success; }
 .ia-negative { color: $nk-color-error; }
+
+@media (max-width: 640px) {
+  .ia-returns__account { width: 100%; }
+}
 </style>

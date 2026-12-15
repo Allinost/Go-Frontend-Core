@@ -8,7 +8,27 @@
       </div>
     </div>
     <NkLoading v-if="loading" />
-    <table v-else class="ia-positions__table">
+    <template v-else>
+      <div class="ia-positions__stats">
+        <div class="ia-positions__stat">
+          <span>持仓标的</span>
+          <strong>{{ positions.length }}</strong>
+        </div>
+        <div class="ia-positions__stat">
+          <span>持仓市值</span>
+          <strong>{{ formatMoney(summary.marketValue) }}</strong>
+        </div>
+        <div class="ia-positions__stat">
+          <span>浮动盈亏</span>
+          <strong :class="summary.pnl >= 0 ? 'ia-positions__up' : 'ia-positions__down'">{{ formatMoney(summary.pnl) }}</strong>
+          <em>{{ formatPct(summary.pnlRatio) }}</em>
+        </div>
+        <div class="ia-positions__stat">
+          <span>盈利 / 亏损</span>
+          <strong><span class="ia-positions__up">{{ summary.winners }}</span> / <span class="ia-positions__down">{{ summary.losers }}</span></strong>
+        </div>
+      </div>
+    <table class="ia-positions__table">
         <thead>
           <tr>
             <th>标的名称</th>
@@ -43,7 +63,8 @@
           </tr>
         </tbody>
       </table>
-      <NkEmpty v-if="!loading && positions.length === 0" description="暂无持仓数据" />
+      <NkEmpty v-if="positions.length === 0" description="暂无持仓数据" />
+    </template>
 
     <NkDialog v-model:visible="targetDialogVisible" title="设置追踪目标" width="420px" :loading="targetSaving" confirm-text="保存" @confirm="saveTarget">
       <div class="ia-positions__form">
@@ -78,7 +99,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { listPositions, setPositionTarget, updatePositionValuation } from '@/api/ia'
 import type { Position } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
@@ -87,6 +108,20 @@ import PnLBadge from '../common/PnLBadge.vue'
 
 const loading = ref(false)
 const positions = ref<Position[]>([])
+
+const summary = computed(() => {
+  const marketValue = positions.value.reduce((sum, item) => sum + (Number(item.market_value) || 0), 0)
+  const pnl = positions.value.reduce((sum, item) => sum + (Number(item.unrealized_pnl) || 0), 0)
+  const cost = positions.value.reduce((sum, item) => sum + (Number(item.cost_amount) || 0), 0)
+  return {
+    marketValue,
+    pnl,
+    pnlRatio: cost > 0 ? pnl / cost : 0,
+    winners: positions.value.filter((item) => (Number(item.unrealized_pnl) || 0) > 0).length,
+    losers: positions.value.filter((item) => (Number(item.unrealized_pnl) || 0) < 0).length,
+  }
+})
+
 const accountId = ref('')
 const statusFilter = ref('holding')
 
@@ -126,6 +161,14 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+function formatMoney(value: number) {
+  return Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+function formatPct(value: number) {
+  return `${value >= 0 ? '+' : ''}${(value * 100).toFixed(2)}%`
 }
 
 function openTargetDialog(pos: Position) {
@@ -210,6 +253,39 @@ onMounted(load)
     display: flex;
     gap: $nk-spacing-sm;
   }
+  &__stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: $nk-spacing-md;
+    margin-bottom: $nk-spacing-lg;
+  }
+  &__stat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px 16px;
+    border: 1px solid $nk-color-neutral-200;
+    border-radius: $nk-radius-lg;
+    background: $nk-color-neutral-0;
+
+    span {
+      font-size: $nk-font-size-sm;
+      color: $nk-color-neutral-500;
+    }
+
+    strong {
+      font-size: $nk-font-size-xl;
+      color: $nk-color-neutral-900;
+    }
+
+    em {
+      font-style: normal;
+      font-size: $nk-font-size-sm;
+      color: $nk-color-neutral-500;
+    }
+  }
+  &__up { color: $nk-color-success; }
+  &__down { color: $nk-color-error; }
   &__table {
     width: 100%;
     border-collapse: collapse;

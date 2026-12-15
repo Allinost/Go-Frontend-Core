@@ -1,7 +1,7 @@
 <template>
   <div class="ia-fees">
-    <div class="ia-fees__header">
-      <h2 class="ia-fees__title">独立费用</h2>
+    <div class="ia-fees__header" :class="{ 'ia-fees__header--embedded': embedded }">
+      <h2 v-if="!embedded" class="ia-fees__title">独立费用</h2>
       <NkButton type="primary" @click="openCreate">记录费用</NkButton>
     </div>
     <div class="ia-fees__filters">
@@ -92,6 +92,8 @@ import AccountSelector from '../common/AccountSelector.vue'
 import AssetSearch from '../common/AssetSearch.vue'
 import PnLBadge from '../common/PnLBadge.vue'
 
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
 const loading = ref(false)
 const saving = ref(false)
 const fees = ref<FeeRecord[]>([])
@@ -169,7 +171,7 @@ onMounted(load)
 
 <style lang="scss" scoped>
 .ia-fees {
-  &__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: $nk-spacing-lg; }
+  &__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: $nk-spacing-lg; &--embedded { justify-content: flex-end; } }
   &__title { font-size: $nk-font-size-xl; font-weight: $nk-font-weight-semibold; color: $nk-color-neutral-900; }
   &__filters { display: flex; gap: $nk-spacing-sm; margin-bottom: $nk-spacing-lg; }
   &__table {

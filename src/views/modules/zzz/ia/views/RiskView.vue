@@ -1,9 +1,9 @@
 <template>
   <div class="ia-risk">
-    <div class="ia-risk__header">
-      <h2 class="ia-risk__title">风险指标</h2>
+    <div class="ia-risk__header" :class="{ 'ia-risk__header--embedded': embedded }">
+      <h2 v-if="!embedded" class="ia-risk__title">风险指标</h2>
       <div class="ia-risk__filters">
-        <AccountSelector v-model="accountId" @change="load" />
+        <AccountSelector v-model="accountId" class="ia-risk__account" @change="load" />
       </div>
     </div>
     <NkLoading v-if="loading" />
@@ -13,7 +13,7 @@
             <template #header>最大回撤</template>
             <div class="ia-risk__metric">
               <span class="ia-risk__metric-value ia-risk__metric-value--error">{{ (risk.max_drawdown * 100).toFixed(2) }}%</span>
-              <span class="ia-risk__metric-detail">{{ risk.mdd_peak_date }} → {{ risk.mdd_trough_date }}</span>
+              <span class="ia-risk__metric-detail">{{ dateOnly(risk.mdd_peak_date) }} → {{ dateOnly(risk.mdd_trough_date) }}</span>
             </div>
           </NkCard>
           <NkCard>
@@ -47,6 +47,9 @@
                 <td class="text-right">{{ (c.weight * 100).toFixed(2) }}%</td>
                 <td><NkTag :type="c.breach ? 'danger' : 'success'">{{ c.breach ? '超限' : '正常' }}</NkTag></td>
               </tr>
+              <tr v-if="!risk.concentration?.length">
+                <td colspan="3" class="ia-risk__empty">暂无持仓分布数据</td>
+              </tr>
             </tbody>
           </table>
         </NkCard>
@@ -60,9 +63,15 @@ import { getRiskMetrics } from '@/api/ia'
 import type { RiskMetricsResp } from '@/types/ia'
 import AccountSelector from '../common/AccountSelector.vue'
 
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
 const loading = ref(false)
 const risk = ref<RiskMetricsResp | null>(null)
 const accountId = ref('')
+
+function dateOnly(value?: string) {
+  return value ? String(value).slice(0, 10) : '-'
+}
 
 async function load() {
   loading.value = true
@@ -88,12 +97,17 @@ onMounted(load)
     justify-content: space-between;
     align-items: center;
     margin-bottom: $nk-spacing-lg;
+
+    &--embedded {
+      justify-content: flex-end;
+    }
   }
   &__title {
     font-size: $nk-font-size-xl;
     font-weight: $nk-font-weight-semibold;
     color: $nk-color-neutral-900;
   }
+  &__account { width: 160px; }
   &__cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -137,5 +151,14 @@ onMounted(load)
     }
     .text-right { text-align: right; }
   }
+  &__empty {
+    text-align: center;
+    color: $nk-color-neutral-400;
+    padding: $nk-spacing-lg;
+  }
+}
+
+@media (max-width: 640px) {
+  .ia-risk__account { width: 100%; }
 }
 </style>

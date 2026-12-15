@@ -1,7 +1,7 @@
 <template>
   <div class="ia-cash">
-    <div class="ia-cash__header">
-      <h2 class="ia-cash__title">资金流水</h2>
+    <div class="ia-cash__header" :class="{ 'ia-cash__header--embedded': embedded }">
+      <h2 v-if="!embedded" class="ia-cash__title">资金流水</h2>
       <NkButton type="primary" @click="openCreate">记录流水</NkButton>
     </div>
     <div class="ia-cash__filters">
@@ -86,6 +86,8 @@ import type { CashFlow, CreateCashFlowReq } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
 import AccountSelector from '../common/AccountSelector.vue'
 import PnLBadge from '../common/PnLBadge.vue'
+
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
 const loading = ref(false)
 const saving = ref(false)
@@ -177,7 +179,7 @@ onMounted(load)
 
 <style lang="scss" scoped>
 .ia-cash {
-  &__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: $nk-spacing-lg; }
+  &__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: $nk-spacing-lg; &--embedded { justify-content: flex-end; } }
   &__title { font-size: $nk-font-size-xl; font-weight: $nk-font-weight-semibold; color: $nk-color-neutral-900; }
   &__filters { display: flex; gap: $nk-spacing-sm; margin-bottom: $nk-spacing-lg; }
   &__table {

@@ -1,11 +1,11 @@
 <template>
   <div class="ia-fees-report">
-    <div class="ia-fees-report__header">
-      <h2 class="ia-fees-report__title">费用报告</h2>
+    <div class="ia-fees-report__header" :class="{ 'ia-fees-report__header--embedded': embedded }">
+      <h2 v-if="!embedded" class="ia-fees-report__title">费用报告</h2>
       <div class="ia-fees-report__filters">
-        <AccountSelector v-model="accountId" @change="load" />
-        <NkInput v-model="start" type="date" size="sm" />
-        <NkInput v-model="end" type="date" size="sm" />
+        <AccountSelector v-model="accountId" class="ia-fees-report__account" @change="load" />
+        <NkInput v-model="start" type="date" size="sm" class="ia-fees-report__date" />
+        <NkInput v-model="end" type="date" size="sm" class="ia-fees-report__date" />
         <NkButton size="sm" @click="load">刷新</NkButton>
       </div>
     </div>
@@ -60,6 +60,8 @@ import { getFeesReport } from '@/api/ia'
 import type { FeesReportResp } from '@/types/ia'
 import AccountSelector from '../common/AccountSelector.vue'
 
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
 const loading = ref(false)
 const data = ref<FeesReportResp | null>(null)
 const accountId = ref('')
@@ -92,9 +94,11 @@ onMounted(load)
 
 <style lang="scss" scoped>
 .ia-fees-report {
-  &__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: $nk-spacing-lg; }
+  &__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: $nk-spacing-lg; &--embedded { justify-content: flex-end; } }
   &__title { font-size: $nk-font-size-xl; font-weight: $nk-font-weight-semibold; color: $nk-color-neutral-900; }
-  &__filters { display: flex; gap: $nk-spacing-sm; }
+  &__filters { display: flex; flex-wrap: wrap; gap: $nk-spacing-sm; align-items: center; }
+  &__account { width: 160px; }
+  &__date { width: 130px; }
   &__cards { display: grid; grid-template-columns: 1fr 1fr;
   @include respond-to(sm) { grid-template-columns: 1fr; } gap: $nk-spacing-lg; margin-bottom: $nk-spacing-lg; }
   &__stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: $nk-spacing-md; }
@@ -109,5 +113,10 @@ onMounted(load)
     .text-right { text-align: right; }
   }
   &__empty { text-align: center; color: $nk-color-neutral-400; padding: $nk-spacing-lg; }
+}
+
+@media (max-width: 640px) {
+  .ia-fees-report__account { width: 100%; }
+  .ia-fees-report__date { flex: 1 1 calc(50% - 8px); width: auto; min-width: 0; }
 }
 </style>

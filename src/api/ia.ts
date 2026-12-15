@@ -231,6 +231,8 @@ export function deleteFee(id: number): Promise<ApiResponse<void>> {
 export function listFxRates(params?: {
   base_ccy?: string
   quote_ccy?: string
+  start?: string
+  end?: string
 }): Promise<ApiResponse<FxRate[]>> {
   return getResponse('/zzz-ia/fx-rates', params)
 }

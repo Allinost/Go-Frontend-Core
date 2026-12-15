@@ -1,6 +1,6 @@
 <template>
   <div class="ia-import">
-    <div class="ia-import__header">
+    <div v-if="!embedded" class="ia-import__header">
       <h2 class="ia-import__title">数据导入</h2>
     </div>
     <NkCard>
@@ -62,6 +62,8 @@ import { importTransactionsFile } from '@/api/ia'
 import type { ImportResult } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
 import AccountSelector from '../common/AccountSelector.vue'
+
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
 const accountId = ref('')
 const selectedFile = ref<File | null>(null)

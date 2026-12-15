@@ -42,6 +42,7 @@ export interface AccountSummary {
   dividend_income: number
   interest_income: number
   fee_total: number
+  tax_paid: number
   cash_balance: number
 }
 
