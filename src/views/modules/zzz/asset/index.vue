@@ -192,17 +192,16 @@
     </NkDialog>
 
     <!-- 储值条目充值/消费 -->
-    <NkDialog v-model:visible="itemTxnDialog" :title="`储值操作 · ${itemTxnTarget?.name || ''}`" :width="460">
+    <NkDialog v-model:visible="itemTxnDialog" :title="`储值操作 · ${itemTxnTarget?.name || ''}`" :width="480" :loading="saving" confirm-text="提交" @confirm="saveItemTxn">
       <div class="asset-form">
-        <NkSelect v-model="itemTxnForm.txn_type" :options="itemTxnOptions" />
-        <NkInput v-model.number="itemTxnForm.amount" type="number" placeholder="金额" />
-        <NkInput v-model="itemTxnForm.note" placeholder="备注" />
+        <NkSelect v-model="itemTxnForm.txn_type" :options="itemTxnOptions" label="操作类型" />
+        <NkInput v-model.number="itemTxnForm.amount" type="number" label="金额" placeholder="0" />
+        <NkInput v-model="itemTxnForm.note" label="备注" placeholder="可选" class="asset-field--full" />
       </div>
-      <div class="asset-muted" style="margin-top: 8px">
+      <div class="asset-muted" style="margin-top: 10px">
         <template v-if="itemTxnTarget?.food_card_id">该条目已关联美食储值卡，操作会同步到美食管理。</template>
         <template v-else>加油卡、运营商预付费等资产储值只更新资产余额。</template>
       </div>
-      <template #footer><NkButton size="sm" type="primary" @click="saveItemTxn">提交</NkButton></template>
     </NkDialog>
 
     <!-- 流水弹窗 -->
@@ -409,7 +408,7 @@ const foodCardOptions = computed(() => foodCards.value.map((c) => ({
   value: c.id,
 })))
 const fundingOptions = computed(() => [
-  ...accounts.value.map((a) => ({
+  ...accounts.value.filter((a) => a.account_type !== 'expense' && a.account_type !== 'revenue' && a.name !== '期初余额科目').map((a) => ({
     label: `${accountTypeLabel(a.account_type)} · ${a.name}`,
     value: `account:${a.id}`,
   })),
@@ -815,12 +814,13 @@ function openItemTxn(i: AssetItem) {
 async function saveItemTxn() {
   if (!itemTxnTarget.value) return
   if (!itemTxnForm.amount) { NKMessage.warning('请输入金额'); return }
+  saving.value = true
   try {
     await createAssetItemStoredValueTxn(itemTxnTarget.value.id, { ...itemTxnForm })
     itemTxnDialog.value = false
     await loadAll()
     NKMessage.success('已提交')
-  } catch (e: any) { NKMessage.error(e.message) }
+  } catch (e: any) { NKMessage.error(e.message) } finally { saving.value = false }
 }
 async function removeItem(i: AssetItem) {
   if (!confirm(`删除条目 ${i.name}？`)) return
