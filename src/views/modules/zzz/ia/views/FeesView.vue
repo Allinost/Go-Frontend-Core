@@ -152,7 +152,7 @@ async function load() {
       start: filters.start || undefined,
       end: filters.end || undefined,
     })
-    fees.value = res.data || []
+    fees.value = Array.isArray(res.data) ? res.data : ((res.data as any)?.items || [])
   } catch (e) {
     fees.value = []
   } finally {
