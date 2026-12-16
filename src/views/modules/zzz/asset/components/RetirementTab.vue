@@ -6,11 +6,11 @@
         <div><strong>{{ p.name }}</strong><div class="asset-muted">{{ p.current_age }} → {{ p.retire_age }} 岁</div></div>
         <div class="asset-plan__right">
           <span class="asset-muted">{{ money(p.net_worth) }}</span>
-          <NkButton size="sm" variant="ghost" @click.stop="openPlan(p)">编辑</NkButton>
-          <NkButton size="sm" variant="ghost" type="danger" @click.stop="removePlan(p)">删除</NkButton>
+          <NkButton v-if="can('asset.retirement', 'update')" size="sm" variant="ghost" @click.stop="openPlan(p)">编辑</NkButton>
+          <NkButton v-if="can('asset.retirement', 'delete')" size="sm" variant="ghost" type="danger" @click.stop="removePlan(p)">删除</NkButton>
         </div>
       </div>
-      <NkButton size="sm" style="margin-top: 12px" @click="openPlan()">新建方案</NkButton>
+      <NkButton v-if="can('asset.retirement', 'create')" size="sm" style="margin-top: 12px" @click="openPlan()">新建方案</NkButton>
     </NkCard>
     <NkCard class="asset-card asset-card--wide">
       <div class="asset-card__title asset-card__title--row">
@@ -46,4 +46,5 @@ const selectPlan = s.selectPlan
 const openPlan = s.openPlan
 const removePlan = s.removePlan
 const exportRetirementChart = s.exportRetirementChart
+const can = s.can
 </script>

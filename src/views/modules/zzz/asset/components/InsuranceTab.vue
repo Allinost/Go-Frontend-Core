@@ -3,7 +3,7 @@
     <div class="asset-toolbar">
       <span class="asset-muted">保单 · 被保人 · 缴费计划</span>
       <div class="asset-toolbar__spacer" />
-      <NkButton size="sm" type="primary" @click="openPolicy()">新建保单</NkButton>
+      <NkButton v-if="can('asset.insurance', 'create')" size="sm" type="primary" @click="openPolicy()">新建保单</NkButton>
     </div>
     <NkCard>
       <div class="asset-table-wrap">
@@ -18,9 +18,10 @@
               <td>{{ p.next_payment_date ? p.next_payment_date.slice(0, 10) : '-' }}</td>
               <td><NkTag size="sm" :type="p.status === 'active' ? 'success' : 'neutral'">{{ p.status }}</NkTag></td>
               <td>
-                <NkButton size="sm" variant="ghost" @click="openPolicy(p)">编辑</NkButton>
+                <NkButton v-if="can('asset.insurance', 'update')" size="sm" variant="ghost" @click="openPolicy(p)">编辑</NkButton>
                 <NkButton size="sm" variant="ghost" @click="openPremiums(p)">缴费</NkButton>
-                <NkButton size="sm" variant="ghost" type="danger" @click="removePolicy(p)">删除</NkButton>
+                <NkButton v-if="can('asset.insurance', 'delete')" size="sm" variant="ghost" type="danger" @click="removePolicy(p)">删除</NkButton>
+                <span v-if="!can('asset.insurance', 'update') && !can('asset.insurance', 'delete')" class="asset-muted">—</span>
               </td>
             </tr>
             <tr v-if="policies.length === 0"><td colspan="7" class="asset-empty"><NkEmpty description="暂无保单" /></td></tr>
@@ -64,8 +65,8 @@
 
     <NkDialog v-model:visible="premiumDialog" :title="`缴费 · ${selectedPolicy?.name || ''}`" :width="640">
       <div class="asset-toolbar">
-        <NkInput v-model.number="generateCount" type="number" placeholder="生成期数" style="width: 120px" />
-        <NkButton size="sm" @click="generate">生成缴费计划</NkButton>
+        <NkInput v-if="can('asset.insurance', 'update')" v-model.number="generateCount" type="number" placeholder="生成期数" style="width: 120px" />
+        <NkButton v-if="can('asset.insurance', 'update')" size="sm" @click="generate">生成缴费计划</NkButton>
         <div class="asset-toolbar__spacer" />
         <NkButton size="sm" variant="ghost" @click="loadPremiums">刷新</NkButton>
       </div>
@@ -78,7 +79,7 @@
               <td>{{ p.due_date.slice(0, 10) }}</td>
               <td>{{ moneyText(p.amount) }} {{ p.currency }}</td>
               <td><NkTag size="sm" :type="p.status === 'paid' ? 'success' : p.status === 'overdue' ? 'danger' : 'warning'">{{ p.status }}</NkTag></td>
-              <td><NkButton v-if="p.status !== 'paid'" size="sm" variant="ghost" @click="openPay(p)">缴费</NkButton></td>
+              <td><NkButton v-if="p.status !== 'paid' && can('asset.insurance', 'update')" size="sm" variant="ghost" @click="openPay(p)">缴费</NkButton><span v-else class="asset-muted">—</span></td>
             </tr>
             <tr v-if="premiums.length === 0"><td colspan="5" class="asset-empty"><NkEmpty description="暂无缴费计划" /></td></tr>
           </tbody>
@@ -108,6 +109,7 @@ import { downloadFile, uploadFile } from '@/api/rustfs'
 import type { InsurancePolicy, InsurancePremium } from '@/types/asset'
 
 const s: any = inject('assetTabState')
+const can = s.can
 const policies = ref<InsurancePolicy[]>([])
 const premiums = ref<InsurancePremium[]>([])
 const selectedPolicy = ref<InsurancePolicy | null>(null)

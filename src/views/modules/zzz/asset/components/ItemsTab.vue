@@ -4,7 +4,7 @@
       <NkInput v-model="itemKeyword" size="sm" :placeholder="placeholder" clearable @keyup.enter="loadItems" />
       <NkButton size="sm" @click="loadItems">搜索</NkButton>
       <div class="asset-toolbar__spacer" />
-      <NkButton size="sm" type="primary" @click="openItem(undefined, kind)">{{ createLabel }}</NkButton>
+      <NkButton v-if="can('asset.item', 'create')" size="sm" type="primary" @click="openItem(undefined, kind)">{{ createLabel }}</NkButton>
     </div>
     <div v-if="kind === 'renewal'" class="asset-renewal-stats">
       <div class="asset-renewal-stat"><span>续费项目</span><strong>{{ renewalStats.count }}</strong></div>
@@ -60,9 +60,10 @@
               </template>
               <td>
                 <div class="asset-row-actions">
-                  <NkButton v-if="i.item_type === 'stored_value'" size="sm" @click="openItemTxn(i)">充值/消费</NkButton>
-                  <NkButton size="sm" variant="ghost" @click="openItem(i, kind)">编辑</NkButton>
-                  <NkButton size="sm" variant="ghost" type="danger" @click="removeItem(i)">删除</NkButton>
+                  <NkButton v-if="i.item_type === 'stored_value' && can('asset.item', 'update')" size="sm" @click="openItemTxn(i)">充值/消费</NkButton>
+                  <NkButton v-if="can('asset.item', 'update')" size="sm" variant="ghost" @click="openItem(i, kind)">编辑</NkButton>
+                  <NkButton v-if="can('asset.item', 'delete')" size="sm" variant="ghost" type="danger" @click="removeItem(i)">删除</NkButton>
+                  <span v-if="!can('asset.item', 'update') && !can('asset.item', 'delete')" class="asset-muted">—</span>
                 </div>
               </td>
             </tr>
@@ -106,6 +107,7 @@ const money = s.money
 const dateOnly = s.dateOnly
 const cycleLabel = s.cycleLabel
 const categoryName = s.categoryName
+const can = s.can
 
 const renewalStats = computed(() => {
   const rows = visibleItems.value

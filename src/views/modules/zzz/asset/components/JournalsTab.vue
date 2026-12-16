@@ -15,7 +15,7 @@
             <td class="asset-muted">{{ journalPostings(j) }}</td>
             <td>{{ j.source }}</td>
             <td><NkTag size="sm" :type="j.status === 'posted' ? 'success' : 'neutral'">{{ j.status }}</NkTag></td>
-            <td><NkButton size="sm" variant="ghost" type="danger" @click="removeJournal(j)">删除</NkButton></td>
+            <td><NkButton v-if="can('asset.journal', 'delete')" size="sm" variant="ghost" type="danger" @click="removeJournal(j)">删除</NkButton><span v-else class="asset-muted">—</span></td>
           </tr>
         </tbody>
       </table>
@@ -34,4 +34,5 @@ const loadJournals = s.loadJournals
 const journalTypeLabel = s.journalTypeLabel
 const journalPostings = s.journalPostings
 const removeJournal = s.removeJournal
+const can = s.can
 </script>

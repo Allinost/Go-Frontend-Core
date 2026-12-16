@@ -4,7 +4,7 @@
       <NkSelect v-model="status" :options="statusOptions" style="width: 120px" @change="load" />
       <NkButton size="sm" @click="load">刷新</NkButton>
       <div class="asset-toolbar__spacer" />
-      <NkButton size="sm" :loading="scanning" @click="scan">扫描提醒</NkButton>
+      <NkButton v-if="can('asset.reminder', 'update')" size="sm" :loading="scanning" @click="scan">扫描提醒</NkButton>
     </div>
     <NkCard>
       <div class="asset-table-wrap">
@@ -18,7 +18,7 @@
               <td>{{ r.due_date ? r.due_date.slice(0, 10) : '-' }}</td>
               <td>{{ r.priority }}</td>
               <td><NkTag size="sm" :type="r.status === 'open' ? 'warning' : 'neutral'">{{ r.status === 'open' ? '待处理' : '已读' }}</NkTag></td>
-              <td><NkButton v-if="r.status === 'open'" size="sm" variant="ghost" @click="markRead(r)">已读</NkButton></td>
+              <td><NkButton v-if="r.status === 'open' && can('asset.reminder', 'update')" size="sm" variant="ghost" @click="markRead(r)">已读</NkButton><span v-else class="asset-muted">—</span></td>
             </tr>
             <tr v-if="reminders.length === 0"><td colspan="7" class="asset-empty"><NkEmpty description="暂无提醒" /></td></tr>
           </tbody>
@@ -33,7 +33,10 @@ import { onMounted, ref } from 'vue'
 import { NKMessage } from '@nkui/vue'
 import { listAssetReminders, readAssetReminder, scanAssetReminders } from '@/api/asset'
 import type { AssetReminder } from '@/types/asset'
+import { useAuthStore } from '@/stores/auth'
 
+const auth = useAuthStore()
+const can = (resource: string, action: string) => auth.hasPermission(resource, action)
 const reminders = ref<AssetReminder[]>([])
 const status = ref('open')
 const scanning = ref(false)

@@ -6,7 +6,7 @@
       <NkButton size="sm" @click="load">刷新</NkButton>
       <div class="asset-toolbar__spacer" />
       <NkButton size="sm" variant="ghost" @click="exportCSV">导出税务 CSV</NkButton>
-      <NkButton size="sm" type="primary" @click="archive">归档本年</NkButton>
+      <NkButton v-if="can('asset.report', 'update')" size="sm" type="primary" @click="archive">归档本年</NkButton>
     </div>
 
     <div class="asset-grid asset-grid--3">
@@ -114,6 +114,7 @@ import { archiveAnnualReport, exportTaxCSV, getAnnualReport, getAssetReconciliat
 import type { AnnualReport, AssetReconciliation, FinanceArchive } from '@/types/asset'
 
 const s: any = inject('assetTabState')
+const can = s.can
 const year = ref(new Date().getFullYear())
 const subjectID = ref(0)
 const report = ref<AnnualReport | null>(null)

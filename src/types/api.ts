@@ -30,6 +30,7 @@ export interface UserInfo {
   phone?: string
   status?: 'active' | 'inactive' | 'suspended'
   roles?: string[]
+  permissions?: Permission[]
   created_at?: string
   updated_at?: string
 }

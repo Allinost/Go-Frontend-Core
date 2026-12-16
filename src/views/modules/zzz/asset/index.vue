@@ -7,8 +7,8 @@
       </div>
       <div class="asset-actions">
         <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
-        <NkButton size="sm" variant="ghost" :loading="fxSyncing" @click="syncFx">同步汇率</NkButton>
-        <NkButton size="sm" @click="snapshot">生成快照</NkButton>
+        <NkButton v-if="can('asset.fx', 'update')" size="sm" variant="ghost" :loading="fxSyncing" @click="syncFx">同步汇率</NkButton>
+        <NkButton v-if="can('asset.report', 'update')" size="sm" @click="snapshot">生成快照</NkButton>
       </div>
     </div>
 
@@ -114,7 +114,7 @@
     <NkDialog v-model:visible="memberDialog" :title="`成员 · ${memberSubject?.name || ''}`" :width="520">
       <div class="asset-form">
         <div class="asset-muted">主体有成员后，账户级鉴权自动生效。</div>
-        <div class="food-inline">
+        <div v-if="can('asset.subject', 'update')" class="food-inline">
           <NkSelect v-model="memberForm.user_id" :options="memberUserOptions" placeholder="选择用户（ID + 用户名）" filterable size="sm" style="width: 260px" />
           <NkSelect v-model="memberForm.role" :options="subjectRoleOptions" size="sm" />
           <NkButton size="sm" @click="saveMember">添加</NkButton>
@@ -127,7 +127,7 @@
             <tr v-for="m in members" :key="m.id">
               <td>{{ memberLabel(m) }}</td>
               <td><NkTag size="sm">{{ subjectRoleLabel(m.role) }}</NkTag></td>
-              <td><NkButton size="sm" variant="ghost" type="danger" @click="removeMember(m)">移除</NkButton></td>
+              <td><NkButton v-if="can('asset.subject', 'update')" size="sm" variant="ghost" type="danger" @click="removeMember(m)">移除</NkButton></td>
             </tr>
             <tr v-if="members.length === 0"><td colspan="3" class="asset-empty"><NkEmpty description="暂无成员" /></td></tr>
           </tbody>
@@ -235,6 +235,7 @@
 <script setup lang="ts">
 import { computed, onMounted, provide, reactive, ref } from 'vue'
 import { NKMessage } from '@nkui/vue'
+import { useAuthStore } from '@/stores/auth'
 import OverviewTab from './components/OverviewTab.vue'
 import SubjectsTab from './components/SubjectsTab.vue'
 import AccountsTab from './components/AccountsTab.vue'
@@ -289,6 +290,8 @@ const tabs = [
   { label: '退休', value: 'retirement' },
   { label: '回收站', value: 'trash' },
 ]
+const auth = useAuthStore()
+const can = (resource: string, action: string) => auth.hasPermission(resource, action)
 const activeTab = ref('overview')
 const loading = ref(false)
 const saving = ref(false)
@@ -992,6 +995,7 @@ provide('assetTabState', reactive({
   entryLabel, categoryName, barWidth, trendHeight, cycleLabel, fundingLabel, openItemTxn, foodCardSummary,
   loadAll, loadAccounts, loadItems, loadLedger, loadBill, loadTrend, loadJournals, loadTrash,
   exportLedger, exportTrendChart, exportRetirementChart, drillCategory, clearLedgerCategory,
+  can,
   openAccount, removeAccount, openItem, removeItem, openLedger, removeLedger,
   openPlan, removePlan, selectPlan, openSubject, removeSubject, openMembers,
   removeJournal, restoreTrash, purgeTrash,

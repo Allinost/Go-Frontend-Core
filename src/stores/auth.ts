@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type { UserInfo } from '@/types/api'
+import type { Permission, UserInfo } from '@/types/api'
 import { login as loginApi, getCurrentUser, logout as logoutApi } from '@/api/auth'
 import { setTokens, getAccessToken, clearAuth, setStoredUser, getStoredUser } from '@/utils/auth'
 
@@ -12,6 +12,16 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoggedIn = computed(() => user.value !== null && !!getAccessToken())
   const isAdmin = computed(() => user.value?.roles?.includes('admin') ?? false)
   const username = computed(() => user.value?.username ?? '')
+  const permissions = computed<Permission[]>(() => user.value?.permissions ?? [])
+
+  function hasPermission(resource: string, action: string): boolean {
+    if (isAdmin.value) return true
+    return permissions.value.some(
+      (p) =>
+        (p.resource === '*' && p.action === '*') ||
+        (p.resource === resource && (p.action === '*' || p.action === action)),
+    )
+  }
 
   async function init() {
     const token = getAccessToken()
@@ -60,5 +70,5 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { user, loading, initialized, isLoggedIn, isAdmin, username, init, login, logout }
+  return { user, loading, initialized, isLoggedIn, isAdmin, username, permissions, hasPermission, init, login, logout }
 })

@@ -4,7 +4,7 @@
       <NkInput v-model="accountKeyword" size="sm" placeholder="搜索账户" clearable @keyup.enter="loadAccounts" />
       <NkButton size="sm" @click="loadAccounts">搜索</NkButton>
       <div class="asset-toolbar__spacer" />
-      <NkButton size="sm" type="primary" @click="openAccount()">新建账户</NkButton>
+      <NkButton v-if="can('asset.account', 'create')" size="sm" type="primary" @click="openAccount()">新建账户</NkButton>
     </div>
     <NkCard>
       <div class="asset-table-wrap">
@@ -21,8 +21,9 @@
               <td>{{ liquidityLabel(a.liquidity_class) }}</td>
               <td>
                 <span v-if="isSystemAccount(a)" class="asset-muted">系统科目</span>
+                <span v-else-if="!can('asset.account', 'update') && !can('asset.account', 'delete')" class="asset-muted">—</span>
                 <template v-else>
-                  <NkButton size="sm" variant="ghost" @click="openAccount(a)">编辑</NkButton><NkButton size="sm" variant="ghost" type="danger" @click="removeAccount(a)">删除</NkButton>
+                  <NkButton v-if="can('asset.account', 'update')" size="sm" variant="ghost" @click="openAccount(a)">编辑</NkButton><NkButton v-if="can('asset.account', 'delete')" size="sm" variant="ghost" type="danger" @click="removeAccount(a)">删除</NkButton>
                 </template>
               </td>
             </tr>
@@ -46,6 +47,7 @@ const removeAccount = s.removeAccount
 const accountTypeLabel = s.accountTypeLabel
 const liquidityLabel = s.liquidityLabel
 const money = s.money
+const can = s.can
 function isSystemAccount(a: any) {
   return a.account_type === 'expense' || a.account_type === 'revenue' || a.name === '期初余额科目'
 }

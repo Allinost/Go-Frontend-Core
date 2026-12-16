@@ -9,7 +9,7 @@
         <a class="asset-link" @click="clearLedgerCategory">清除</a>
       </NkTag>
       <div class="asset-toolbar__spacer" />
-      <NkButton size="sm" type="primary" @click="openLedger()">记一笔</NkButton>
+      <NkButton v-if="can('asset.ledger', 'create')" size="sm" type="primary" @click="openLedger()">记一笔</NkButton>
     </div>
     <NkCard>
       <div class="asset-table-wrap">
@@ -23,7 +23,7 @@
               <td>{{ categoryName(l.category_id) }}</td>
               <td>{{ l.source }}</td>
               <td>{{ l.note }}</td>
-              <td><NkButton size="sm" variant="ghost" type="danger" @click="removeLedger(l)">删除</NkButton></td>
+              <td><NkButton v-if="can('asset.ledger', 'delete')" size="sm" variant="ghost" type="danger" @click="removeLedger(l)">删除</NkButton><span v-else class="asset-muted">—</span></td>
             </tr>
             <tr v-if="ledger.length === 0"><td colspan="7" class="asset-empty"><NkEmpty description="暂无流水" /></td></tr>
           </tbody>
@@ -52,4 +52,5 @@ const categoryName = s.categoryName
 const dateTime = s.dateTime
 const entryLabel = s.entryLabel
 const money = s.money
+const can = s.can
 </script>

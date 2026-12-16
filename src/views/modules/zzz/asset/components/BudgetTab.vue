@@ -4,7 +4,7 @@
       <NkInput v-model="periodKey" size="sm" placeholder="2027-01" style="width: 120px" @change="loadProgress" />
       <NkButton size="sm" @click="loadProgress">刷新</NkButton>
       <div class="asset-toolbar__spacer" />
-      <NkButton size="sm" type="primary" @click="openBudget()">新建预算</NkButton>
+      <NkButton v-if="can('asset.budget', 'create')" size="sm" type="primary" @click="openBudget()">新建预算</NkButton>
     </div>
     <NkCard>
       <div class="asset-table-wrap">
@@ -22,8 +22,9 @@
                 <div class="asset-bar"><span :style="{ width: Math.min(100, Number(p.usage_percent)) + '%' }" :class="{ 'asset-bar__danger': p.exceeded }" /></div>
               </td>
               <td>
-                <NkButton size="sm" variant="ghost" @click="openBudgetByProgress(p)">编辑</NkButton>
-                <NkButton size="sm" variant="ghost" type="danger" @click="removeBudget(p)">删除</NkButton>
+                <NkButton v-if="can('asset.budget', 'update')" size="sm" variant="ghost" @click="openBudgetByProgress(p)">编辑</NkButton>
+                <NkButton v-if="can('asset.budget', 'delete')" size="sm" variant="ghost" type="danger" @click="removeBudget(p)">删除</NkButton>
+                <span v-if="!can('asset.budget', 'update') && !can('asset.budget', 'delete')" class="asset-muted">—</span>
               </td>
             </tr>
             <tr v-if="progress.length === 0"><td colspan="7" class="asset-empty"><NkEmpty description="暂无预算" /></td></tr>
@@ -35,7 +36,7 @@
     <NkCard style="margin-top: 12px">
       <div class="asset-card__title asset-card__title--row">
         <span>分类规则</span>
-        <NkButton size="sm" type="primary" @click="openRule()">新建规则</NkButton>
+        <NkButton v-if="can('asset.rule', 'create')" size="sm" type="primary" @click="openRule()">新建规则</NkButton>
       </div>
       <div class="asset-table-wrap">
         <table class="asset-table">
@@ -48,8 +49,9 @@
               <td><NkTag size="sm" :type="r.mode === 'auto' ? 'success' : 'neutral'">{{ r.mode === 'auto' ? '自动' : '试跑' }}</NkTag></td>
               <td>{{ r.hit_count }}</td>
               <td>
-                <NkButton size="sm" variant="ghost" @click="openRule(r)">编辑</NkButton>
-                <NkButton size="sm" variant="ghost" type="danger" @click="removeRule(r)">删除</NkButton>
+                <NkButton v-if="can('asset.rule', 'update')" size="sm" variant="ghost" @click="openRule(r)">编辑</NkButton>
+                <NkButton v-if="can('asset.rule', 'delete')" size="sm" variant="ghost" type="danger" @click="removeRule(r)">删除</NkButton>
+                <span v-if="!can('asset.rule', 'update') && !can('asset.rule', 'delete')" class="asset-muted">—</span>
               </td>
             </tr>
             <tr v-if="rules.length === 0"><td colspan="6" class="asset-empty"><NkEmpty description="暂无规则" /></td></tr>
@@ -107,6 +109,7 @@ import {
 import type { AssetCategory, BudgetProgress, CategoryRule } from '@/types/asset'
 
 const s: any = inject('assetTabState')
+const can = s.can
 const progress = ref<BudgetProgress[]>([])
 const rules = ref<CategoryRule[]>([])
 const periodKey = ref(new Date().toISOString().slice(0, 7))
