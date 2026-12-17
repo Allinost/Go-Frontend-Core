@@ -115,6 +115,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '市场数据源' },
       },
       {
+        path: 'modules/zzz/observability',
+        name: 'Observability',
+        component: () => import('@/views/modules/zzz/observability/index.vue'),
+        meta: { title: '可观测性' },
+      },
+      {
         path: 'modules/zzz/food',
         name: 'Food',
         component: () => import('@/views/modules/zzz/food/index.vue'),
