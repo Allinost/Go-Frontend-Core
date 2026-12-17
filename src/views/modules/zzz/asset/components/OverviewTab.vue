@@ -57,7 +57,12 @@
 
     <NkCard class="asset-card asset-card--wide">
       <div class="asset-card__title">ia 对账</div>
-      <div v-if="!reconciliation?.linked_count" class="asset-muted">暂无关联 ia 的账户</div>
+      <div v-if="!reconciliation?.linked_count" class="asset-muted">
+        暂无关联 ia 的账户
+        <template v-if="reconciliation?.unlinked_ia_accounts?.length">
+          （存在 {{ reconciliation.unlinked_ia_accounts.length }} 个未关联资产账户的 IA 账户）
+        </template>
+      </div>
       <template v-else>
         <div class="asset-bill-stats">
           <div><span>已关联</span><strong>{{ reconciliation.linked_count }}</strong></div>
@@ -81,6 +86,17 @@
           </table>
         </div>
       </template>
+      <MetricQualityPanel
+        v-if="reconciliation?.metrics"
+        title="IA 对账指标质量"
+        :data-quality="reconciliation.data_quality"
+        :warnings="reconciliation.warnings"
+        :metrics="reconciliation.metrics"
+        :as-of="reconciliation.as_of"
+        :method="reconciliation.method"
+        :labels="reconMetricLabels"
+        :format="formatReconMetric"
+      />
     </NkCard>
 
     <NkCard class="asset-card asset-card--wide">
@@ -104,6 +120,7 @@
 
 <script setup lang="ts">
 import { computed, inject } from 'vue'
+import MetricQualityPanel from '../../ia/common/MetricQualityPanel.vue'
 
 const s: any = inject('assetTabState')
 const overview = computed(() => s.overview)
@@ -123,6 +140,22 @@ const exportTrendChart = s.exportTrendChart
 function shortId(id?: string) {
   if (!id) return '-'
   return id.length > 8 ? id.slice(0, 8) + '…' : id
+}
+
+const reconMetricLabels: Record<string, string> = {
+  linked_count: '已关联账户数',
+  matched_count: '一致账户数',
+  diff_count: '差异账户数',
+  missing_count: '缺失 IA 估值账户数',
+  asset_total: '关联资产余额合计（CNY）',
+  ia_total: '关联 IA 市值合计（CNY）',
+  difference: '差额（资产 − IA，CNY）',
+}
+const countMetricKeys = new Set(['linked_count', 'matched_count', 'diff_count', 'missing_count'])
+function formatReconMetric(key: string, value: number | null) {
+  if (value == null) return 'N/A'
+  if (countMetricKeys.has(key)) return String(Math.round(Number(value)))
+  return money(value)
 }
 
 function reconStatusLabel(status: string) {

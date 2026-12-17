@@ -1,3 +1,5 @@
+import type { AttributionMetric } from '@/types/ia'
+
 export interface PaginatedResp<T> {
   items: T[]
   has_more: boolean
@@ -149,6 +151,11 @@ export interface AssetReconciliation {
   asset_total: number
   ia_total: number
   unlinked_ia_accounts: string[]
+  metrics?: Record<string, AttributionMetric>
+  data_quality?: string
+  warnings?: string[]
+  as_of?: string
+  method?: string
 }
 
 export interface BillCategory {
