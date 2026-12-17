@@ -121,6 +121,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '可观测性' },
       },
       {
+        path: 'modules/zzz/backup',
+        name: 'Backup',
+        component: () => import('@/views/modules/zzz/backup/index.vue'),
+        meta: { title: '备份与恢复演练', requiresAdmin: true },
+      },
+      {
         path: 'modules/zzz/food',
         name: 'Food',
         component: () => import('@/views/modules/zzz/food/index.vue'),
