@@ -91,6 +91,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '财富总览' },
       },
       {
+        path: 'modules/zzz/financehealth',
+        name: 'FinanceHealth',
+        component: () => import('@/views/modules/zzz/financehealth/index.vue'),
+        meta: { title: '财务健康' },
+      },
+      {
         path: 'modules/zzz/food',
         name: 'Food',
         component: () => import('@/views/modules/zzz/food/index.vue'),

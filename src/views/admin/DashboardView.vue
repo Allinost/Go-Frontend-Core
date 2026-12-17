@@ -100,6 +100,44 @@
       </NkCard>
     </div>
 
+    <div v-if="canHealth" class="dashboard__wealth">
+      <NkCard>
+        <div class="dashboard__wealth-head">
+          <div>
+            <h3>财务健康摘要</h3>
+            <p class="dashboard__wealth-sub">复式账、账户、汇率、投资、保险、调度与认证的跨模块健康检查</p>
+          </div>
+          <router-link class="dashboard__wealth-link" to="/modules/zzz/financehealth">查看健康中心 →</router-link>
+        </div>
+        <NkLoading v-if="healthLoading" />
+        <div v-else-if="health" class="dashboard__wealth-grid">
+          <div class="dashboard__wealth-item">
+            <span>待处理</span>
+            <strong :class="health.summary.open > 0 ? 'dashboard__wealth-danger' : 'dashboard__wealth-primary'">
+              {{ health.summary.open }}
+            </strong>
+          </div>
+          <div class="dashboard__wealth-item">
+            <span>严重 / 错误</span>
+            <strong :class="health.summary.critical + health.summary.error > 0 ? 'dashboard__wealth-danger' : ''">
+              {{ health.summary.critical }} / {{ health.summary.error }}
+            </strong>
+          </div>
+          <div class="dashboard__wealth-item">
+            <span>警告</span>
+            <strong>{{ health.summary.warning }}</strong>
+          </div>
+          <div class="dashboard__wealth-item">
+            <span>已忽略</span>
+            <strong>{{ health.summary.dismissed }}</strong>
+          </div>
+        </div>
+        <div v-else class="dashboard__wealth-empty">
+          暂无法加载健康摘要，<router-link class="dashboard__wealth-link" to="/modules/zzz/financehealth">前往财务健康中心</router-link>
+        </div>
+      </NkCard>
+    </div>
+
     <div class="dashboard__welcome">
       <NkCard>
         <h3>欢迎使用 Go 后端管理系统</h3>
@@ -116,6 +154,8 @@ import { listServices } from '@/api/servicenav'
 import type { ServiceItem } from '@/api/servicenav'
 import { getWealthOverview } from '@/api/wealth'
 import type { WealthOverview } from '@/types/wealth'
+import { getFinanceHealthFindings } from '@/api/financehealth'
+import type { CheckResponse } from '@/types/financehealth'
 import { NKMessage } from '@nkui/vue'
 import { getIntranetHost, getEasytierHost } from '@/utils/appSettings'
 
@@ -125,6 +165,9 @@ const services = ref<ServiceItem[]>([])
 const canWealth = computed(() => authStore.hasPermission('wealth', 'read'))
 const wealthLoading = ref(false)
 const wealth = ref<WealthOverview | null>(null)
+const canHealth = computed(() => authStore.hasPermission('finance.health', 'read'))
+const healthLoading = ref(false)
+const health = ref<CheckResponse | null>(null)
 
 function wealthMoney(value?: number | null) {
   if (value == null || !Number.isFinite(Number(value))) return '-'
@@ -141,6 +184,19 @@ async function fetchWealth() {
     wealth.value = null
   } finally {
     wealthLoading.value = false
+  }
+}
+
+async function fetchHealth() {
+  if (!canHealth.value) return
+  healthLoading.value = true
+  try {
+    const res = await getFinanceHealthFindings()
+    health.value = res.data
+  } catch {
+    health.value = null
+  } finally {
+    healthLoading.value = false
   }
 }
 
@@ -169,6 +225,7 @@ function easytierHref(item: ServiceItem): string {
 onMounted(() => {
   fetchServices()
   fetchWealth()
+  fetchHealth()
 })
 </script>
 
