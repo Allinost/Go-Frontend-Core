@@ -251,7 +251,12 @@ const pairs = computed<FxPairSummary[]>(() => {
     const sparkline = list.slice(0, 30).reverse().map((item) => item.rate)
     summaries.push({ key, base: latest.base_ccy, quote: latest.quote_ccy, latest, previous, changePct, sparkline })
   }
-  return summaries.sort((a, b) => `${a.base}${a.quote}`.localeCompare(`${b.base}${b.quote}`))
+  return summaries.sort((a, b) => {
+    const aUSD = a.quote === 'USD' || a.base === 'USD' ? 0 : 1
+    const bUSD = b.quote === 'USD' || b.base === 'USD' ? 0 : 1
+    if (aUSD !== bUSD) return aUSD - bUSD
+    return `${a.base}${a.quote}`.localeCompare(`${b.base}${b.quote}`)
+  })
 })
 
 const selectedPair = computed(() => pairs.value.find((item) => item.key === pairKey.value) || pairs.value[0])

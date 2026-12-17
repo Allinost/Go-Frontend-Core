@@ -44,10 +44,10 @@
         <tr v-for="alert in alerts" :key="alert.id">
           <td>{{ alert.asset?.name }} ({{ alert.asset?.code }})</td>
           <td><NkTag>{{ alertTypeLabel(alert.alert_type) }}</NkTag></td>
-          <td class="text-right">{{ alert.target_price?.toFixed(2) }}</td>
+          <td class="text-right">{{ formatPrice(alert.target_price) }}</td>
           <td><NkTag :type="statusTag(alert.status)">{{ statusLabel(alert.status) }}</NkTag></td>
           <td>{{ alert.triggered_at ? formatTime(alert.triggered_at) : '-' }}</td>
-          <td class="text-right">{{ alert.triggered_price ? alert.triggered_price.toFixed(2) : '-' }}</td>
+          <td class="text-right">{{ formatPrice(alert.triggered_price) }}</td>
           <td>
             <NkButton v-if="alert.status === 'triggered'" size="xs" @click="handleReactivate(alert.id)">重新激活</NkButton>
             <NkButton size="xs" type="danger" @click="handleDelete(alert)">删除</NkButton>
@@ -92,6 +92,7 @@ import type { PriceAlert, CreateAlertReq } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
 import AccountSelector from '../common/AccountSelector.vue'
 import AssetSearch from '../common/AssetSearch.vue'
+import { formatPrice } from '../common/price'
 
 const loading = ref(false)
 const alerts = ref<PriceAlert[]>([])

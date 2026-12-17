@@ -52,7 +52,7 @@
                 <tr v-for="item in sellRows" :key="`sell-${item.asset_id}-${item.tx_id}`">
                   <td>{{ item.name }} ({{ item.code }})</td>
                   <td>{{ dateOnly(item.date) }}</td>
-                  <td class="text-right">{{ item.price?.toFixed(2) }}</td>
+                  <td class="text-right">{{ formatPrice(item.price) }}</td>
                   <td class="text-right">{{ item.shares }}</td>
                   <td class="text-right"><PnLBadge :value="item.net_pnl" type="amount" /></td>
                   <td class="text-right"><PnLBadge :value="item.return_rate" /></td>
@@ -84,7 +84,7 @@
                 <tr v-for="item in buyRows" :key="`buy-${item.asset_id}-${item.tx_id}`">
                   <td>{{ item.name }} ({{ item.code }})</td>
                   <td>{{ dateOnly(item.date) }}</td>
-                  <td class="text-right">{{ item.price?.toFixed(2) }}</td>
+                  <td class="text-right">{{ formatPrice(item.price) }}</td>
                   <td class="text-right">{{ item.shares }}</td>
                   <td class="text-right">{{ formatMoney(item.amount) }}</td>
                   <td class="text-right">{{ item.avg_before.toFixed(3) }} → {{ item.avg_after.toFixed(3) }}</td>
@@ -107,6 +107,7 @@ import { getTradesReview } from '@/api/ia'
 import type { TradesReviewResp } from '@/types/ia'
 import AccountSelector from '../common/AccountSelector.vue'
 import PnLBadge from '../common/PnLBadge.vue'
+import { formatPrice } from '../common/price'
 
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 

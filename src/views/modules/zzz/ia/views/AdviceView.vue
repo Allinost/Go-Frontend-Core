@@ -22,12 +22,12 @@
           </div>
           <div class="ia-advice__card-body">
             <div class="ia-advice__card-row">
-              <span>成本 {{ item.cost_price?.toFixed(2) }}</span>
-              <span>最新 {{ item.last_price?.toFixed(2) }}</span>
+              <span>成本 {{ formatPrice(item.cost_price) }}</span>
+              <span>最新 {{ formatPrice(item.last_price) }}</span>
               <PnLBadge :value="item.pnl_ratio" />
             </div>
             <div v-if="item.target_price > 0" class="ia-advice__card-row">
-              <span>目标 {{ item.target_price?.toFixed(2) }}</span>
+              <span>目标 {{ formatPrice(item.target_price) }}</span>
               <div class="ia-advice__progress">
                 <div class="ia-advice__progress-bar" :style="{ width: Math.min(item.target_progress, 100) + '%' }" />
               </div>
@@ -60,6 +60,7 @@ import { getAdvice } from '@/api/ia'
 import type { TradeAdviceResp, TradeAdviceItem } from '@/types/ia'
 import AccountSelector from '../common/AccountSelector.vue'
 import PnLBadge from '../common/PnLBadge.vue'
+import { formatPrice } from '../common/price'
 
 const loading = ref(false)
 const advice = ref<TradeAdviceResp | null>(null)

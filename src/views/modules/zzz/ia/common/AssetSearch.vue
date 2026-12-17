@@ -30,16 +30,21 @@ const emit = defineEmits<{
 
 const selected = ref(props.modelValue)
 const options = ref<{ label: string; value: string }[]>([])
+const assetMap = ref<Record<string, any>>({})
 
 watch(() => props.modelValue, (v) => { selected.value = v })
 
 async function handleSearch(keyword: string) {
   if (!keyword) {
     options.value = []
+    assetMap.value = {}
     return
   }
   const res = await searchAssets({ keyword })
   const assets = res.data || []
+  const map: Record<string, any> = {}
+  for (const asset of assets) map[asset.id || asset.code] = asset
+  assetMap.value = map
   options.value = assets.map((a: any) => ({
     label: `${a.name} (${a.code}) - ${a.asset_type} - ${a.market}`,
     value: a.id || a.code,
@@ -47,7 +52,7 @@ async function handleSearch(keyword: string) {
 }
 
 function handleChange(val: string) {
-  const item = options.value.find((o) => o.value === val)
+  const item = assetMap.value[val] || options.value.find((o) => o.value === val)
   emit('update:modelValue', val)
   emit('change', val, item)
 }

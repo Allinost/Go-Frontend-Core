@@ -50,7 +50,7 @@
             <td>{{ tx.asset?.name }} ({{ tx.asset?.code }})</td>
             <td><NkTag :type="tradeTypeTag(tx.trade_type)">{{ tradeTypeLabel(tx.trade_type) }}</NkTag></td>
             <td class="text-right">{{ tx.shares }}</td>
-            <td class="text-right">{{ tx.price?.toFixed(2) }}</td>
+            <td class="text-right">{{ formatPrice(tx.price) }}</td>
             <td class="text-right">{{ tx.amount?.toLocaleString('zh-CN', { minimumFractionDigits: 2 }) }}</td>
             <td class="text-right">{{ tx.fee?.toFixed(2) }}</td>
             <td class="text-right"><PnLBadge :value="tx.realized_pnl || 0" type="amount" /></td>
@@ -77,7 +77,7 @@
         </div>
         <div class="ia-transactions__field">
           <label class="ia-transactions__label">标的 *</label>
-          <AssetSearch v-model="form.asset_id" />
+          <AssetSearch v-model="form.asset_id" @change="onAssetChange" />
         </div>
         <div class="ia-transactions__field">
           <label class="ia-transactions__label">交易类型 *</label>
@@ -101,7 +101,7 @@
           <div class="ia-transactions__field">
             <label class="ia-transactions__label">手续费</label>
             <NkInput v-model.number="form.fee" type="number" placeholder="0" :disabled="autoFee" />
-            <div class="ia-transactions__fee-hint">账户佣金：{{ commissionLabel(selectedAccount?.commission_rate) }}</div>
+            <div class="ia-transactions__fee-hint">账户费率：{{ feeRateHint }}</div>
             <NkCheckbox v-model="autoFee" @change="calcAmount">按账户费率自动计算</NkCheckbox>
           </div>
           <div class="ia-transactions__field">
@@ -145,6 +145,7 @@ import { NKMessage } from '@nkui/vue'
 import AccountSelector from '../common/AccountSelector.vue'
 import AssetSearch from '../common/AssetSearch.vue'
 import PnLBadge from '../common/PnLBadge.vue'
+import { formatPrice } from '../common/price'
 
 const loading = ref(false)
 const transactions = ref<Transaction[]>([])
@@ -195,8 +196,25 @@ const createSaving = ref(false)
 const showAdvanced = ref(false)
 const accountOptions = ref<{ label: string; value: string }[]>([])
 const accountList = ref<Account[]>([])
+const selectedAsset = ref<any>(null)
 const autoFee = ref(true)
 const selectedAccount = computed(() => accountList.value.find((a) => a.id === form.value.account_id))
+const feeRateHint = computed(() => {
+  const acct = selectedAccount.value
+  if (!acct) return '请先选择账户'
+  const isETF = selectedAsset.value?.asset_type === 'etf'
+  const baseRate = selectedCommissionRate()
+  const extraRate = selectedExtraFeeRate()
+  const parts: string[] = []
+  if (isETF) {
+    const etfRate = Number(acct.etf_commission_rate || 0)
+    parts.push(etfRate > 0 ? `ETF佣金 ${wanText(etfRate)}` : `ETF佣金 ${wanText(baseRate)}（沿用普通）`)
+  } else {
+    parts.push(`佣金 ${baseRate > 0 ? wanText(baseRate) : '未设置'}`)
+  }
+  if (extraRate > 0) parts.push(`额外 ${wanText(extraRate)}`)
+  return parts.join(' + ')
+})
   const form = ref({
   account_id: '',
   asset_id: '',
@@ -212,14 +230,43 @@ const selectedAccount = computed(() => accountList.value.find((a) => a.id === fo
   stop_loss_price: 0 as number,
 })
 
+function selectedCommissionRate() {
+  const acct = selectedAccount.value
+  if (!acct) return 0
+  if (selectedAsset.value?.asset_type === 'etf' && Number(acct.etf_commission_rate || 0) > 0) {
+    return Number(acct.etf_commission_rate)
+  }
+  return Number(acct.commission_rate || 0)
+}
+
+function selectedExtraFeeRate() {
+  return Number(selectedAccount.value?.extra_fee_rate || 0)
+}
+
+function calculateAutoFee(amount: number) {
+  const fee = amount * (selectedCommissionRate() + selectedExtraFeeRate())
+  return Math.round(fee * 100) / 100
+}
+
+function onAssetChange(_value: string, item: any) {
+  selectedAsset.value = item || null
+  if (autoFee.value) calcAmount()
+}
+
 function calcAmount() {
   if (form.value.shares && form.value.price) {
     const amount = form.value.shares * form.value.price
     form.value.amount = amount
     if (autoFee.value) {
-      form.value.fee = Math.round(amount * Number(selectedAccount.value?.commission_rate || 0) * 100) / 100
+      form.value.fee = calculateAutoFee(amount)
     }
   }
+}
+
+function wanText(rate?: number) {
+  const wan = Number(rate || 0) * 10000
+  if (!wan) return '0'
+  return `万${Number(wan.toFixed(2))}`
 }
 
 function commissionLabel(rate?: number) {
@@ -237,7 +284,7 @@ async function loadAccounts() {
     const res = await listAccounts({ status: 'active', page: 1, page_size: 200 })
     accountList.value = res.data?.items || []
     accountOptions.value = accountList.value.map((a) => ({
-      label: `${a.name}${a.commission_rate ? ` · 佣金 ${commissionLabel(a.commission_rate)}` : ''}`,
+      label: `${a.name}${a.commission_rate ? ` · 佣金 ${commissionLabel(a.commission_rate)}` : ''}${a.etf_commission_rate ? ` · ETF ${commissionLabel(a.etf_commission_rate)}` : ''}${a.extra_fee_rate ? ` · 额外 ${commissionLabel(a.extra_fee_rate)}` : ''}`,
       value: a.id,
     }))
   } catch (e) {
@@ -274,6 +321,7 @@ async function handleCreate() {
     NKMessage.success('交易记录已创建')
     createDialogVisible.value = false
     form.value = { account_id: '', asset_id: '', trade_type: '', shares: null, price: null, amount: null, fee: 0, tax: 0, trade_at: '', remark: '', target_price: 0, stop_loss_price: 0 }
+    selectedAsset.value = null
     load()
   } catch (e: any) {
     NKMessage.error(e.message || '创建失败')

@@ -50,8 +50,8 @@
             <td>{{ pos.asset?.code }}</td>
             <td>{{ pos.asset?.asset_type }}</td>
             <td class="text-right">{{ pos.shares }}</td>
-            <td class="text-right">{{ pos.avg_cost?.toFixed(2) }}</td>
-            <td class="text-right">{{ pos.last_price?.toFixed(2) }}</td>
+            <td class="text-right">{{ formatPrice(pos.avg_cost) }}</td>
+            <td class="text-right">{{ formatPrice(pos.last_price) }}</td>
             <td class="text-right">{{ pos.market_value?.toLocaleString('zh-CN', { minimumFractionDigits: 2 }) }}</td>
             <td class="text-right"><PnLBadge :value="pos.unrealized_pnl" type="amount" /></td>
             <td class="text-right"><PnLBadge :value="pos.pnl_ratio" /></td>
@@ -107,6 +107,7 @@ import type { Position } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
 import AccountSelector from '../common/AccountSelector.vue'
 import PnLBadge from '../common/PnLBadge.vue'
+import { formatPrice } from '../common/price'
 
 const loading = ref(false)
 const positions = ref<Position[]>([])

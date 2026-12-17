@@ -101,7 +101,7 @@
           <div class="ia-assets__resolve-grid">
             <div class="ia-assets__resolve-item">
               <span class="ia-assets__resolve-label">最新价</span>
-              <span class="ia-assets__resolve-value">{{ num(resolved?.price) }}</span>
+              <span class="ia-assets__resolve-value">{{ formatPrice(resolved?.price) }}</span>
             </div>
             <div class="ia-assets__resolve-item">
               <span class="ia-assets__resolve-label">涨跌额</span>
@@ -117,19 +117,19 @@
             </div>
             <div class="ia-assets__resolve-item">
               <span class="ia-assets__resolve-label">昨收</span>
-              <span class="ia-assets__resolve-value">{{ num(resolved?.prev_close) }}</span>
+              <span class="ia-assets__resolve-value">{{ formatPrice(resolved?.prev_close) }}</span>
             </div>
             <div class="ia-assets__resolve-item">
               <span class="ia-assets__resolve-label">开盘</span>
-              <span class="ia-assets__resolve-value">{{ num(resolved?.open) }}</span>
+              <span class="ia-assets__resolve-value">{{ formatPrice(resolved?.open) }}</span>
             </div>
             <div class="ia-assets__resolve-item">
               <span class="ia-assets__resolve-label">最高</span>
-              <span class="ia-assets__resolve-value">{{ num(resolved?.high) }}</span>
+              <span class="ia-assets__resolve-value">{{ formatPrice(resolved?.high) }}</span>
             </div>
             <div class="ia-assets__resolve-item">
               <span class="ia-assets__resolve-label">最低</span>
-              <span class="ia-assets__resolve-value">{{ num(resolved?.low) }}</span>
+              <span class="ia-assets__resolve-value">{{ formatPrice(resolved?.low) }}</span>
             </div>
             <div class="ia-assets__resolve-item">
               <span class="ia-assets__resolve-label">换手率</span>
@@ -145,11 +145,11 @@
             </div>
             <div class="ia-assets__resolve-item">
               <span class="ia-assets__resolve-label">涨停</span>
-              <span class="ia-assets__resolve-value ia-resolve--up">{{ num(resolved?.high_limit) }}</span>
+              <span class="ia-assets__resolve-value ia-resolve--up">{{ formatPrice(resolved?.high_limit) }}</span>
             </div>
             <div class="ia-assets__resolve-item">
               <span class="ia-assets__resolve-label">跌停</span>
-              <span class="ia-assets__resolve-value ia-resolve--down">{{ num(resolved?.low_limit) }}</span>
+              <span class="ia-assets__resolve-value ia-resolve--down">{{ formatPrice(resolved?.low_limit) }}</span>
             </div>
             <div class="ia-assets__resolve-item">
               <span class="ia-assets__resolve-label">PE(TTM)</span>
@@ -275,6 +275,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { listAssets, createAsset, updateAsset, deleteAsset, resolveAsset } from '@/api/ia'
 import type { Asset, CreateAssetReq, UpdateAssetReq, AssetResolveResp } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
+import { formatPrice } from '../common/price'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -507,7 +508,7 @@ function pct(v: number | undefined | null): string {
 
 function signed(v: number | undefined | null): string {
   if (v == null || v === 0) return '-'
-  return (v > 0 ? '+' : '') + v.toFixed(2)
+  return (v > 0 ? '+' : '') + v.toFixed(3)
 }
 
 function amtClass(v: number | undefined | null): string {

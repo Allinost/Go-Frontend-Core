@@ -36,7 +36,7 @@
           <tr v-for="item in potentialItems" :key="item.code">
             <td>{{ item.code }}</td>
             <td>{{ item.name }}</td>
-            <td class="text-right">{{ item.price != null ? Number(item.price).toFixed(2) : '-' }}</td>
+            <td class="text-right">{{ formatPrice(item.price) }}</td>
             <td class="text-right"><PnLBadge :value="(item.change_pct || 0) / 100" /></td>
             <td class="text-right"><span class="ia-screen__score">{{ item.score != null ? Number(item.score).toFixed(2) : '-' }}</span></td>
             <td>{{ formatScore(item.score_parts?.momentum) }}</td>
@@ -84,7 +84,7 @@
           <tr v-for="item in qualityItems" :key="item.code">
             <td>{{ item.code }}</td>
             <td>{{ item.name }}</td>
-            <td class="text-right">{{ item.price != null ? Number(item.price).toFixed(2) : '-' }}</td>
+            <td class="text-right">{{ formatPrice(item.price) }}</td>
             <td class="text-right"><PnLBadge :value="(item.change_pct || 0) / 100" /></td>
             <td class="text-right"><span class="ia-screen__score">{{ item.score != null ? Number(item.score).toFixed(2) : '-' }}</span></td>
             <td class="text-right">{{ item.pe_ttm != null ? Number(item.pe_ttm).toFixed(2) : '-' }}</td>
@@ -111,6 +111,7 @@ import { ref, computed, onMounted } from 'vue'
 import { listDynamicPotential, listQualityStocks } from '@/api/ia'
 import type { ScreenItem, DynamicPotentialResp, QualityStockResp } from '@/types/ia'
 import PnLBadge from '../common/PnLBadge.vue'
+import { formatPrice } from '../common/price'
 
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 

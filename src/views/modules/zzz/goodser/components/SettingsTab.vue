@@ -89,6 +89,7 @@
       </div>
       <p class="goodser__return-tip">
         密钥只在创建时显示一次；不同工具建议使用不同密钥，并按需勾选最小权限。MCP / OpenClaw 推荐使用专用永久密钥（默认读写，可按需改为只读）。
+        这里创建的是 Goodser 作用域密钥；需要跨模块全局 OpenClaw Key 请到右上角「设置 → 后端设置」生成（仅管理员）。
       </p>
       <NkLoading v-if="loadingApiKeys" />
       <div v-else class="goodser__settings-list">

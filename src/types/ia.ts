@@ -6,6 +6,8 @@ export interface Account {
   currency: string
   cost_method: string
   commission_rate: number
+  etf_commission_rate: number
+  extra_fee_rate: number
   status: string
   remark: string
   subject_id?: number | null
@@ -20,6 +22,8 @@ export interface CreateAccountReq {
   currency?: string
   cost_method?: string
   commission_rate?: number
+  etf_commission_rate?: number
+  extra_fee_rate?: number
   remark?: string
   subject_id?: number | null
 }
@@ -31,6 +35,8 @@ export interface UpdateAccountReq {
   currency?: string
   cost_method?: string
   commission_rate?: number
+  etf_commission_rate?: number
+  extra_fee_rate?: number
   status?: string
   remark?: string
   subject_id?: number | null

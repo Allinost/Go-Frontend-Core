@@ -42,6 +42,8 @@
           <th>主体</th>
           <th>成本法</th>
           <th>佣金费率</th>
+          <th>ETF 费率</th>
+          <th>额外费率</th>
           <th>状态</th>
           <th>备注</th>
           <th>操作</th>
@@ -56,6 +58,8 @@
           <td>{{ subjectName(acc.subject_id) }}</td>
           <td>{{ acc.cost_method || '-' }}</td>
           <td>{{ commissionLabel(acc.commission_rate) }}</td>
+          <td>{{ etfCommissionLabel(acc.etf_commission_rate) }}</td>
+          <td>{{ commissionLabel(acc.extra_fee_rate) }}</td>
           <td><NkTag :type="acc.status === 'active' ? 'success' : 'info'">{{ statusLabel(acc.status) }}</NkTag></td>
           <td>{{ acc.remark || '-' }}</td>
           <td>
@@ -97,10 +101,22 @@
             <NkSelect v-model="form.cost_method" :options="costMethodOptions" clearable />
           </div>
         </div>
+        <div class="ia-accounts__row">
+          <div class="ia-accounts__field">
+            <label class="ia-accounts__label">佣金费率（万分之）</label>
+            <NkInput v-model.number="commissionWan" type="number" placeholder="5 = 万5" />
+            <div class="ia-accounts__hint">股票等普通佣金；填 5 表示万5，填 2.5 表示万2.5。</div>
+          </div>
+          <div class="ia-accounts__field">
+            <label class="ia-accounts__label">ETF 佣金费率（万分之）</label>
+            <NkInput v-model.number="etfCommissionWan" type="number" placeholder="1 = 万1" />
+            <div class="ia-accounts__hint">ETF 专用佣金；填 0 表示沿用普通佣金费率。</div>
+          </div>
+        </div>
         <div class="ia-accounts__field">
-          <label class="ia-accounts__label">佣金费率（万分之）</label>
-          <NkInput v-model.number="commissionWan" type="number" placeholder="5 = 万5" />
-          <div class="ia-accounts__hint">例如填 5 表示万5，填 2.5 表示万2.5。</div>
+          <label class="ia-accounts__label">额外费率（万分之）</label>
+          <NkInput v-model.number="extraFeeWan" type="number" placeholder="0.5 = 万0.5" />
+          <div class="ia-accounts__hint">按成交金额额外叠加（如过户费/规费等），填 0 表示无额外费率。</div>
         </div>
         <div class="ia-accounts__field">
           <label class="ia-accounts__label">财务主体</label>
@@ -179,10 +195,17 @@ function commissionLabel(rate?: number) {
   if (!wan) return '-'
   return `万${Number(wan.toFixed(2))}`
 }
+function etfCommissionLabel(rate?: number) {
+  const wan = Number(rate || 0) * 10000
+  if (!wan) return '沿用'
+  return `万${Number(wan.toFixed(2))}`
+}
 
 const dialogVisible = ref(false)
 const editingId = ref<string>('')
 const commissionWan = ref<number>(0)
+const etfCommissionWan = ref<number>(0)
+const extraFeeWan = ref<number>(0)
 const form = reactive<CreateAccountReq & UpdateAccountReq & { status: string }>({
   name: '',
   type: 'broker',
@@ -190,6 +213,8 @@ const form = reactive<CreateAccountReq & UpdateAccountReq & { status: string }>(
   currency: 'CNY',
   cost_method: 'wa',
   commission_rate: 0,
+  etf_commission_rate: 0,
+  extra_fee_rate: 0,
   remark: '',
   status: 'active',
   subject_id: 0,
@@ -228,9 +253,11 @@ function reset() {
 function openCreate() {
   editingId.value = ''
   commissionWan.value = 0
+  etfCommissionWan.value = 0
+  extraFeeWan.value = 0
   Object.assign(form, {
     name: '', type: 'broker', broker: '', currency: 'CNY',
-    cost_method: 'wa', commission_rate: 0, remark: '', status: 'active', subject_id: 0,
+    cost_method: 'wa', commission_rate: 0, etf_commission_rate: 0, extra_fee_rate: 0, remark: '', status: 'active', subject_id: 0,
   })
   dialogVisible.value = true
 }
@@ -238,6 +265,8 @@ function openCreate() {
 function openEdit(acc: Account) {
   editingId.value = acc.id
   commissionWan.value = Number((Number(acc.commission_rate || 0) * 10000).toFixed(4))
+  etfCommissionWan.value = Number((Number(acc.etf_commission_rate || 0) * 10000).toFixed(4))
+  extraFeeWan.value = Number((Number(acc.extra_fee_rate || 0) * 10000).toFixed(4))
   Object.assign(form, {
     name: acc.name,
     type: acc.type,
@@ -245,6 +274,8 @@ function openEdit(acc: Account) {
     currency: acc.currency,
     cost_method: acc.cost_method,
     commission_rate: acc.commission_rate || 0,
+    etf_commission_rate: acc.etf_commission_rate || 0,
+    extra_fee_rate: acc.extra_fee_rate || 0,
     remark: acc.remark,
     status: acc.status,
     subject_id: acc.subject_id || 0,
@@ -267,6 +298,8 @@ async function handleSave() {
         currency: form.currency,
         cost_method: form.cost_method,
         commission_rate: Number(commissionWan.value || 0) / 10000,
+        etf_commission_rate: Number(etfCommissionWan.value || 0) / 10000,
+        extra_fee_rate: Number(extraFeeWan.value || 0) / 10000,
         remark: form.remark,
         status: form.status,
         subject_id: form.subject_id || 0,
@@ -280,6 +313,8 @@ async function handleSave() {
         currency: form.currency,
         cost_method: form.cost_method,
         commission_rate: Number(commissionWan.value || 0) / 10000,
+        etf_commission_rate: Number(etfCommissionWan.value || 0) / 10000,
+        extra_fee_rate: Number(extraFeeWan.value || 0) / 10000,
         remark: form.remark,
         subject_id: form.subject_id || 0,
       })

@@ -85,6 +85,23 @@
           </div>
         </div>
 
+        <div class="settings-row settings-row--full">
+          <label class="settings-label">全局 OpenClaw Key</label>
+          <div class="settings-hint">
+            创建跨模块永久集成 Key（作用域 *:*，含全部 owner/customer/integration 权限），仅管理员可用；完整密钥只在创建时显示一次。
+          </div>
+          <div class="settings-actions">
+            <NkButton size="sm" :loading="creatingGlobalKey" @click="createGlobalOpenClawKey">创建全局 OpenClaw Key</NkButton>
+          </div>
+          <div v-if="createdGlobalKey" class="settings-global-key">
+            <div class="settings-hint">请立即复制保存，关闭设置后无法再次查看：</div>
+            <code class="settings-global-key__raw">{{ createdGlobalKey }}</code>
+            <div class="settings-actions">
+              <NkButton size="sm" @click="copyGlobalOpenClawKey">复制密钥</NkButton>
+            </div>
+          </div>
+        </div>
+
         <div class="settings-hint">
           数据库、Redis、JWT、Browser 等连接/密钥仍由后端 `.env`（`APP_*` / `CHROME_REMOTE_URL`）管理，修改后需重启后端；
           此处只保存非敏感的展示配置与外部工具地址。
@@ -127,6 +144,7 @@ import {
 } from '@/utils/appSettings'
 import { getAppSettings, updateAppSettings } from '@/api/settings'
 import type { AppSettings, SettingsView } from '@/api/settings'
+import { createOpenClawAPIKey } from '@/api/auth'
 
 const props = defineProps<{ visible: boolean }>()
 const emit = defineEmits<{ (e: 'update:visible', value: boolean): void }>()
@@ -159,6 +177,8 @@ const frontendForm = reactive({
 
 const backendLoading = ref(false)
 const backendSaving = ref(false)
+const creatingGlobalKey = ref(false)
+const createdGlobalKey = ref('')
 const view = ref<SettingsView | null>(null)
 const backendForm = reactive<AppSettings>({
   public_base_url: '',
@@ -206,7 +226,10 @@ async function loadBackend() {
 watch(
   () => props.visible,
   (visible) => {
-    if (!visible) return
+    if (!visible) {
+      createdGlobalKey.value = ''
+      return
+    }
     resetFrontendForm()
     if (authStore.isAdmin) {
       activeTab.value = 'frontend'
@@ -259,6 +282,30 @@ async function saveBackend() {
     NKMessage.error(err.message || '保存后端设置失败')
   } finally {
     backendSaving.value = false
+  }
+}
+
+async function createGlobalOpenClawKey() {
+  if (!authStore.isAdmin) return
+  creatingGlobalKey.value = true
+  try {
+    const res = await createOpenClawAPIKey({ name: 'OpenClaw 全局', access: 'global' })
+    createdGlobalKey.value = res.data?.raw_key || ''
+    NKMessage.success('全局 OpenClaw Key 已创建')
+  } catch (err: any) {
+    NKMessage.error(err.message || '创建全局 OpenClaw Key 失败')
+  } finally {
+    creatingGlobalKey.value = false
+  }
+}
+
+async function copyGlobalOpenClawKey() {
+  if (!createdGlobalKey.value) return
+  try {
+    await navigator.clipboard.writeText(createdGlobalKey.value)
+    NKMessage.success('密钥已复制')
+  } catch {
+    NKMessage.warning('复制失败，请手动选择并复制密钥')
   }
 }
 </script>
@@ -315,8 +362,29 @@ async function saveBackend() {
 }
 
 .settings-row:first-child,
-.settings-form .settings-row:first-child {
+.settings-form .settings-row:first-child,
+.settings-row--full {
   grid-column: 1 / -1;
+}
+
+.settings-global-key {
+  display: flex;
+  flex-direction: column;
+  gap: $nk-spacing-xs;
+  padding: $nk-spacing-sm;
+  border: 1px dashed $nk-color-neutral-200;
+  border-radius: $nk-radius-md;
+  background: $nk-color-neutral-50;
+  &__raw {
+    padding: 8px 10px;
+    border-radius: $nk-radius-sm;
+    background: $nk-color-neutral-0;
+    border: 1px solid $nk-color-neutral-200;
+    font-family: monospace;
+    font-size: $nk-font-size-xs;
+    word-break: break-all;
+    user-select: all;
+  }
 }
 
 @include respond-to(md) {

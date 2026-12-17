@@ -102,7 +102,7 @@ export function createAPIKey(data: { name: string; scopes: string; expires_in?: 
   return postResponse<CreatedAPIKey>('/auth/api-keys', data)
 }
 
-export function createOpenClawAPIKey(data: { name?: string; scopes?: string; access?: 'read' | 'readwrite' }) {
+export function createOpenClawAPIKey(data: { name?: string; scopes?: string; access?: 'read' | 'readwrite' | 'global' }) {
   return postResponse<CreatedAPIKey>('/auth/api-keys/openclaw', data)
 }
 
