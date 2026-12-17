@@ -105,7 +105,7 @@
                       size="xs"
                       @click="openDismiss(f)"
                     >忽略</NkButton>
-                    <router-link v-if="f.navigate_to" class="fh-link" :to="f.navigate_to">跳转处理 →</router-link>
+                    <router-link v-if="f.navigate_to" class="fh-link" :to="resolveNavigate(f.navigate_to)">跳转处理 →</router-link>
                   </div>
                 </td>
               </tr>
@@ -242,6 +242,20 @@ function formatTime(v?: string) {
   if (!v) return '-'
   const d = new Date(v)
   return Number.isNaN(d.getTime()) ? v : d.toLocaleString('zh-CN')
+}
+
+// 后端 finding 的 navigate_to 使用旧短路径（如 /asset、/ia），映射到前端模块路由。
+const navigateMap: Record<string, string> = {
+  '/asset': '/modules/zzz/asset',
+  '/ia': '/modules/zzz/ia',
+  '/goals': '/modules/zzz/goals',
+  '/wealth': '/modules/zzz/wealth',
+  '/rebalance': '/modules/zzz/rebalance',
+  '/financehealth': '/modules/zzz/financehealth',
+}
+function resolveNavigate(path?: string) {
+  if (!path) return '/dashboard'
+  return navigateMap[path] || path
 }
 
 const filteredFindings = computed(() => {

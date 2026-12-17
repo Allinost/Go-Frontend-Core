@@ -72,6 +72,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/modules/zzz/ia/index.vue'),
         meta: { title: '投资分析' },
       },
+      { path: 'ia', redirect: '/modules/zzz/ia' },
+      { path: 'asset', redirect: '/modules/zzz/asset' },
+      { path: 'financehealth', redirect: '/modules/zzz/financehealth' },
+      { path: 'goals', redirect: '/modules/zzz/goals' },
+      { path: 'wealth', redirect: '/modules/zzz/wealth' },
+      { path: 'rebalance', redirect: '/modules/zzz/rebalance' },
       {
         path: 'modules/zzz/asset',
         name: 'Asset',
