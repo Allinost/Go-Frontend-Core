@@ -48,6 +48,12 @@ import type {
   SnapshotResult,
   LotListResp,
   LotBackfillResult,
+  ImportBatch,
+  ImportBatchListResp,
+  ImportReviewRow,
+  ImportReviewRowListResp,
+  ImportReviewActionResp,
+  ImportTransactionItem,
   DividendReportResp,
   FeesReportResp,
   DcaSimulateResp,
@@ -474,4 +480,47 @@ export function listLots(params?: {
 
 export function backfillLots(): Promise<ApiResponse<LotBackfillResult>> {
   return postResponse('/zzz-ia/tasks/backfill-lots')
+}
+
+// ==================== Import Review ====================
+export function listImportBatches(params?: {
+  status?: string
+  account_id?: string
+  page?: number
+  page_size?: number
+}): Promise<ApiResponse<ImportBatchListResp>> {
+  return getResponse('/zzz-ia/import/review/batches', params)
+}
+
+export function getImportBatch(id: number): Promise<ApiResponse<ImportBatch>> {
+  return getResponse(`/zzz-ia/import/review/batches/${id}`)
+}
+
+export function listImportReviewRows(params?: {
+  batch_id?: number
+  status?: string
+  account_id?: string
+  page?: number
+  page_size?: number
+}): Promise<ApiResponse<ImportReviewRowListResp>> {
+  return getResponse('/zzz-ia/import/review/rows', params)
+}
+
+export function getImportReviewRow(id: number): Promise<ApiResponse<ImportReviewRow>> {
+  return getResponse(`/zzz-ia/import/review/rows/${id}`)
+}
+
+export function confirmImportRow(id: number, note: string): Promise<ApiResponse<ImportReviewActionResp>> {
+  return postResponse(`/zzz-ia/import/review/rows/${id}/confirm`, { note })
+}
+
+export function ignoreImportRow(id: number, note: string): Promise<ApiResponse<ImportReviewActionResp>> {
+  return postResponse(`/zzz-ia/import/review/rows/${id}/ignore`, { note })
+}
+
+export function reimportImportRow(
+  id: number,
+  item: ImportTransactionItem,
+): Promise<ApiResponse<ImportReviewActionResp>> {
+  return postResponse(`/zzz-ia/import/review/rows/${id}/reimport`, item)
 }

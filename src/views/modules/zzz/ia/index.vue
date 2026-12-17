@@ -132,6 +132,7 @@ const legacyTabs: Record<string, { tab: string; sub?: string }> = {
   screen: { tab: 'market-tools', sub: 'screen' },
   'index-analysis': { tab: 'market-tools', sub: 'index' },
   import: { tab: 'data-tools', sub: 'import' },
+  review: { tab: 'data-tools', sub: 'review' },
   tasks: { tab: 'data-tools', sub: 'tasks' },
 }
 

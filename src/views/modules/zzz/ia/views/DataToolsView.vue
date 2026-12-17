@@ -18,22 +18,24 @@
         </button>
       </div>
     </div>
-    <component :is="currentView" :key="active" embedded />
+    <component :is="currentView" :key="active" embedded @go-review="active = 'review'" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import ImportView from './ImportView.vue'
+import ImportReviewView from './ImportReviewView.vue'
 import TasksView from './TasksView.vue'
 
 const props = defineProps<{ initialSub?: string }>()
 
 const tabs = [
   { label: '数据导入', value: 'import' },
+  { label: '导入待复核', value: 'review' },
   { label: '任务触发', value: 'tasks' },
 ]
-const viewMap = { import: ImportView, tasks: TasksView }
+const viewMap = { import: ImportView, review: ImportReviewView, tasks: TasksView }
 const active = ref(tabs.some((tab) => tab.value === props.initialSub) ? props.initialSub! : tabs[0].value)
 const currentView = computed(() => viewMap[active.value as keyof typeof viewMap] || ImportView)
 

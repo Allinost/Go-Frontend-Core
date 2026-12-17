@@ -42,7 +42,11 @@
         <div class="ia-import__stat"><span>总行数</span><span>{{ result.total_rows }}</span></div>
         <div class="ia-import__stat ia-import__stat--success"><span>成功</span><span>{{ result.created }}</span></div>
         <div class="ia-import__stat ia-import__stat--warning"><span>重复</span><span>{{ result.duplicates }}</span></div>
-        <div class="ia-import__stat ia-import__stat--error"><span>失败</span><span>{{ result.failed }}</span></div>
+        <div class="ia-import__stat ia-import__stat--error"><span>待复核 / 失败</span><span>{{ result.pending_review ?? result.failed }}</span></div>
+      </div>
+      <div v-if="(result.pending_review ?? 0) > 0" class="ia-import__review-banner">
+        <span>本次导入有 {{ result.pending_review }} 行进入待复核队列{{ result.batch_id ? `（批次 #${result.batch_id}）` : '' }}。</span>
+        <NkButton size="sm" type="primary" @click="emit('go-review')">去复核</NkButton>
       </div>
       <div v-if="result.assets_added?.length" class="ia-import__tag-group">
         <span class="ia-import__tag-label">自动创建的标的:</span>
@@ -64,6 +68,7 @@ import { NKMessage } from '@nkui/vue'
 import AccountSelector from '../common/AccountSelector.vue'
 
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+const emit = defineEmits<{ (e: 'go-review'): void }>()
 
 const accountId = ref('')
 const selectedFile = ref<File | null>(null)
@@ -182,6 +187,19 @@ async function handleImport() {
     &--success span:last-child { color: $nk-color-success; }
     &--warning span:last-child { color: $nk-color-warning; }
     &--error span:last-child { color: $nk-color-error; }
+  }
+  &__review-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $nk-spacing-md;
+    flex-wrap: wrap;
+    margin-bottom: $nk-spacing-md;
+    padding: $nk-spacing-sm $nk-spacing-md;
+    border-radius: $nk-radius-md;
+    background: color-mix(in srgb, $nk-color-warning 10%, transparent);
+    color: $nk-color-neutral-800;
+    font-size: $nk-font-size-sm;
   }
   &__tag-group {
     display: flex;

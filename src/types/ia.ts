@@ -442,12 +442,89 @@ export interface IndexAnalysisResp {
 }
 
 export interface ImportResult {
+  batch_id?: number
   total_rows: number
   created: number
   duplicates: number
   failed: number
+  pending_review?: number
   assets_added: string[]
   errors: string[]
+}
+
+export interface ImportTransactionItem {
+  trade_date: string
+  trade_type: string
+  code: string
+  market?: string
+  name?: string
+  asset_type?: string
+  shares?: number
+  price?: number
+  fee?: number
+  tax?: number
+  amount?: number
+  settle_date?: string
+  remark?: string
+}
+
+export interface ImportBatch {
+  id: number
+  account_id: string
+  source: string
+  filename?: string
+  status: string
+  auto_create: boolean
+  default_type?: string
+  total_rows: number
+  imported_rows: number
+  duplicate_rows: number
+  pending_review_rows: number
+  confirmed_rows: number
+  ignored_rows: number
+  created_by?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface ImportReviewRow {
+  id: number
+  batch_id: number
+  line_no: number
+  status: string
+  raw_row: Record<string, unknown>
+  raw_line?: string
+  parsed: ImportTransactionItem
+  warnings: string[]
+  errors: string[]
+  transaction_id?: number
+  asset_id?: string
+  reviewed_by?: string
+  reviewed_at?: string
+  review_note?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface ImportBatchListResp {
+  items: ImportBatch[]
+  has_more: boolean
+  total: number
+  page: number
+  page_size: number
+}
+
+export interface ImportReviewRowListResp {
+  items: ImportReviewRow[]
+  has_more: boolean
+  total: number
+  page: number
+  page_size: number
+}
+
+export interface ImportReviewActionResp {
+  row: ImportReviewRow
+  batch: ImportBatch
 }
 
 export interface DcaPlan {
