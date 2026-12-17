@@ -84,6 +84,11 @@ export interface Asset {
   maturity_date: string
   tracking_index: string
   remark: string
+  canonical_ticker?: string
+  mic?: string
+  asset_class?: string
+  region?: string
+  provider_symbols?: Record<string, string>
   created_at: string
   updated_at: string
 }
@@ -103,6 +108,11 @@ export interface CreateAssetReq {
   maturity_date?: string
   tracking_index?: string
   remark?: string
+  canonical_ticker?: string
+  mic?: string
+  asset_class?: string
+  region?: string
+  provider_symbols?: Record<string, string>
 }
 
 export interface UpdateAssetReq {
@@ -121,6 +131,11 @@ export interface UpdateAssetReq {
   maturity_date?: string
   tracking_index?: string
   remark?: string
+  canonical_ticker?: string
+  mic?: string
+  asset_class?: string
+  region?: string
+  provider_symbols?: Record<string, string>
 }
 
 export interface AssetResolveResp {
@@ -145,6 +160,10 @@ export interface AssetResolveResp {
   pe_dynamic: number
   total_mv_yi: number
   float_mv_yi: number
+  canonical_ticker?: string
+  mic?: string
+  asset_class?: string
+  region?: string
 }
 
 export interface Position {

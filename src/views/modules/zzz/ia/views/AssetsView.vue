@@ -35,6 +35,7 @@
       <thead>
         <tr>
           <th>代码</th>
+          <th>规范标识</th>
           <th>名称</th>
           <th>类型</th>
           <th>市场</th>
@@ -49,6 +50,12 @@
       <tbody>
         <tr v-for="a in assets" :key="a.id">
           <td>{{ a.code }}</td>
+          <td>
+            <div>{{ a.canonical_ticker || '-' }}</div>
+            <div class="ia-assets__sub">
+              {{ a.mic || '-' }} · {{ assetClassLabel(a.asset_class) }} · {{ a.region || '-' }}
+            </div>
+          </td>
           <td>{{ a.name }}</td>
           <td><NkTag>{{ assetTypeLabel(a.asset_type) }}</NkTag></td>
           <td>{{ marketLabel(a.market) }}</td>
@@ -217,6 +224,39 @@
           <label class="ia-assets__label">跟踪指数代码</label>
           <NkInput v-model="form.tracking_index" placeholder="如 CSI300" />
         </div>
+        <div class="ia-assets__section-title">主数据规范化（可选，留空自动派生）</div>
+        <div class="ia-assets__row">
+          <div class="ia-assets__field">
+            <label class="ia-assets__label">规范标识（canonical_ticker）</label>
+            <NkInput v-model="form.canonical_ticker" placeholder="如 600519.SH / AAPL.US" />
+          </div>
+          <div class="ia-assets__field">
+            <label class="ia-assets__label">交易场所 MIC</label>
+            <NkInput v-model="form.mic" placeholder="如 XSHG / XSHE / XHKG / XNAS" />
+          </div>
+        </div>
+        <div class="ia-assets__row">
+          <div class="ia-assets__field">
+            <label class="ia-assets__label">统一资产分类</label>
+            <NkInput v-model="form.asset_class" placeholder="equity / etf / fund / cash / fixed_income" />
+          </div>
+          <div class="ia-assets__field">
+            <label class="ia-assets__label">资产地区</label>
+            <NkInput v-model="form.region" placeholder="CN / HK / US" />
+          </div>
+        </div>
+        <div class="ia-assets__field">
+          <label class="ia-assets__label">行情 Provider Symbol 覆盖（可选）</label>
+          <div v-for="(row, index) in providerRows" :key="index" class="ia-assets__provider-row">
+            <NkInput v-model="row.provider" size="sm" placeholder="provider，如 eastmoney / tencent / fund" style="width: 220px" />
+            <NkInput v-model="row.symbol" size="sm" placeholder="覆盖 symbol，如 1.600519 / sh600519" style="flex: 1; min-width: 180px" />
+            <NkButton size="xs" variant="ghost" type="danger" @click="providerRows.splice(index, 1)">移除</NkButton>
+          </div>
+          <div class="ia-assets__provider-actions">
+            <NkButton size="sm" @click="addProviderRow">添加 Provider 覆盖</NkButton>
+            <span class="ia-assets__hint">留空不发送；清空全部后保存可清除已有覆盖映射</span>
+          </div>
+        </div>
         <div v-if="editingId" class="ia-assets__field">
           <label class="ia-assets__label">状态</label>
           <NkSelect v-model="form.status" :options="statusOptions" />
@@ -290,7 +330,18 @@ const statusOptions = [
 const assetTypeMap: Record<string, string> = { stock: '股票', etf: 'ETF', fund: '基金', deposit: '存款', wealth: '理财' }
 const marketMap: Record<string, string> = { 'CN-SH': '沪A', 'CN-SZ': '深A', HK: '港股', US: '美股', OTC: '场外', BANK: '银行' }
 const statusMap: Record<string, string> = { active: '正常', delisted: '已退市', matured: '已到期' }
+const assetClassMap: Record<string, string> = {
+  equity: '权益',
+  etf: 'ETF',
+  fund: '基金',
+  cash: '现金/存款',
+  fixed_income: '固定收益/理财',
+  real_estate: '房产',
+  commodity: '商品',
+  other: '其他',
+}
 function assetTypeLabel(t: string) { return assetTypeMap[t] || t }
+function assetClassLabel(v?: string) { return v ? assetClassMap[v] || v : '-' }
 function marketLabel(m: string) { return marketMap[m] || m }
 function statusLabel(s: string) { return statusMap[s] || s }
 function statusTag(s: string) {
@@ -301,6 +352,11 @@ function statusTag(s: string) {
 
 const dialogVisible = ref(false)
 const editingId = ref('')
+interface ProviderSymbolRow {
+  provider: string
+  symbol: string
+}
+const providerRows = ref<ProviderSymbolRow[]>([])
 const form = reactive<CreateAssetReq & UpdateAssetReq>({
   code: '',
   name: '',
@@ -316,8 +372,16 @@ const form = reactive<CreateAssetReq & UpdateAssetReq>({
   maturity_date: '',
   tracking_index: '',
   remark: '',
+  canonical_ticker: '',
+  mic: '',
+  asset_class: '',
+  region: '',
   status: 'active',
 })
+
+function addProviderRow() {
+  providerRows.value.push({ provider: '', symbol: '' })
+}
 
 const isDepositOrWealth = computed(() => form.asset_type === 'deposit' || form.asset_type === 'wealth')
 
@@ -355,8 +419,9 @@ function openCreate() {
     sub_type: '', currency: 'CNY', issuer: '', risk_level: '',
     annual_rate: undefined, lock_days: undefined,
     start_date: '', maturity_date: '', tracking_index: '',
-    remark: '', status: 'active',
+    remark: '', canonical_ticker: '', mic: '', asset_class: '', region: '', status: 'active',
   })
+  providerRows.value = []
   resetResolve()
   dialogVisible.value = true
 }
@@ -369,7 +434,13 @@ function openEdit(a: Asset) {
     annual_rate: a.annual_rate || undefined, lock_days: a.lock_days || undefined,
     start_date: a.start_date, maturity_date: a.maturity_date,
     tracking_index: a.tracking_index, remark: a.remark, status: a.status,
+    canonical_ticker: a.canonical_ticker || '', mic: a.mic || '',
+    asset_class: a.asset_class || '', region: a.region || '',
   })
+  providerRows.value = Object.entries(a.provider_symbols || {}).map(([provider, symbol]) => ({
+    provider,
+    symbol: String(symbol ?? ''),
+  }))
   resetResolve()
   dialogVisible.value = true
 }
@@ -403,6 +474,10 @@ async function handleResolve() {
     if (data.asset_type && form.asset_type === 'stock') {
       form.asset_type = data.asset_type
     }
+    if (data.canonical_ticker && !form.canonical_ticker) form.canonical_ticker = data.canonical_ticker
+    if (data.mic && !form.mic) form.mic = data.mic
+    if (data.asset_class && !form.asset_class) form.asset_class = data.asset_class
+    if (data.region && !form.region) form.region = data.region
 
     if (!data.name) {
       resolveWarning.value = '行情获取失败，请手动输入名称'
@@ -459,9 +534,29 @@ async function handleSave() {
     NKMessage.error('请填写必填项')
     return
   }
+  const providerSymbols: Record<string, string> = {}
+  for (const row of providerRows.value) {
+    const provider = String(row.provider || '').trim().toLowerCase()
+    const symbol = String(row.symbol || '').trim()
+    if (!provider || !symbol) continue
+    providerSymbols[provider] = symbol
+  }
   saving.value = true
   try {
-    const payload: any = { ...form }
+    const payload: any = { ...form, provider_symbols: providerSymbols }
+    // 规范化字段留空时不发送，让后端按 code/market/asset_type 自动派生或保留已有自定义值。
+    const canonicalTicker = String(form.canonical_ticker || '').trim()
+    const mic = String(form.mic || '').trim().toUpperCase()
+    const assetClass = String(form.asset_class || '').trim().toLowerCase()
+    const region = String(form.region || '').trim().toUpperCase()
+    if (canonicalTicker) payload.canonical_ticker = canonicalTicker
+    else delete payload.canonical_ticker
+    if (mic) payload.mic = mic
+    else delete payload.mic
+    if (assetClass) payload.asset_class = assetClass
+    else delete payload.asset_class
+    if (region) payload.region = region
+    else delete payload.region
     if (!editingId.value) delete payload.status
     if (editingId.value) {
       await updateAsset(editingId.value, payload)
@@ -534,8 +629,37 @@ onMounted(load)
     .text-right { text-align: right; }
   }
   &__btns { display: flex; gap: $nk-spacing-xs; }
+  &__sub {
+    margin-top: 2px;
+    font-size: $nk-font-size-xs;
+    color: $nk-color-neutral-500;
+  }
   &__form { display: flex; flex-direction: column; gap: $nk-spacing-md; }
   &__row { display: flex; gap: $nk-spacing-md; & > * { flex: 1; } }
+  &__section-title {
+    padding-top: $nk-spacing-xs;
+    border-top: 1px dashed $nk-color-neutral-200;
+    font-size: $nk-font-size-sm;
+    font-weight: $nk-font-weight-semibold;
+    color: $nk-color-neutral-700;
+  }
+  &__provider-row {
+    display: flex;
+    align-items: center;
+    gap: $nk-spacing-xs;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+  &__provider-actions {
+    display: flex;
+    align-items: center;
+    gap: $nk-spacing-sm;
+    flex-wrap: wrap;
+  }
+  &__hint {
+    font-size: $nk-font-size-xs;
+    color: $nk-color-neutral-400;
+  }
   &__field { display: flex; flex-direction: column; gap: $nk-spacing-xs; }
   &__label {
     font-size: $nk-font-size-sm;
