@@ -46,6 +46,8 @@ import type {
   MaturityCheckResult,
   FxRefreshResult,
   SnapshotResult,
+  LotListResp,
+  LotBackfillResult,
   DividendReportResp,
   FeesReportResp,
   DcaSimulateResp,
@@ -456,4 +458,20 @@ export function runRefreshFx(): Promise<ApiResponse<FxRefreshResult>> {
 
 export function runSnapshot(): Promise<ApiResponse<SnapshotResult>> {
   return postResponse('/zzz-ia/tasks/snapshot')
+}
+
+// ==================== Cost Lots ====================
+export function listLots(params?: {
+  account_id?: string
+  asset_id?: string
+  method?: string
+  status?: string
+  page?: number
+  page_size?: number
+}): Promise<ApiResponse<LotListResp>> {
+  return getResponse('/zzz-ia/lots', params)
+}
+
+export function backfillLots(): Promise<ApiResponse<LotBackfillResult>> {
+  return postResponse('/zzz-ia/tasks/backfill-lots')
 }

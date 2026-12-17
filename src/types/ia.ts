@@ -713,3 +713,51 @@ export interface PaginatedResp<T> {
   has_more: boolean
   total: number
 }
+
+export interface Lot {
+  id: number
+  account_id: string
+  account_name?: string
+  asset_id: string
+  asset_code?: string
+  asset_name?: string
+  open_transaction_id: number
+  method: string
+  status: string
+  currency: string
+  original_shares: number
+  remaining_shares: number
+  unit_cost: number
+  original_cost: number
+  remaining_cost: number
+  realized_pnl: number
+  opened_at: string
+  closed_at?: string
+  created_at?: string
+  updated_at?: string
+}
+
+export interface LotSummary {
+  open_lots: number
+  closed_lots: number
+  open_shares: number
+  open_cost: number
+  realized_pnl: number
+}
+
+export interface LotListResp {
+  items: Lot[]
+  has_more: boolean
+  total: number
+  page: number
+  page_size: number
+  summary: LotSummary
+}
+
+export interface LotBackfillResult {
+  accounts_processed: number
+  assets_processed: number
+  lots: number
+  validated: boolean
+  errors: string[]
+}

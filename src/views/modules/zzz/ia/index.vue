@@ -41,6 +41,7 @@ import AccountsView from './views/AccountsView.vue'
 import AssetsView from './views/AssetsView.vue'
 import PositionsView from './views/PositionsView.vue'
 import TransactionsView from './views/TransactionsView.vue'
+import LotsView from './views/LotsView.vue'
 import CashFeesView from './views/CashFeesView.vue'
 import AllocationsView from './views/AllocationsView.vue'
 import FxRatesView from './views/FxRatesView.vue'
@@ -76,6 +77,7 @@ const groups: NavGroup[] = [
     label: '交易与流水',
     items: [
       { label: '交易记录', value: 'transactions' },
+      { label: '成本批次', value: 'lots' },
       { label: '资金与费用', value: 'cash-fees' },
       { label: '定投计划', value: 'dca' },
     ],
@@ -104,6 +106,7 @@ const viewMap: Record<string, Component> = {
   assets: AssetsView,
   positions: PositionsView,
   transactions: TransactionsView,
+  lots: LotsView,
   'cash-fees': CashFeesView,
   allocations: AllocationsView,
   'fx-rates': FxRatesView,
