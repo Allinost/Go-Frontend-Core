@@ -35,6 +35,9 @@
                 {{ formatPct(returns.xirr) }}
               </span>
               <span class="ia-returns__metric-hint">资金流不足时为 -</span>
+              <span v-if="returns.xirr_window" class="ia-returns__metric-hint">
+                窗口 {{ dateOnly(returns.xirr_window.start_date) }} ~ {{ dateOnly(returns.xirr_window.end_date) }}（{{ returns.xirr_window.days }} 天 / {{ returns.xirr_window.cash_flow_count }} 笔外部现金流）
+              </span>
             </div>
           </NkCard>
           <NkCard>
@@ -50,6 +53,16 @@
           <span>期初 {{ formatMoney(returns.start_value) }} · 期末 {{ formatMoney(returns.end_value) }}</span>
         </div>
         <p v-if="returns.note" class="ia-returns__note">{{ returns.note }}</p>
+        <MetricQualityPanel
+          title="收益率指标质量与口径"
+          :data-quality="returns.data_quality"
+          :warnings="returns.warnings"
+          :metrics="returns.metrics"
+          :as-of="returns.as_of"
+          :method="returns.method"
+          :labels="metricLabels"
+          :format="formatMetric"
+        />
       </div>
   </div>
 </template>
@@ -60,8 +73,23 @@ import { getReturns } from '@/api/ia'
 import type { ReturnsResp } from '@/types/ia'
 import AccountSelector from '../common/AccountSelector.vue'
 import DateRangePicker from '../common/DateRangePicker.vue'
+import MetricQualityPanel from '../common/MetricQualityPanel.vue'
 
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
+const metricLabels: Record<string, string> = {
+  start_value: '起始资产（CNY）',
+  end_value: '结束资产（CNY）',
+  net_external_flow: '净外部资金流（CNY）',
+  simple_return: '简单收益率',
+  money_weighted: '资金加权收益率（Modified Dietz）',
+  xirr: '年化资金加权收益率（XIRR）',
+}
+const ratioMetricKeys = new Set(['simple_return', 'money_weighted', 'xirr'])
+function formatMetric(key: string, value: number | null) {
+  if (value == null) return 'N/A'
+  return ratioMetricKeys.has(key) ? formatPct(value) : formatMoney(value)
+}
 
 const loading = ref(false)
 const returns = ref<ReturnsResp | null>(null)

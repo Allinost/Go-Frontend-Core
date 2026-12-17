@@ -260,6 +260,32 @@ export interface ConcentrationItem {
   breach: boolean
 }
 
+export interface AnnualizedWindow {
+  start_date: string
+  end_date: string
+  days: number
+  sample_days: number
+}
+
+export interface DrawdownDetail {
+  peak_date: string
+  peak_value: number
+  trough_date: string
+  trough_value: number
+  recovery_date?: string
+  max_drawdown: number
+  decline_days: number
+  recovery_days?: number
+  recovered: boolean
+}
+
+export interface XIRRWindow {
+  start_date: string
+  end_date: string
+  days: number
+  cash_flow_count: number
+}
+
 export interface RiskMetricsResp {
   scope: string
   start_date: string
@@ -276,6 +302,13 @@ export interface RiskMetricsResp {
   hhi: number
   concentration: ConcentrationItem[]
   note?: string
+  metrics?: Record<string, AttributionMetric>
+  data_quality?: string
+  warnings?: string[]
+  as_of?: string
+  method?: string
+  annualized_window?: AnnualizedWindow
+  drawdown_detail?: DrawdownDetail
 }
 
 export interface EquityCurvePoint {
@@ -309,6 +342,12 @@ export interface ReturnsResp {
   xirr?: number | null
   flow_count: number
   note?: string
+  metrics?: Record<string, AttributionMetric>
+  data_quality?: string
+  warnings?: string[]
+  as_of?: string
+  method?: string
+  xirr_window?: XIRRWindow
 }
 
 export interface AttributionMetric {
