@@ -38,6 +38,15 @@ import type {
   UpsertItemPayload,
   UpsertLedgerPayload,
   UpsertRetirementPlanPayload,
+  BudgetGroupView,
+  BudgetGroupListResp,
+  BudgetGroupPlanResp,
+  CreateBudgetGroupReq,
+  UpdateBudgetGroupReq,
+  BudgetGroupItemReq,
+  BudgetOverrideItemReq,
+  CopyBudgetMonthResp,
+  SpendingInsightsResp,
 } from '@/types/asset'
 
 export function getAssetOverview(scope?: string, subjectID?: number): Promise<ApiResponse<AssetOverview>> {
@@ -347,4 +356,62 @@ export function archiveAnnualReport(data: { year: number; subject_id?: number | 
 
 export function listAnnualArchives(params?: { year?: number; subject_id?: number }): Promise<ApiResponse<FinanceArchive[]>> {
   return getResponse('/zzz-asset/reports/archives', params)
+}
+
+// ---------- 预算组 / 月度计划 / 支出洞察（WFO-28/29） ----------
+
+export function listBudgetGroups(params?: { subject_id?: number; status?: string }): Promise<ApiResponse<BudgetGroupListResp>> {
+  return getResponse('/zzz-asset/budget-groups', params)
+}
+
+export function createBudgetGroup(data: CreateBudgetGroupReq): Promise<ApiResponse<BudgetGroupView>> {
+  return postResponse('/zzz-asset/budget-groups', data)
+}
+
+export function getBudgetGroup(id: number): Promise<ApiResponse<BudgetGroupView>> {
+  return getResponse(`/zzz-asset/budget-groups/${id}`)
+}
+
+export function updateBudgetGroup(id: number, data: UpdateBudgetGroupReq): Promise<ApiResponse<BudgetGroupView>> {
+  return putResponse(`/zzz-asset/budget-groups/${id}`, data)
+}
+
+export function deleteBudgetGroup(id: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-asset/budget-groups/${id}`)
+}
+
+export function replaceBudgetGroupItems(id: number, items: BudgetGroupItemReq[]): Promise<ApiResponse<BudgetGroupView>> {
+  return putResponse(`/zzz-asset/budget-groups/${id}/items`, { items })
+}
+
+export function getBudgetGroupPlan(id: number, periodKey: string): Promise<ApiResponse<BudgetGroupPlanResp>> {
+  return getResponse(`/zzz-asset/budget-groups/${id}/plan`, { period_key: periodKey })
+}
+
+export function replaceBudgetGroupOverrides(
+  id: number,
+  periodKey: string,
+  items: BudgetOverrideItemReq[],
+): Promise<ApiResponse<BudgetGroupPlanResp>> {
+  return putResponse(`/zzz-asset/budget-groups/${id}/overrides/${periodKey}`, { items })
+}
+
+export function clearBudgetGroupOverrides(id: number, periodKey: string): Promise<ApiResponse<BudgetGroupPlanResp>> {
+  return deleteResponse(`/zzz-asset/budget-groups/${id}/overrides/${periodKey}`)
+}
+
+export function copyBudgetMonth(
+  id: number,
+  data: { from_period_key: string; to_period_key: string },
+): Promise<ApiResponse<CopyBudgetMonthResp>> {
+  return postResponse(`/zzz-asset/budget-groups/${id}/copy`, data)
+}
+
+export function getSpendingInsights(params?: {
+  subject_id?: number
+  as_of_month?: string
+  months?: number
+  top_n?: number
+}): Promise<ApiResponse<SpendingInsightsResp>> {
+  return getResponse('/zzz-asset/spending-insights', params)
 }

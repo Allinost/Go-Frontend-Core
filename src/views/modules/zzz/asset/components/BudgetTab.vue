@@ -1,74 +1,90 @@
 <template>
-  <div>
-    <div class="asset-toolbar">
-      <NkInput v-model="periodKey" size="sm" placeholder="2027-01" style="width: 120px" @change="loadProgress" />
-      <NkButton size="sm" @click="loadProgress">刷新</NkButton>
-      <div class="asset-toolbar__spacer" />
-      <NkButton v-if="can('asset.budget', 'create')" size="sm" type="primary" @click="openBudget()">新建预算</NkButton>
+  <div class="budget-tab">
+    <div class="budget-tab__modes">
+      <button
+        v-for="m in modes"
+        :key="m.value"
+        type="button"
+        class="budget-tab__mode"
+        :class="{ 'budget-tab__mode--active': mode === m.value }"
+        @click="mode = m.value"
+      >{{ m.label }}</button>
     </div>
-    <NkCard>
-      <div class="asset-table-wrap">
-        <table class="asset-table">
-          <thead><tr><th>名称</th><th>分类</th><th>预算</th><th>已用</th><th>剩余</th><th>使用率</th><th>操作</th></tr></thead>
-          <tbody>
-            <tr v-for="p in progress" :key="p.budget_id">
-              <td>{{ p.name }}<div class="asset-muted">{{ p.period_key }}</div></td>
-              <td>{{ p.category_name }}</td>
-              <td>{{ moneyText(p.budget) }}</td>
-              <td>{{ moneyText(p.spent) }}</td>
-              <td :class="p.exceeded ? 'asset-danger' : ''">{{ moneyText(p.remaining) }}</td>
-              <td>
-                <span :class="p.exceeded ? 'asset-danger' : ''">{{ p.usage_percent }}%</span>
-                <div class="asset-bar"><span :style="{ width: Math.min(100, Number(p.usage_percent)) + '%' }" :class="{ 'asset-bar__danger': p.exceeded }" /></div>
-              </td>
-              <td>
-                <NkButton v-if="can('asset.budget', 'update')" size="sm" variant="ghost" @click="openBudgetByProgress(p)">编辑</NkButton>
-                <NkButton v-if="can('asset.budget', 'delete')" size="sm" variant="ghost" type="danger" @click="removeBudget(p)">删除</NkButton>
-                <span v-if="!can('asset.budget', 'update') && !can('asset.budget', 'delete')" class="asset-muted">—</span>
-              </td>
-            </tr>
-            <tr v-if="progress.length === 0"><td colspan="7" class="asset-empty"><NkEmpty description="暂无预算" /></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </NkCard>
 
-    <NkCard style="margin-top: 12px">
-      <div class="asset-card__title asset-card__title--row">
-        <span>分类规则</span>
-        <NkButton v-if="can('asset.rule', 'create')" size="sm" type="primary" @click="openRule()">新建规则</NkButton>
+    <BudgetGroupsPanel v-if="mode === 'groups'" />
+    <SpendingInsightsPanel v-else-if="mode === 'insights'" />
+
+    <template v-if="mode === 'legacy'">
+      <div class="asset-toolbar">
+        <NkInput v-model="periodKey" size="sm" placeholder="2027-01" style="width: 120px" @change="loadProgress" />
+        <NkButton size="sm" @click="loadProgress">刷新</NkButton>
+        <div class="asset-toolbar__spacer" />
+        <NkButton v-if="can('asset.budget', 'create')" size="sm" type="primary" @click="openBudget()">新建预算</NkButton>
       </div>
-      <div class="asset-table-wrap">
-        <table class="asset-table">
-          <thead><tr><th>规则</th><th>匹配</th><th>分类</th><th>模式</th><th>命中</th><th>操作</th></tr></thead>
-          <tbody>
-            <tr v-for="r in rules" :key="r.id">
-              <td>{{ r.name }}<div class="asset-muted">P{{ r.priority }} · {{ r.entry_type || '全部类型' }}</div></td>
-              <td>{{ ruleMatchLabel(r) }}</td>
-              <td>{{ categoryName(r.category_id) }}</td>
-              <td><NkTag size="sm" :type="r.mode === 'auto' ? 'success' : 'neutral'">{{ r.mode === 'auto' ? '自动' : '试跑' }}</NkTag></td>
-              <td>{{ r.hit_count }}</td>
-              <td>
-                <NkButton v-if="can('asset.rule', 'update')" size="sm" variant="ghost" @click="openRule(r)">编辑</NkButton>
-                <NkButton v-if="can('asset.rule', 'delete')" size="sm" variant="ghost" type="danger" @click="removeRule(r)">删除</NkButton>
-                <span v-if="!can('asset.rule', 'update') && !can('asset.rule', 'delete')" class="asset-muted">—</span>
-              </td>
-            </tr>
-            <tr v-if="rules.length === 0"><td colspan="6" class="asset-empty"><NkEmpty description="暂无规则" /></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="asset-form" style="margin-top: 12px">
-        <NkInput v-model="dryRun.vendor" placeholder="试跑商户" />
-        <NkInput v-model="dryRun.note" placeholder="试跑备注" />
-        <NkInput v-model="dryRun.amount" placeholder="金额" />
-        <NkSelect v-model="dryRun.entry_type" :options="entryOptions" clearable placeholder="凭证类型" />
-        <NkButton size="sm" @click="runDryRun">试跑</NkButton>
-      </div>
-      <div v-if="dryRunResult.length" class="asset-muted" style="margin-top: 8px">
-        命中：{{ dryRunResult.map((r) => r.name).join('、') }}
-      </div>
-    </NkCard>
+      <NkCard>
+        <div class="asset-table-wrap">
+          <table class="asset-table">
+            <thead><tr><th>名称</th><th>分类</th><th>预算</th><th>已用</th><th>剩余</th><th>使用率</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr v-for="p in progress" :key="p.budget_id">
+                <td>{{ p.name }}<div class="asset-muted">{{ p.period_key }}</div></td>
+                <td>{{ p.category_name }}</td>
+                <td>{{ moneyText(p.budget) }}</td>
+                <td>{{ moneyText(p.spent) }}</td>
+                <td :class="p.exceeded ? 'asset-danger' : ''">{{ moneyText(p.remaining) }}</td>
+                <td>
+                  <span :class="p.exceeded ? 'asset-danger' : ''">{{ p.usage_percent }}%</span>
+                  <div class="asset-bar"><span :style="{ width: Math.min(100, Number(p.usage_percent)) + '%' }" :class="{ 'asset-bar__danger': p.exceeded }" /></div>
+                </td>
+                <td>
+                  <NkButton v-if="can('asset.budget', 'update')" size="sm" variant="ghost" @click="openBudgetByProgress(p)">编辑</NkButton>
+                  <NkButton v-if="can('asset.budget', 'delete')" size="sm" variant="ghost" type="danger" @click="removeBudget(p)">删除</NkButton>
+                  <span v-if="!can('asset.budget', 'update') && !can('asset.budget', 'delete')" class="asset-muted">—</span>
+                </td>
+              </tr>
+              <tr v-if="progress.length === 0"><td colspan="7" class="asset-empty"><NkEmpty description="暂无预算" /></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </NkCard>
+
+      <NkCard style="margin-top: 12px">
+        <div class="asset-card__title asset-card__title--row">
+          <span>分类规则</span>
+          <NkButton v-if="can('asset.rule', 'create')" size="sm" type="primary" @click="openRule()">新建规则</NkButton>
+        </div>
+        <div class="asset-table-wrap">
+          <table class="asset-table">
+            <thead><tr><th>规则</th><th>匹配</th><th>分类</th><th>模式</th><th>命中</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr v-for="r in rules" :key="r.id">
+                <td>{{ r.name }}<div class="asset-muted">P{{ r.priority }} · {{ r.entry_type || '全部类型' }}</div></td>
+                <td>{{ ruleMatchLabel(r) }}</td>
+                <td>{{ categoryName(r.category_id) }}</td>
+                <td><NkTag size="sm" :type="r.mode === 'auto' ? 'success' : 'neutral'">{{ r.mode === 'auto' ? '自动' : '试跑' }}</NkTag></td>
+                <td>{{ r.hit_count }}</td>
+                <td>
+                  <NkButton v-if="can('asset.rule', 'update')" size="sm" variant="ghost" @click="openRule(r)">编辑</NkButton>
+                  <NkButton v-if="can('asset.rule', 'delete')" size="sm" variant="ghost" type="danger" @click="removeRule(r)">删除</NkButton>
+                  <span v-if="!can('asset.rule', 'update') && !can('asset.rule', 'delete')" class="asset-muted">—</span>
+                </td>
+              </tr>
+              <tr v-if="rules.length === 0"><td colspan="6" class="asset-empty"><NkEmpty description="暂无规则" /></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="asset-form" style="margin-top: 12px">
+          <NkInput v-model="dryRun.vendor" placeholder="试跑商户" />
+          <NkInput v-model="dryRun.note" placeholder="试跑备注" />
+          <NkInput v-model="dryRun.amount" placeholder="金额" />
+          <NkSelect v-model="dryRun.entry_type" :options="entryOptions" clearable placeholder="凭证类型" />
+          <NkButton size="sm" @click="runDryRun">试跑</NkButton>
+        </div>
+        <div v-if="dryRunResult.length" class="asset-muted" style="margin-top: 8px">
+          命中：{{ dryRunResult.map((r) => r.name).join('、') }}
+        </div>
+      </NkCard>
+    </template>
 
     <NkDialog v-model:visible="budgetDialog" :title="budgetForm.id ? '编辑预算' : '新建预算'" :width="520" :loading="saving" confirm-text="保存" @confirm="saveBudget">
       <div class="asset-form">
@@ -100,16 +116,24 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, onMounted, reactive, ref } from 'vue'
+import { computed, inject, reactive, ref, watch } from 'vue'
 import { NKMessage } from '@nkui/vue'
 import {
   createAssetBudget, createCategoryRule, deleteAssetBudget, deleteCategoryRule,
   dryRunCategoryRules, getBudgetProgress, listCategoryRules, updateAssetBudget, updateCategoryRule,
 } from '@/api/asset'
 import type { AssetCategory, BudgetProgress, CategoryRule } from '@/types/asset'
+import BudgetGroupsPanel from './BudgetGroupsPanel.vue'
+import SpendingInsightsPanel from './SpendingInsightsPanel.vue'
 
 const s: any = inject('assetTabState')
 const can = s.can
+const mode = ref<'groups' | 'insights' | 'legacy'>('groups')
+const modes: { label: string; value: 'groups' | 'insights' | 'legacy' }[] = [
+  { label: '预算组月度计划', value: 'groups' },
+  { label: '支出洞察', value: 'insights' },
+  { label: '旧版预算与分类规则', value: 'legacy' },
+]
 const progress = ref<BudgetProgress[]>([])
 const rules = ref<CategoryRule[]>([])
 const periodKey = ref(new Date().toISOString().slice(0, 7))
@@ -206,5 +230,45 @@ async function runDryRun() {
   } catch (e: any) { NKMessage.error(e.message) }
 }
 
-onMounted(loadProgress)
+// 旧版预算与规则仅在切换到旧版页签时加载，默认展示预算组月度计划。
+watch(mode, (value) => {
+  if (value === 'legacy' && progress.value.length === 0 && rules.value.length === 0) {
+    loadProgress()
+  }
+})
 </script>
+
+<style lang="scss" scoped>
+.budget-tab {
+  display: flex;
+  flex-direction: column;
+  gap: $nk-spacing-md;
+  &__modes {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid $nk-color-neutral-200;
+    border-radius: $nk-radius-lg;
+    background: $nk-color-neutral-50;
+    align-self: flex-start;
+    flex-wrap: wrap;
+  }
+  &__mode {
+    border: 0;
+    background: transparent;
+    padding: 7px 14px;
+    border-radius: $nk-radius-md;
+    color: $nk-color-neutral-600;
+    font-size: $nk-font-size-sm;
+    cursor: pointer;
+    transition: all 0.15s;
+    &:hover { color: $nk-color-neutral-900; }
+    &--active {
+      background: $nk-color-neutral-0;
+      color: $nk-color-primary-600;
+      font-weight: $nk-font-weight-semibold;
+      box-shadow: 0 2px 8px color-mix(in srgb, #0f172a 8%, transparent);
+    }
+  }
+}
+</style>

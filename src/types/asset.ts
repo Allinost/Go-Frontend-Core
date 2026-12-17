@@ -590,3 +590,154 @@ export interface UpsertRetirementPlanPayload {
   scenario?: string
   note?: string
 }
+
+// ---------- 预算组 / 月度计划 / 支出洞察（WFO-28/29） ----------
+
+export interface BudgetGroup {
+  id: number
+  subject_id?: number | null
+  name: string
+  currency: string
+  rollover_default: boolean
+  status: string
+  note: string
+  created_by?: string
+  updated_by?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface BudgetGroupItem {
+  id: number
+  group_id: number
+  category_id?: number | null
+  name: string
+  default_monthly_amount: string
+  rollover: boolean
+  include_in_stats: boolean
+  sort_order: number
+  status: string
+  note: string
+  created_at: string
+  updated_at: string
+}
+
+export interface BudgetGroupView extends BudgetGroup {
+  items: BudgetGroupItem[]
+}
+
+export interface BudgetGroupListResp {
+  items: BudgetGroupView[]
+}
+
+export interface BudgetPlanItem {
+  item_id: number
+  category_id?: number | null
+  category_name: string
+  name: string
+  default_monthly_amount: string
+  override_amount?: string
+  has_override: boolean
+  rollover: boolean
+  rollover_carry_in: string
+  effective_budget: string
+  spent: string
+  remaining: string
+  usage_percent: string
+  exceeded: boolean
+}
+
+export interface BudgetGroupPlanResp {
+  group_id: number
+  group_name: string
+  period_key: string
+  currency: string
+  total_budget: string
+  total_spent: string
+  total_remaining: string
+  items: BudgetPlanItem[]
+}
+
+export interface CreateBudgetGroupReq {
+  subject_id?: number | null
+  name: string
+  currency?: string
+  rollover_default?: boolean
+  status?: string
+  note?: string
+}
+
+export interface UpdateBudgetGroupReq {
+  subject_id?: number | null
+  name?: string
+  currency?: string
+  rollover_default?: boolean
+  status?: string
+  note?: string
+}
+
+export interface BudgetGroupItemReq {
+  category_id?: number | null
+  name: string
+  default_monthly_amount: string
+  rollover?: boolean
+  include_in_stats?: boolean
+  sort_order?: number
+  status?: string
+  note?: string
+}
+
+export interface BudgetOverrideItemReq {
+  item_id: number
+  amount: string
+  note?: string
+}
+
+export interface CopyBudgetMonthResp {
+  from_period_key: string
+  to_period_key: string
+  copied: number
+  plan: BudgetGroupPlanResp
+}
+
+export interface SpendingInsightCategory {
+  category_id: number
+  category_name: string
+  amount: string
+  share_percent: number
+  current_month_amount: string
+  previous_month_amount: string
+  change_percent?: number
+}
+
+export interface SpendingInsightMonth {
+  month: string
+  total: string
+  top_category: string
+  top_category_amount: string
+}
+
+export interface SpendingInsightLargestExpense {
+  journal_id: number
+  occurred_date: string
+  vendor: string
+  note: string
+  category_name: string
+  amount: string
+}
+
+export interface SpendingInsightsResp {
+  as_of_month: string
+  from_month: string
+  to_month: string
+  months: number
+  total_expense: string
+  monthly_average: string
+  current_month_expense: string
+  previous_month_expense: string
+  mom_change_percent?: number
+  top_categories: SpendingInsightCategory[]
+  monthly_trend: SpendingInsightMonth[]
+  largest_expenses: SpendingInsightLargestExpense[]
+  highlights: string[]
+}
