@@ -85,6 +85,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '理财目标' },
       },
       {
+        path: 'modules/zzz/wealth',
+        name: 'Wealth',
+        component: () => import('@/views/modules/zzz/wealth/index.vue'),
+        meta: { title: '财富总览' },
+      },
+      {
         path: 'modules/zzz/food',
         name: 'Food',
         component: () => import('@/views/modules/zzz/food/index.vue'),

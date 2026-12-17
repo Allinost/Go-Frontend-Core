@@ -66,6 +66,40 @@
       <NkEmpty v-else description="暂无可用服务" />
     </div>
 
+    <div v-if="canWealth" class="dashboard__wealth">
+      <NkCard>
+        <div class="dashboard__wealth-head">
+          <div>
+            <h3>统一财富总览</h3>
+            <p class="dashboard__wealth-sub">资产账户与投资分析账户统一 CNY 口径，关联包装账户去重对账</p>
+          </div>
+          <router-link class="dashboard__wealth-link" to="/modules/zzz/wealth">查看详情与下钻 →</router-link>
+        </div>
+        <NkLoading v-if="wealthLoading" />
+        <div v-else-if="wealth" class="dashboard__wealth-grid">
+          <div class="dashboard__wealth-item">
+            <span>总资产</span>
+            <strong>{{ wealthMoney(wealth.totals.total_assets) }}</strong>
+          </div>
+          <div class="dashboard__wealth-item">
+            <span>净资产</span>
+            <strong class="dashboard__wealth-primary">{{ wealthMoney(wealth.totals.net_worth) }}</strong>
+          </div>
+          <div class="dashboard__wealth-item">
+            <span>总负债</span>
+            <strong class="dashboard__wealth-danger">{{ wealthMoney(wealth.totals.total_liabilities) }}</strong>
+          </div>
+          <div class="dashboard__wealth-item">
+            <span>投资市值</span>
+            <strong>{{ wealthMoney(wealth.totals.investment_value) }}</strong>
+          </div>
+        </div>
+        <div v-else class="dashboard__wealth-empty">
+          暂无法加载财富总览，<router-link class="dashboard__wealth-link" to="/modules/zzz/wealth">前往财富总览页面</router-link>
+        </div>
+      </NkCard>
+    </div>
+
     <div class="dashboard__welcome">
       <NkCard>
         <h3>欢迎使用 Go 后端管理系统</h3>
@@ -76,16 +110,39 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { listServices } from '@/api/servicenav'
 import type { ServiceItem } from '@/api/servicenav'
+import { getWealthOverview } from '@/api/wealth'
+import type { WealthOverview } from '@/types/wealth'
 import { NKMessage } from '@nkui/vue'
 import { getIntranetHost, getEasytierHost } from '@/utils/appSettings'
 
 const authStore = useAuthStore()
 const loading = ref(true)
 const services = ref<ServiceItem[]>([])
+const canWealth = computed(() => authStore.hasPermission('wealth', 'read'))
+const wealthLoading = ref(false)
+const wealth = ref<WealthOverview | null>(null)
+
+function wealthMoney(value?: number | null) {
+  if (value == null || !Number.isFinite(Number(value))) return '-'
+  return `¥${Number(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+async function fetchWealth() {
+  if (!canWealth.value) return
+  wealthLoading.value = true
+  try {
+    const res = await getWealthOverview()
+    wealth.value = res.data
+  } catch {
+    wealth.value = null
+  } finally {
+    wealthLoading.value = false
+  }
+}
 
 async function fetchServices() {
   loading.value = true
@@ -109,7 +166,10 @@ function easytierHref(item: ServiceItem): string {
   return `${proto}://${getEasytierHost()}:${item.easytier_port}`
 }
 
-onMounted(fetchServices)
+onMounted(() => {
+  fetchServices()
+  fetchWealth()
+})
 </script>
 
 <style lang="scss" scoped>
@@ -204,6 +264,80 @@ onMounted(fetchServices)
     &--right {
       margin-left: auto;
     }
+  }
+
+  &__wealth {
+    margin-bottom: $nk-spacing-xl;
+  }
+
+  &__wealth-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: $nk-spacing-md;
+    flex-wrap: wrap;
+    margin-bottom: $nk-spacing-md;
+
+    h3 {
+      margin: 0 0 4px;
+      font-size: $nk-font-size-lg;
+      color: $nk-color-neutral-900;
+    }
+  }
+
+  &__wealth-sub {
+    margin: 0;
+    font-size: $nk-font-size-sm;
+    color: $nk-color-neutral-500;
+  }
+
+  &__wealth-link {
+    font-size: $nk-font-size-sm;
+    color: $nk-color-primary-600;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__wealth-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: $nk-spacing-md;
+  }
+
+  &__wealth-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: $nk-spacing-md;
+    border-radius: $nk-radius-md;
+    background: $nk-color-neutral-50;
+
+    span {
+      font-size: $nk-font-size-sm;
+      color: $nk-color-neutral-500;
+    }
+
+    strong {
+      font-size: $nk-font-size-xl;
+      color: $nk-color-neutral-900;
+    }
+  }
+
+  &__wealth-primary {
+    color: $nk-color-primary-600 !important;
+  }
+
+  &__wealth-danger {
+    color: $nk-color-error !important;
+  }
+
+  &__wealth-empty {
+    font-size: $nk-font-size-sm;
+    color: $nk-color-neutral-500;
   }
 
   &__welcome {
