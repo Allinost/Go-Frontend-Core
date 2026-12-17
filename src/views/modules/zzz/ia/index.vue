@@ -124,6 +124,7 @@ const legacyTabs: Record<string, { tab: string; sub?: string }> = {
   risk: { tab: 'performance', sub: 'risk' },
   'equity-curve': { tab: 'performance', sub: 'curve' },
   returns: { tab: 'performance', sub: 'returns' },
+  attribution: { tab: 'performance', sub: 'attribution' },
   'trades-review': { tab: 'trade-reports', sub: 'trades' },
   dividends: { tab: 'trade-reports', sub: 'dividends' },
   'fees-report': { tab: 'trade-reports', sub: 'fees' },

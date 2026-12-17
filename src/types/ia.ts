@@ -292,6 +292,68 @@ export interface ReturnsResp {
   note?: string
 }
 
+export interface AttributionMetric {
+  value: number | null
+  data_quality: string
+  warnings: string[]
+  na_reason?: string
+  as_of: string
+  method: string
+}
+
+export interface AttributionComponents {
+  dividends: number
+  realized: number
+  unrealized: number
+  fx: number
+  fees: number
+  taxes: number
+  residual: number
+}
+
+export interface CurrencyAttribution {
+  currency: string
+  start_exposure_local: number
+  end_exposure_local: number
+  net_external_flow_local: number
+  local_gain: number
+  start_fx_rate: number
+  end_fx_rate: number
+  gain_cny: number
+  dividends_cny: number
+  realized_cny: number
+  unrealized_cny: number
+  fx_impact_cny: number
+  fees_cny: number
+  taxes_cny: number
+}
+
+export interface AttributionResp {
+  scope: string
+  start_date: string
+  end_date: string
+  exposure_start_date: string
+  exposure_end_date: string
+  base_currency: string
+  start_value_cny: number
+  end_value_cny: number
+  deposits_cny: number
+  withdrawals_cny: number
+  transfers_net_cny: number
+  net_external_flow_cny: number
+  total_pnl_cny: number
+  components: AttributionComponents
+  currencies: CurrencyAttribution[]
+  metrics: Record<string, AttributionMetric>
+  residual_tolerance_cny: number
+  residual_exceeded: boolean
+  data_quality: string
+  warnings: string[]
+  as_of: string
+  method: string
+  note?: string
+}
+
 export interface TradesReviewResp {
   scope?: string
   assets: AssetTradeReview[]

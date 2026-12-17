@@ -17,6 +17,7 @@ import type {
   RiskMetricsResp,
   EquityCurveResp,
   ReturnsResp,
+  AttributionResp,
   TradesReviewResp,
   PriceAlert,
   CreateAlertReq,
@@ -332,6 +333,14 @@ export function getReturns(params?: {
   end?: string
 }): Promise<ApiResponse<ReturnsResp>> {
   return getResponse('/zzz-ia/analytics/returns', params)
+}
+
+export function getAttribution(params?: {
+  account_id?: string
+  start?: string
+  end?: string
+}): Promise<ApiResponse<AttributionResp>> {
+  return getResponse('/zzz-ia/analytics/attribution', params)
 }
 
 export function getTradesReview(params?: {

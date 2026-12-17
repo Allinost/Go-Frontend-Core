@@ -27,6 +27,7 @@ import { computed, ref, watch } from 'vue'
 import EquityCurveView from './EquityCurveView.vue'
 import ReturnsView from './ReturnsView.vue'
 import RiskView from './RiskView.vue'
+import AttributionView from './AttributionView.vue'
 
 const props = defineProps<{ initialSub?: string }>()
 
@@ -34,8 +35,9 @@ const tabs = [
   { label: '收益曲线', value: 'curve' },
   { label: '收益率', value: 'returns' },
   { label: '风险指标', value: 'risk' },
+  { label: '绩效归因', value: 'attribution' },
 ]
-const viewMap = { curve: EquityCurveView, returns: ReturnsView, risk: RiskView }
+const viewMap = { curve: EquityCurveView, returns: ReturnsView, risk: RiskView, attribution: AttributionView }
 const active = ref(tabs.some((tab) => tab.value === props.initialSub) ? props.initialSub! : tabs[0].value)
 const currentView = computed(() => viewMap[active.value as keyof typeof viewMap] || EquityCurveView)
 
