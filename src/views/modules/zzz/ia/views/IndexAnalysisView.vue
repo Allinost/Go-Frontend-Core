@@ -4,13 +4,17 @@
       <h2 v-if="!embedded" class="ia-index__title">指数分析</h2>
       <div class="ia-index__filters">
         <NkSelect v-model="selectedIndexes" :options="indexOptions" multiple placeholder="选择指数" class="ia-index__select" />
-        <NkSelect v-model="years" :options="yearOptions" class="ia-index__select ia-index__select--year" @change="load" />
-        <NkButton @click="load">刷新</NkButton>
       </div>
+    </div>
+    <div class="ia-index__meta">
+      <span v-if="data?.generated_at">快照时间: {{ formatTime(data.generated_at) }} | 回看 {{ data.years || 3 }} 年</span>
+      <span v-else-if="data?.status === 'pending'" class="ia-index__pending">暂无快照：每日 {{ scheduleLabel(data.schedule) }} 自动生成，也可在“数据与任务 → 任务触发”中手动刷新。</span>
+      <span v-if="data?.error" class="ia-index__error-inline">上次生成失败：{{ data.error }}</span>
+      <span class="ia-index__hint">仅本地筛选已生成快照，不会重新请求外部行情</span>
     </div>
     <NkLoading v-if="loading" />
     <div v-else-if="data" class="ia-index__grid">
-      <NkCard v-for="item in data.items" :key="item.secid || item.name">
+      <NkCard v-for="item in displayedItems" :key="item.secid || item.name">
         <template #header>{{ item.name }} <NkTag v-if="item.secid" size="sm" type="info">{{ item.secid }}</NkTag></template>
         <div v-if="item.error" class="ia-index__error">{{ friendlyError(item.error) }}</div>
         <div v-else class="ia-index__card-body">
@@ -27,10 +31,10 @@
             <NkTag :type="item.trend === '上升' ? 'success' : item.trend === '下降' ? 'danger' : 'info'">{{ item.trend }}</NkTag>
           </div>
           <div class="ia-index__ma">
-            <span :class="item.above_ma20 ? 'ia-ma--up' : 'ia-ma--down'">MA20 {{ item.above_ma20 ? '✓' : '✗' }}</span>
-            <span :class="item.above_ma60 ? 'ia-ma--up' : 'ia-ma--down'">MA60 {{ item.above_ma60 ? '✓' : '✗' }}</span>
-            <span :class="item.above_ma120 ? 'ia-ma--up' : 'ia-ma--down'">MA120 {{ item.above_ma120 ? '✓' : '✗' }}</span>
-            <span :class="item.above_ma250 ? 'ia-ma--up' : 'ia-ma--down'">MA250 {{ item.above_ma250 ? '✓' : '✗' }}</span>
+            <span :class="item.above_ma20 ? 'ia-ma--up' : 'ia-ma--down'">MA20 {{ item.above_ma20 ? '↑' : '↓' }}</span>
+            <span :class="item.above_ma60 ? 'ia-ma--up' : 'ia-ma--down'">MA60 {{ item.above_ma60 ? '↑' : '↓' }}</span>
+            <span :class="item.above_ma120 ? 'ia-ma--up' : 'ia-ma--down'">MA120 {{ item.above_ma120 ? '↑' : '↓' }}</span>
+            <span :class="item.above_ma250 ? 'ia-ma--up' : 'ia-ma--down'">MA250 {{ item.above_ma250 ? '↑' : '↓' }}</span>
           </div>
           <div class="ia-index__metric">
             <span class="ia-index__metric-label">分位</span>
@@ -58,11 +62,12 @@
         </div>
       </NkCard>
     </div>
+    <NkEmpty v-if="!loading && data && displayedItems.length === 0" description="请选择至少一个指数" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { getIndexAnalysis } from '@/api/ia'
 import type { IndexAnalysisResp } from '@/types/ia'
 import PnLBadge from '../common/PnLBadge.vue'
@@ -72,35 +77,41 @@ withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const loading = ref(false)
 const data = ref<IndexAnalysisResp | null>(null)
 const selectedIndexes = ref(['NASDAQ100', 'NASDAQ', 'SP500', 'STAR50', 'CSI300'])
-const years = ref(3)
 
 const indexOptions = [
-  { label: '纳斯达克100', value: 'NASDAQ100' },
-  { label: '纳斯达克综合', value: 'NASDAQ' },
-  { label: '标普500', value: 'SP500' },
-  { label: '科创50', value: 'STAR50' },
-  { label: '沪深300', value: 'CSI300' },
-  { label: '中证500', value: 'CSI500' },
-  { label: '中证1000', value: 'CSI1000' },
-  { label: '上证指数', value: 'SSE' },
-  { label: '深证成指', value: 'SZSE' },
-  { label: '创业板指', value: 'GEM' },
+  { label: '纳斯达克100', value: 'NASDAQ100', secid: '100.NDX' },
+  { label: '纳斯达克综合', value: 'NASDAQ', secid: '100.IXIC' },
+  { label: '标普500', value: 'SP500', secid: '100.SPX' },
+  { label: '科创50', value: 'STAR50', secid: '1.000688' },
+  { label: '沪深300', value: 'CSI300', secid: '1.000300' },
+  { label: '中证500', value: 'CSI500', secid: '1.000905' },
+  { label: '中证1000', value: 'CSI1000', secid: '1.000852' },
+  { label: '上证指数', value: 'SSE', secid: '1.000001' },
+  { label: '深证成指', value: 'SZSE', secid: '0.399001' },
+  { label: '创业板指', value: 'GEM', secid: '0.399006' },
 ]
 
-const yearOptions = [
-  { label: '1年', value: 1 },
-  { label: '3年', value: 3 },
-  { label: '5年', value: 5 },
-  { label: '10年', value: 10 },
-]
+const displayedItems = computed(() => {
+  const selected = new Set(selectedIndexes.value)
+  const secids = new Set(indexOptions.filter((o) => selected.has(o.value)).map((o) => o.secid))
+  return (data.value?.items || []).filter((item) => secids.has(item.secid))
+})
+
+function scheduleLabel(schedule?: string) {
+  const parts = (schedule || '').trim().split(/\s+/)
+  if (parts.length === 6) return `${parts[2].padStart(2, '0')}:${parts[1].padStart(2, '0')}`
+  return schedule || '定时'
+}
+
+function formatTime(s?: string) {
+  if (!s) return ''
+  return new Date(s).toLocaleString('zh-CN')
+}
 
 async function load() {
   loading.value = true
   try {
-    const res = await getIndexAnalysis({
-      indexes: selectedIndexes.value.join(','),
-      years: years.value,
-    })
+    const res = await getIndexAnalysis()
     data.value = res.data
   } catch (e) {
     data.value = null
@@ -148,8 +159,19 @@ onMounted(load)
     gap: $nk-spacing-sm;
     align-items: center;
   }
-  &__select { width: 220px; }
-  &__select--year { width: 110px; }
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    font-size: $nk-font-size-sm;
+    color: $nk-color-neutral-500;
+    margin-bottom: $nk-spacing-md;
+  }
+  &__pending { color: $nk-color-warning; }
+  &__error-inline { color: $nk-color-error; }
+  &__hint { color: $nk-color-neutral-400; font-size: 12px; }
+  &__select { width: 320px; max-width: 100%; }
   &__grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -198,9 +220,4 @@ onMounted(load)
 .ia-ma--up { color: $nk-color-success; }
 .ia-ma--down { color: $nk-color-error; }
 .ia-negative { color: $nk-color-error; }
-
-@media (max-width: 640px) {
-  .ia-index__select { flex: 1 1 100%; width: 100%; }
-  .ia-index__select--year { flex: 1 1 100%; width: 100%; }
-}
 </style>

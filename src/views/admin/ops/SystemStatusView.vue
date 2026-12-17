@@ -3,7 +3,7 @@
     <div class="sys-header">
       <div>
         <h2 class="sys-title">系统状态</h2>
-        <div class="sys-muted">服务信息、依赖健康检查、模块注册与文件存储降级状态。</div>
+        <div class="sys-muted">多机运行基础状态、依赖健康、可观测性与 Prometheus 指标。</div>
       </div>
       <div class="sys-actions">
         <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
@@ -11,8 +11,14 @@
       </div>
     </div>
 
-    <NkLoading v-if="loading && !info" />
-    <template v-else>
+    <div class="sys-tabs">
+      <button type="button" class="sys-tab" :class="{ 'sys-tab--active': activeTab === 'system' }" @click="selectTab('system')">运行状态与依赖</button>
+      <button type="button" class="sys-tab" :class="{ 'sys-tab--active': activeTab === 'observability' }" @click="selectTab('observability')">可观测性与告警</button>
+    </div>
+
+    <ObservabilityPage v-if="activeTab === 'observability'" />
+    <NkLoading v-else-if="loading && !info" />
+    <template v-else-if="activeTab === 'system'">
       <div class="sys-cards">
         <NkCard class="sys-card">
           <div class="sys-card-label">版本</div>
@@ -114,9 +120,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { NKMessage } from '@nkui/vue'
 import { getHealth, getModules, getSystemInfo, type HealthResp, type ModuleInfo, type SystemInfo } from '@/api/health'
+import ObservabilityPage from '../../modules/zzz/observability/index.vue'
 import {
   flushStagedFiles,
   getStorageStatus,
@@ -124,6 +132,15 @@ import {
   type StorageStatus,
 } from '@/api/rustfs'
 
+const route = useRoute()
+const router = useRouter()
+const activeTab = ref(route.query.tab === 'observability' ? 'observability' : 'system')
+watch(() => route.query.tab, (v) => { activeTab.value = v === 'observability' ? 'observability' : 'system' })
+function selectTab(tab: 'system' | 'observability') {
+  activeTab.value = tab
+  const nextTab = tab === 'observability' ? 'observability' : undefined
+  if (route.query.tab !== nextTab) router.replace({ query: { ...route.query, tab: nextTab } })
+}
 const loading = ref(false)
 const healthLoading = ref(false)
 const flushing = ref(false)
@@ -228,6 +245,33 @@ onMounted(loadAll)
 .sys-actions {
   display: flex;
   gap: 8px;
+}
+.sys-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--nk-color-neutral-200, #e5e7eb);
+  border-radius: 10px;
+  background: var(--nk-color-neutral-50, #fafafa);
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.sys-tab {
+  border: 0;
+  background: transparent;
+  padding: 7px 14px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--nk-color-neutral-600, #525252);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sys-tab--active {
+  background: var(--nk-color-neutral-0, #fff);
+  color: var(--nk-color-primary-600, #2563eb);
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 }
 .sys-cards {
   display: grid;

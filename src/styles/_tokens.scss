@@ -86,6 +86,15 @@ $nk-blur-lg: var(--nk-blur-lg, 16px);
 
 $nk-fill-primary: var(--nk-fill-primary, var(--nk-color-primary-500));
 $nk-fill-accent: var(--nk-fill-accent, var(--nk-color-accent));
+$nk-fill-success: var(--nk-fill-success, var(--nk-color-success));
+$nk-fill-warning: var(--nk-fill-warning, var(--nk-color-warning));
+$nk-fill-danger: var(--nk-fill-danger, var(--nk-color-error));
+$nk-fill-info: var(--nk-fill-info, var(--nk-color-info));
+$nk-fill-neutral: var(--nk-fill-neutral, var(--nk-color-neutral-800));
+$nk-color-control-thumb: var(--nk-color-control-thumb, #ffffff);
+$nk-tooltip-bg: var(--nk-tooltip-bg, #212121);
+$nk-tooltip-color: var(--nk-tooltip-color, #ffffff);
+$nk-tooltip-border: var(--nk-tooltip-border, transparent);
 
 $nk-z-dropdown: 1000;
 $nk-z-sticky:   1020;

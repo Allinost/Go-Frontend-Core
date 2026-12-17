@@ -8,12 +8,14 @@
     <NkLoading v-if="loading" />
     <div v-else-if="activeTab === 'potential'" class="ia-screen__content">
       <div class="ia-screen__meta">
-        <span v-if="potentialMeta">快照池: {{ potentialMeta.universe }} | 入选: {{ potentialMeta.analyzed }} | 生成时间: {{ formatTime(potentialMeta.generated_at) }}</span>
+        <span v-if="potentialMeta?.generated_at">快照时间: {{ formatTime(potentialMeta.generated_at) }} | 快照池: {{ potentialMeta.universe }} | 入选: {{ potentialMeta.analyzed }}</span>
+        <span v-else-if="potentialMeta?.status === 'pending'" class="ia-screen__pending">暂无快照：每日 {{ scheduleLabel(potentialMeta.schedule) }} 自动生成，也可在“数据与任务 → 任务触发”中手动刷新。</span>
+        <span v-if="potentialMeta?.error" class="ia-screen__error-inline">上次生成失败：{{ potentialMeta.error }}</span>
       </div>
       <div class="ia-screen__controls">
         <label>显示数量</label>
-        <NkInput v-model.number="potentialTop" type="number" style="width: min(80px, 100%)" />
-        <NkButton @click="loadPotential">刷新</NkButton>
+        <NkInput v-model.number="potentialTop" type="number" :min="1" style="width: min(80px, 100%)" />
+        <span class="ia-screen__hint">仅本地筛选已生成快照，不会重新请求外部行情</span>
       </div>
       <table class="ia-screen__table">
         <thead>
@@ -33,7 +35,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in potentialItems" :key="item.code">
+          <tr v-for="item in filteredPotential" :key="item.code">
             <td>{{ item.code }}</td>
             <td>{{ item.name }}</td>
             <td class="text-right">{{ formatPrice(item.price) }}</td>
@@ -52,16 +54,18 @@
     </div>
     <div v-else class="ia-screen__content">
       <div class="ia-screen__meta">
-        <span v-if="qualityMeta">快照池: {{ qualityMeta.universe }} | 入选: {{ qualityMeta.filtered }} | 生成时间: {{ formatTime(qualityMeta.generated_at) }}</span>
+        <span v-if="qualityMeta?.generated_at">快照时间: {{ formatTime(qualityMeta.generated_at) }} | 快照池: {{ qualityMeta.universe }} | 入选: {{ qualityMeta.filtered }}</span>
+        <span v-else-if="qualityMeta?.status === 'pending'" class="ia-screen__pending">暂无快照：每日 {{ scheduleLabel(qualityMeta.schedule) }} 自动生成，也可在“数据与任务 → 任务触发”中手动刷新。</span>
+        <span v-if="qualityMeta?.error" class="ia-screen__error-inline">上次生成失败：{{ qualityMeta.error }}</span>
       </div>
       <div class="ia-screen__controls">
         <label>显示数量</label>
-        <NkInput v-model.number="qualityTop" type="number" style="width: min(80px, 100%)" />
+        <NkInput v-model.number="qualityTop" type="number" :min="1" style="width: min(80px, 100%)" />
         <label>最低ROE %</label>
         <NkInput v-model.number="minRoe" type="number" style="width: min(80px, 100%)" />
         <label>最高PE</label>
         <NkInput v-model.number="maxPe" type="number" style="width: min(80px, 100%)" />
-        <NkButton @click="loadQuality">刷新</NkButton>
+        <span class="ia-screen__hint">本地筛选已生成快照（快照默认 ROE≥10%、PE≤35、PB≤8、市值≥50亿）</span>
       </div>
       <table class="ia-screen__table">
         <thead>
@@ -81,7 +85,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in qualityItems" :key="item.code">
+          <tr v-for="item in filteredQuality" :key="item.code">
             <td>{{ item.code }}</td>
             <td>{{ item.name }}</td>
             <td class="text-right">{{ formatPrice(item.price) }}</td>
@@ -132,7 +136,31 @@ const qualityTop = ref(30)
 const minRoe = ref(10)
 const maxPe = ref(35)
 
-const currentItems = computed(() => activeTab.value === 'potential' ? potentialItems.value : qualityItems.value)
+const filteredPotential = computed(() => {
+  const top = Number(potentialTop.value)
+  return potentialItems.value.slice(0, Number.isFinite(top) && top > 0 ? top : 20)
+})
+
+const filteredQuality = computed(() => {
+  const top = Number(qualityTop.value)
+  const roe = Number(minRoe.value)
+  const pe = Number(maxPe.value)
+  return qualityItems.value
+    .filter((item) => (!Number.isFinite(roe) || (item.roe ?? 0) >= roe))
+    .filter((item) => (!Number.isFinite(pe) || item.pe_ttm == null || Number(item.pe_ttm) <= pe))
+    .slice(0, Number.isFinite(top) && top > 0 ? top : 30)
+})
+
+const currentItems = computed(() => activeTab.value === 'potential' ? filteredPotential.value : filteredQuality.value)
+
+function scheduleLabel(schedule?: string) {
+  const parts = (schedule || '').trim().split(/\s+/)
+  if (parts.length === 6) {
+    // cron: second minute hour day month weekday
+    return `${parts[2].padStart(2, '0')}:${parts[1].padStart(2, '0')}`
+  }
+  return schedule || '定时'
+}
 
 const scoreLabelMap: Record<string, string> = {
   roe: 'ROE',
@@ -180,46 +208,33 @@ function formatTime(s: string) {
   return new Date(s).toLocaleString('zh-CN')
 }
 
-async function loadPotential() {
+async function loadCachedSnapshots() {
   loading.value = true
   error.value = ''
-  try {
-    const res = await listDynamicPotential({ top: potentialTop.value })
-    potentialMeta.value = res.data
-    potentialItems.value = res.data?.items || []
-  } catch (e: any) {
+  const [potentialRes, qualityRes] = await Promise.allSettled([
+    listDynamicPotential(),
+    listQualityStocks(),
+  ])
+  if (potentialRes.status === 'fulfilled') {
+    potentialMeta.value = potentialRes.value.data
+    potentialItems.value = potentialRes.value.data?.items || []
+  } else {
     potentialItems.value = []
     potentialMeta.value = null
-    error.value = e?.message || '潜力股数据加载失败，请稍后重试'
-  } finally {
-    loading.value = false
+    error.value = (potentialRes.reason as any)?.message || '潜力股快照加载失败，请稍后重试'
   }
-}
-
-async function loadQuality() {
-  loading.value = true
-  error.value = ''
-  try {
-    const res = await listQualityStocks({
-      top: qualityTop.value,
-      min_roe: minRoe.value,
-      max_pe: maxPe.value,
-    })
-    qualityMeta.value = res.data
-    qualityItems.value = res.data?.items || []
-  } catch (e: any) {
+  if (qualityRes.status === 'fulfilled') {
+    qualityMeta.value = qualityRes.value.data
+    qualityItems.value = qualityRes.value.data?.items || []
+  } else {
     qualityItems.value = []
     qualityMeta.value = null
-    error.value = e?.message || '质量股数据加载失败，请稍后重试'
-  } finally {
-    loading.value = false
+    error.value = error.value || (qualityRes.reason as any)?.message || '质量股快照加载失败，请稍后重试'
   }
+  loading.value = false
 }
 
-onMounted(() => {
-  loadPotential()
-  loadQuality()
-})
+onMounted(loadCachedSnapshots)
 </script>
 
 <style lang="scss" scoped>
@@ -236,6 +251,20 @@ onMounted(() => {
     font-size: $nk-font-size-sm;
     color: $nk-color-neutral-500;
     margin-bottom: $nk-spacing-sm;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+  }
+  &__pending {
+    color: $nk-color-warning;
+  }
+  &__error-inline {
+    color: $nk-color-error;
+  }
+  &__hint {
+    color: $nk-color-neutral-400;
+    font-size: 12px;
   }
   &__error {
     margin-bottom: $nk-spacing-md;

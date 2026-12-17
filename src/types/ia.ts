@@ -250,6 +250,9 @@ export interface TradeAdviceResp {
   reduce_count: number
   sell_count: number
   items: TradeAdviceItem[]
+  status?: string
+  schedule?: string
+  error?: string
 }
 
 export interface SetPositionTargetReq {
@@ -530,6 +533,9 @@ export interface DynamicPotentialResp {
   universe: number
   analyzed: number
   items: ScreenItem[]
+  status?: string
+  schedule?: string
+  error?: string
 }
 
 export interface QualityStockResp {
@@ -537,6 +543,9 @@ export interface QualityStockResp {
   universe: number
   filtered: number
   items: ScreenItem[]
+  status?: string
+  schedule?: string
+  error?: string
 }
 
 export interface IndexAnalysisItem {
@@ -564,7 +573,12 @@ export interface IndexAnalysisItem {
 }
 
 export interface IndexAnalysisResp {
+  years?: number
+  generated_at?: string
   items: IndexAnalysisItem[]
+  status?: string
+  schedule?: string
+  error?: string
 }
 
 export interface ImportResult {

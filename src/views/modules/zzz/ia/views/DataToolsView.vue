@@ -3,7 +3,7 @@
     <div class="ia-section__header">
       <div>
         <h2 class="ia-section__title">数据与任务</h2>
-        <p class="ia-section__subtitle">对账单导入与手动维护任务执行。</p>
+        <p class="ia-section__subtitle">对账单导入、待复核、任务执行与市场数据源。</p>
       </div>
       <div class="ia-section__tabs">
         <button
@@ -27,6 +27,7 @@ import { computed, ref, watch } from 'vue'
 import ImportView from './ImportView.vue'
 import ImportReviewView from './ImportReviewView.vue'
 import TasksView from './TasksView.vue'
+import MarketDataView from '../../marketdata/index.vue'
 
 const props = defineProps<{ initialSub?: string }>()
 
@@ -34,8 +35,9 @@ const tabs = [
   { label: '数据导入', value: 'import' },
   { label: '导入待复核', value: 'review' },
   { label: '任务触发', value: 'tasks' },
+  { label: '市场数据源', value: 'marketdata' },
 ]
-const viewMap = { import: ImportView, review: ImportReviewView, tasks: TasksView }
+const viewMap = { import: ImportView, review: ImportReviewView, tasks: TasksView, marketdata: MarketDataView }
 const active = ref(tabs.some((tab) => tab.value === props.initialSub) ? props.initialSub! : tabs[0].value)
 const currentView = computed(() => viewMap[active.value as keyof typeof viewMap] || ImportView)
 

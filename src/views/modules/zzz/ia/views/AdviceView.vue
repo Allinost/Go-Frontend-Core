@@ -3,13 +3,17 @@
     <div class="ia-advice__header">
       <h2 class="ia-advice__title">买卖建议</h2>
       <div class="ia-advice__filters">
-        <AccountSelector v-model="accountId" @change="load" />
+        <AccountSelector v-model="accountId" />
       </div>
     </div>
     <NkLoading v-if="loading" />
-      <div v-else-if="advice" class="ia-advice__meta">
-        <span>生成时间: {{ formatTime(advice.generated_at) }}</span>
-        <span>范围: {{ advice.scope }}</span>
+    <template v-if="advice">
+      <div class="ia-advice__meta">
+        <span v-if="advice.generated_at">快照时间: {{ formatTime(advice.generated_at) }}</span>
+        <span v-if="advice.scope">范围: {{ advice.scope }}</span>
+        <span v-if="advice.status === 'pending'" class="ia-advice__pending">暂无快照：每日 {{ scheduleLabel(advice.schedule) }} 自动生成，也可在“数据与任务 → 任务触发”中手动刷新。</span>
+        <span v-if="advice.error" class="ia-advice__error-inline">上次生成失败：{{ advice.error }}</span>
+        <span class="ia-advice__hint">按账户/动作本地筛选已生成快照，不会重新请求外部行情</span>
       </div>
       <NkTabs v-model="activeTab" :items="tabs" />
       <div class="ia-advice__list">
@@ -51,6 +55,7 @@
         </div>
         <NkEmpty v-if="filteredItems.length === 0" description="无匹配建议" />
       </div>
+    </template>
   </div>
 </template>
 
@@ -67,22 +72,30 @@ const advice = ref<TradeAdviceResp | null>(null)
 const accountId = ref('')
 const activeTab = ref('all')
 
+const accountItems = computed(() => {
+  const items = advice.value?.items || []
+  if (!accountId.value) return items
+  return items.filter((i) => i.account_id === accountId.value)
+})
+
 const tabs = computed(() => {
   if (!advice.value) return []
+  const items = accountItems.value
+  const count = (action: string) => items.filter((i) => i.action === action).length
   return [
-    { label: `全部(${advice.value.items.length})`, value: 'all' },
-    { label: `买入(${advice.value.buy_count})`, value: 'buy' },
-    { label: `持有(${advice.value.hold_count})`, value: 'hold' },
-    { label: `观望(${(advice.value.items.filter((i) => i.action === 'watch')).length})`, value: 'watch' },
-    { label: `减持(${advice.value.reduce_count})`, value: 'reduce' },
-    { label: `卖出(${advice.value.sell_count})`, value: 'sell' },
+    { label: `全部(${items.length})`, value: 'all' },
+    { label: `买入(${count('buy')})`, value: 'buy' },
+    { label: `持有(${count('hold')})`, value: 'hold' },
+    { label: `观望(${count('watch')})`, value: 'watch' },
+    { label: `减持(${count('reduce')})`, value: 'reduce' },
+    { label: `卖出(${count('sell')})`, value: 'sell' },
   ]
 })
 
 const filteredItems = computed(() => {
-  if (!advice.value) return []
-  if (activeTab.value === 'all') return advice.value.items
-  return advice.value.items.filter((i) => i.action === activeTab.value)
+  const items = accountItems.value
+  if (activeTab.value === 'all') return items
+  return items.filter((i) => i.action === activeTab.value)
 })
 
 const actionLabelMap: Record<string, string> = {
@@ -100,12 +113,16 @@ function formatTime(s: string) {
   return new Date(s).toLocaleString('zh-CN')
 }
 
+function scheduleLabel(schedule?: string) {
+  const parts = (schedule || '').trim().split(/\s+/)
+  if (parts.length === 6) return `${parts[2].padStart(2, '0')}:${parts[1].padStart(2, '0')}`
+  return schedule || '定时'
+}
+
 async function load() {
   loading.value = true
   try {
-    const params: any = {}
-    if (accountId.value) params.account_id = accountId.value
-    const res = await getAdvice(params)
+    const res = await getAdvice()
     advice.value = res.data
   } catch (e) {
     advice.value = null
@@ -136,10 +153,22 @@ onMounted(load)
   }
   &__meta {
     display: flex;
-    gap: $nk-spacing-lg;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
     font-size: $nk-font-size-sm;
     color: $nk-color-neutral-500;
     margin-bottom: $nk-spacing-md;
+  }
+  &__pending {
+    color: $nk-color-warning;
+  }
+  &__error-inline {
+    color: $nk-color-error;
+  }
+  &__hint {
+    color: $nk-color-neutral-400;
+    font-size: 12px;
   }
   &__list {
     display: flex;

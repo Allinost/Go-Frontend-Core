@@ -3,9 +3,11 @@
     <div class="host-header">
       <div>
         <h2 class="host-title">主机台账</h2>
-        <div class="host-muted">云服务器 / 主机 / 备份机；凭据加密保存，接口只回提示。</div>
+        <div class="host-muted">多机台账（云服务器 / L1 / L2 备份机）；联动系统状态、可观测性与维护备份演练，凭据加密保存</div>
       </div>
       <div class="host-actions">
+        <NkButton size="sm" variant="ghost" @click="$router.push({ path: '/ops/status', query: { tab: 'observability' } })">系统可观测性</NkButton>
+        <NkButton size="sm" variant="ghost" @click="$router.push({ path: '/ops/maintenance', query: { tab: 'backup' } })">备份与恢复演练</NkButton>
         <NkButton size="sm" variant="ghost" :loading="loading" @click="load">刷新</NkButton>
         <NkButton size="sm" type="primary" @click="openCreate">新建主机</NkButton>
       </div>

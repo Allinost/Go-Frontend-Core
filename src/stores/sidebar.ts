@@ -10,8 +10,19 @@ import type {
 
 const STORAGE_KEY = 'go_admin_sidebar_config_v1'
 const DEFAULT_KEY = 'go_admin_sidebar_default_v1'
-const CONFIG_VERSION = 11
+const CONFIG_VERSION = 12
 export const OTHER_GROUP_ID = 'other'
+// v12：理财目标/财富总览/财务健康/再平衡并入资产管理 Tab，市场数据源并入投资分析数据工具，
+// 可观测性并入系统状态，备份恢复并入系统维护；旧独立菜单不再保留。
+const RETIRED_PATHS = new Set([
+  '/modules/zzz/goals',
+  '/modules/zzz/wealth',
+  '/modules/zzz/financehealth',
+  '/modules/zzz/rebalance',
+  '/modules/zzz/marketdata',
+  '/modules/zzz/observability',
+  '/modules/zzz/backup',
+])
 
 function item(
   id: string,
@@ -53,13 +64,6 @@ function defaultConfig(): SidebarConfig {
           item('/modules/zzz/developmentmanager', '项目开发管理', '/modules/zzz/developmentmanager'),
           item('/modules/zzz/ia', '投资分析', '/modules/zzz/ia'),
           item('/modules/zzz/asset', '资产管理', '/modules/zzz/asset'),
-          item('/modules/zzz/goals', '理财目标', '/modules/zzz/goals'),
-          item('/modules/zzz/wealth', '财富总览', '/modules/zzz/wealth'),
-          item('/modules/zzz/financehealth', '财务健康', '/modules/zzz/financehealth'),
-          item('/modules/zzz/rebalance', '资产再平衡', '/modules/zzz/rebalance'),
-          item('/modules/zzz/marketdata', '市场数据源', '/modules/zzz/marketdata'),
-          item('/modules/zzz/observability', '可观测性', '/modules/zzz/observability'),
-          item('/modules/zzz/backup', '备份与恢复演练', '/modules/zzz/backup', 'admin'),
           item('/modules/zzz/food', '美食管理', '/modules/zzz/food'),
           item('/modules/zzz/goodser', 'Goodser', '/modules/zzz/goodser'),
           item('/modules/zzz/integration', '集成管理', '/modules/zzz/integration'),
@@ -166,6 +170,7 @@ function migrateConfig(raw: any): SidebarConfig {
   const other = next.groups.find((group) => group.id === OTHER_GROUP_ID)!
   for (const old of oldItems) {
     if (!old || !old.path) continue
+    if (RETIRED_PATHS.has(old.path)) continue
     const target = byPath.get(old.path)
     if (target) {
       target.visible = old.visible !== false

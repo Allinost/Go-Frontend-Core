@@ -6,7 +6,7 @@
         <p class="ia-fx__subtitle">观察主要币种对走势，支持切换区间与自定义日期。</p>
       </div>
       <div class="ia-fx__actions">
-        <NkButton @click="router.push('/modules/zzz/marketdata')">数据源与解析</NkButton>
+        <NkButton @click="router.push({ path: '/modules/zzz/ia', query: { tab: 'data-tools', sub: 'marketdata' } })">数据源与解析</NkButton>
         <NkButton @click="runRefresh" :loading="refreshing">拉取最新汇率</NkButton>
         <NkButton type="primary" @click="openCreate">录入/更新汇率</NkButton>
       </div>

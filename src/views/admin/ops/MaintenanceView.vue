@@ -3,7 +3,7 @@
     <div class="maint-header">
       <div>
         <h2 class="maint-title">系统维护</h2>
-        <div class="maint-muted">L1 / L2 手动维护切换，默认不做自动 failover。</div>
+        <div class="maint-muted">多机 L1 / L2 手动维护切换、备份导出与恢复演练，默认不做自动 failover。</div>
       </div>
       <div class="maint-actions">
         <NkTag :type="status?.active ? 'warning' : 'success'" size="sm">
@@ -13,11 +13,17 @@
       </div>
     </div>
 
-    <NkCard v-if="loading" class="maint-card">
+    <div class="maint-tabs">
+      <button type="button" class="maint-tab" :class="{ 'maint-tab--active': activeTab === 'maintenance' }" @click="selectTab('maintenance')">维护模式与历史</button>
+      <button type="button" class="maint-tab" :class="{ 'maint-tab--active': activeTab === 'backup' }" @click="selectTab('backup')">备份与恢复演练</button>
+    </div>
+
+    <BackupPage v-if="activeTab === 'backup'" />
+    <NkCard v-else-if="loading" class="maint-card">
       <NkLoading />
     </NkCard>
 
-    <template v-else>
+    <template v-else-if="activeTab === 'maintenance'">
       <NkCard v-if="status?.active" class="maint-card">
         <div class="maint-card-title">
           <span>维护进行中</span>
@@ -111,7 +117,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { NKMessage } from '@nkui/vue'
 import {
   endMaintenance,
@@ -121,7 +128,17 @@ import {
   type Maintenance,
   type MaintenanceStatus,
 } from '@/api/ops'
+import BackupPage from '../../modules/zzz/backup/index.vue'
 
+const route = useRoute()
+const router = useRouter()
+const activeTab = ref(route.query.tab === 'backup' ? 'backup' : 'maintenance')
+watch(() => route.query.tab, (v) => { activeTab.value = v === 'backup' ? 'backup' : 'maintenance' })
+function selectTab(tab: 'maintenance' | 'backup') {
+  activeTab.value = tab
+  const nextTab = tab === 'backup' ? 'backup' : undefined
+  if (route.query.tab !== nextTab) router.replace({ query: { ...route.query, tab: nextTab } })
+}
 const loading = ref(false)
 const submitting = ref(false)
 const status = ref<MaintenanceStatus | null>(null)
@@ -238,6 +255,33 @@ onMounted(loadAll)
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.maint-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--nk-color-neutral-200, #e5e7eb);
+  border-radius: 10px;
+  background: var(--nk-color-neutral-50, #fafafa);
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.maint-tab {
+  border: 0;
+  background: transparent;
+  padding: 7px 14px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--nk-color-neutral-600, #525252);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.maint-tab--active {
+  background: var(--nk-color-neutral-0, #fff);
+  color: var(--nk-color-primary-600, #2563eb);
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 }
 .maint-card {
   padding: 16px;

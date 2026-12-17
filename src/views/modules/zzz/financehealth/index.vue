@@ -248,10 +248,10 @@ function formatTime(v?: string) {
 const navigateMap: Record<string, string> = {
   '/asset': '/modules/zzz/asset',
   '/ia': '/modules/zzz/ia',
-  '/goals': '/modules/zzz/goals',
-  '/wealth': '/modules/zzz/wealth',
-  '/rebalance': '/modules/zzz/rebalance',
-  '/financehealth': '/modules/zzz/financehealth',
+  '/goals': '/modules/zzz/asset?tab=goals',
+  '/wealth': '/modules/zzz/asset?tab=wealth',
+  '/rebalance': '/modules/zzz/asset?tab=rebalance',
+  '/financehealth': '/modules/zzz/asset?tab=financehealth',
 }
 function resolveNavigate(path?: string) {
   if (!path) return '/dashboard'

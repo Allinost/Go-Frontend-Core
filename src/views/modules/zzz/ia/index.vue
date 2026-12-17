@@ -58,23 +58,25 @@ type NavGroup = { label: string; items: TabItem[] }
 
 const groups: NavGroup[] = [
   {
-    label: '概览',
+    label: '资产与持仓',
     items: [
       { label: '资产总览', value: 'overview' },
       { label: '持仓列表', value: 'positions' },
-      { label: '买卖建议', value: 'advice' },
-    ],
-  },
-  {
-    label: '账户与资产',
-    items: [
       { label: '账户管理', value: 'accounts' },
       { label: '标的管理', value: 'assets' },
       { label: '资产配置', value: 'allocations' },
     ],
   },
   {
-    label: '交易与流水',
+    label: '决策与洞察',
+    items: [
+      { label: '买卖建议', value: 'advice' },
+      { label: '选股与指数', value: 'market-tools' },
+      { label: '价格告警', value: 'alerts' },
+    ],
+  },
+  {
+    label: '交易与成本',
     items: [
       { label: '交易记录', value: 'transactions' },
       { label: '成本批次', value: 'lots' },
@@ -90,11 +92,9 @@ const groups: NavGroup[] = [
     ],
   },
   {
-    label: '工具',
+    label: '数据与工具',
     items: [
       { label: '汇率', value: 'fx-rates' },
-      { label: '价格告警', value: 'alerts' },
-      { label: '选股与指数', value: 'market-tools' },
       { label: '数据与任务', value: 'data-tools' },
     ],
   },
@@ -135,6 +135,7 @@ const legacyTabs: Record<string, { tab: string; sub?: string }> = {
   import: { tab: 'data-tools', sub: 'import' },
   review: { tab: 'data-tools', sub: 'review' },
   tasks: { tab: 'data-tools', sub: 'tasks' },
+  marketdata: { tab: 'data-tools', sub: 'marketdata' },
 }
 
 function resolveRouteTab(value: unknown): { tab: string; sub?: string } {

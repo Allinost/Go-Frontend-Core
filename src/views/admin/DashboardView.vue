@@ -73,7 +73,7 @@
             <h3>统一财富总览</h3>
             <p class="dashboard__wealth-sub">资产账户与投资分析账户统一 CNY 口径，关联包装账户去重对账</p>
           </div>
-          <router-link class="dashboard__wealth-link" to="/modules/zzz/wealth">查看详情与下钻 →</router-link>
+          <router-link class="dashboard__wealth-link" to="/modules/zzz/asset?tab=wealth">查看详情与下钻 →</router-link>
         </div>
         <NkLoading v-if="wealthLoading" />
         <div v-else-if="wealth" class="dashboard__wealth-grid">
@@ -95,7 +95,7 @@
           </div>
         </div>
         <div v-else class="dashboard__wealth-empty">
-          暂无法加载财富总览，<router-link class="dashboard__wealth-link" to="/modules/zzz/wealth">前往财富总览页面</router-link>
+          暂无法加载财富总览，<router-link class="dashboard__wealth-link" to="/modules/zzz/asset?tab=wealth">前往财富总览页面</router-link>
         </div>
       </NkCard>
     </div>
@@ -107,7 +107,7 @@
             <h3>财务健康摘要</h3>
             <p class="dashboard__wealth-sub">复式账、账户、汇率、投资、保险、调度与认证的跨模块健康检查</p>
           </div>
-          <router-link class="dashboard__wealth-link" to="/modules/zzz/financehealth">查看健康中心 →</router-link>
+          <router-link class="dashboard__wealth-link" to="/modules/zzz/asset?tab=financehealth">查看健康中心 →</router-link>
         </div>
         <NkLoading v-if="healthLoading" />
         <div v-else-if="health" class="dashboard__wealth-grid">
@@ -133,7 +133,7 @@
           </div>
         </div>
         <div v-else class="dashboard__wealth-empty">
-          暂无法加载健康摘要，<router-link class="dashboard__wealth-link" to="/modules/zzz/financehealth">前往财务健康中心</router-link>
+          暂无法加载健康摘要，<router-link class="dashboard__wealth-link" to="/modules/zzz/asset?tab=financehealth">前往财务健康中心</router-link>
         </div>
       </NkCard>
     </div>

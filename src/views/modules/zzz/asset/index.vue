@@ -31,29 +31,46 @@
       </NkCard>
     </div>
 
-    <NkTabs v-model="activeTab" :items="tabs" />
+    <div class="asset-tab-shell">
+      <aside class="asset-tab-nav">
+        <div v-for="group in navGroups" :key="group.label" class="asset-tab-group">
+          <div class="asset-tab-group__label">{{ group.label }}</div>
+          <button
+            v-for="tab in group.items"
+            :key="tab.value"
+            type="button"
+            class="asset-tab-item"
+            :class="{ 'asset-tab-item--active': activeTab === tab.value }"
+            @click="selectTab(tab.value)"
+          >{{ tab.label }}</button>
+        </div>
+      </aside>
 
-    <NkLoading v-if="loading" />
-
-    <template v-else>
-      <!-- 总览 -->
-      <OverviewTab v-if="activeTab === 'overview'" />
-      <SubjectsTab v-else-if="activeTab === 'subjects'" />
-      <AccountsTab v-else-if="activeTab === 'accounts'" />
-      <ItemsTab v-else-if="activeTab === 'stored'" kind="stored_value" />
-      <ItemsTab v-else-if="activeTab === 'renewal'" kind="renewal" />
-      <ItemsTab v-else-if="activeTab === 'fixed'" kind="fixed" />
-      <LedgerTab v-else-if="activeTab === 'ledger'" />
-      <BillsTab v-else-if="activeTab === 'bills'" />
-      <RetirementTab v-else-if="activeTab === 'retirement'" />
-      <JournalsTab v-else-if="activeTab === 'journals'" />
-      <BudgetTab v-else-if="activeTab === 'budget'" />
-      <ReportTab v-else-if="activeTab === 'report'" />
-      <ReminderTab v-else-if="activeTab === 'reminders'" />
-      <InsuranceTab v-else-if="activeTab === 'insurance'" />
-      <TrashTab v-else-if="activeTab === 'trash'" />
-
-    </template>
+      <div class="asset-tab-content">
+        <NkLoading v-if="loading && !embeddedTabs.includes(activeTab)" />
+        <template v-else>
+          <template v-if="activeTab === 'overview'"><OverviewTab /></template>
+          <WealthPage v-else-if="activeTab === 'wealth'" />
+          <FinanceHealthPage v-else-if="activeTab === 'financehealth'" />
+          <GoalsPage v-else-if="activeTab === 'goals'" />
+          <RebalancePage v-else-if="activeTab === 'rebalance'" />
+          <SubjectsTab v-else-if="activeTab === 'subjects'" />
+          <AccountsTab v-else-if="activeTab === 'accounts'" />
+          <ItemsTab v-else-if="activeTab === 'stored'" kind="stored_value" />
+          <ItemsTab v-else-if="activeTab === 'renewal'" kind="renewal" />
+          <ItemsTab v-else-if="activeTab === 'fixed'" kind="fixed" />
+          <LedgerTab v-else-if="activeTab === 'ledger'" />
+          <BillsTab v-else-if="activeTab === 'bills'" />
+          <RetirementTab v-else-if="activeTab === 'retirement'" />
+          <JournalsTab v-else-if="activeTab === 'journals'" />
+          <BudgetTab v-else-if="activeTab === 'budget'" />
+          <ReportTab v-else-if="activeTab === 'report'" />
+          <ReminderTab v-else-if="activeTab === 'reminders'" />
+          <InsuranceTab v-else-if="activeTab === 'insurance'" />
+          <TrashTab v-else-if="activeTab === 'trash'" />
+        </template>
+      </div>
+    </div>
 
     <!-- 账户弹窗 -->
     <NkDialog v-model:visible="accountDialog" :title="accountForm.id ? '编辑账户' : '新建账户'" :width="600" :loading="saving" confirm-text="保存" @confirm="saveAccount">
@@ -233,9 +250,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, provide, reactive, ref } from 'vue'
+import { computed, onMounted, provide, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { NKMessage } from '@nkui/vue'
 import { useAuthStore } from '@/stores/auth'
+import GoalsPage from '../goals/index.vue'
+import WealthPage from '../wealth/index.vue'
+import FinanceHealthPage from '../financehealth/index.vue'
+import RebalancePage from '../rebalance/index.vue'
 import OverviewTab from './components/OverviewTab.vue'
 import SubjectsTab from './components/SubjectsTab.vue'
 import AccountsTab from './components/AccountsTab.vue'
@@ -273,26 +295,66 @@ import type {
   AssetTrashEntry, ChartTrend, FxRateStatus, RetirementPlan, RetirementSimulation,
 } from '@/types/asset'
 
-const tabs = [
-  { label: '总览', value: 'overview' },
-  { label: '主体', value: 'subjects' },
-  { label: '账户', value: 'accounts' },
-  { label: '储值', value: 'stored' },
-  { label: '续费', value: 'renewal' },
-  { label: '固定资产', value: 'fixed' },
-  { label: '流水', value: 'ledger' },
-  { label: '凭证', value: 'journals' },
-  { label: '预算规则', value: 'budget' },
-  { label: '报表', value: 'report' },
-  { label: '提醒', value: 'reminders' },
-  { label: '保险', value: 'insurance' },
-  { label: '账单', value: 'bills' },
-  { label: '退休', value: 'retirement' },
-  { label: '回收站', value: 'trash' },
+const navGroups = [
+  {
+    label: '总览与规划',
+    items: [
+      { label: '资产总览', value: 'overview' },
+      { label: '财富总览', value: 'wealth' },
+      { label: '财务健康', value: 'financehealth' },
+      { label: '理财目标', value: 'goals' },
+      { label: '资产再平衡', value: 'rebalance' },
+    ],
+  },
+  {
+    label: '账户与资产',
+    items: [
+      { label: '主体', value: 'subjects' },
+      { label: '账户', value: 'accounts' },
+      { label: '储值', value: 'stored' },
+      { label: '续费', value: 'renewal' },
+      { label: '固定资产', value: 'fixed' },
+      { label: '退休', value: 'retirement' },
+    ],
+  },
+  {
+    label: '账务与预算',
+    items: [
+      { label: '流水', value: 'ledger' },
+      { label: '凭证', value: 'journals' },
+      { label: '预算与规则', value: 'budget' },
+      { label: '账单', value: 'bills' },
+      { label: '报表', value: 'report' },
+      { label: '回收站', value: 'trash' },
+    ],
+  },
+  {
+    label: '保障与提醒',
+    items: [
+      { label: '保险', value: 'insurance' },
+      { label: '提醒', value: 'reminders' },
+    ],
+  },
 ]
+const validTabs = new Set(navGroups.flatMap((group) => group.items.map((item) => item.value)))
+const embeddedTabs = ['wealth', 'financehealth', 'goals', 'rebalance']
+const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const can = (resource: string, action: string) => auth.hasPermission(resource, action)
-const activeTab = ref('overview')
+const initialTab = typeof route.query.tab === 'string' && validTabs.has(route.query.tab) ? route.query.tab : 'overview'
+const activeTab = ref(initialTab)
+watch(
+  () => route.query.tab,
+  (value) => {
+    if (typeof value === 'string' && validTabs.has(value) && value !== activeTab.value) activeTab.value = value
+  },
+)
+function selectTab(value: string) {
+  if (!validTabs.has(value)) return
+  activeTab.value = value
+  if (route.query.tab !== value) router.replace({ query: { ...route.query, tab: value } })
+}
 const loading = ref(false)
 const saving = ref(false)
 const overview = ref<AssetOverview | null>(null)
@@ -1096,7 +1158,22 @@ provide('assetTabState', reactive({
   .asset-grid, .asset-grid--3, .asset-grid--overview, .asset-bill-grid { grid-template-columns: 1fr; }
   .asset-form, .asset-form--triple { grid-template-columns: 1fr; }
 }
+.asset-tab-shell { display: flex; gap: 16px; align-items: flex-start; }
+.asset-tab-nav { width: 168px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; padding: 10px; border: 1px solid $nk-color-neutral-200; border-radius: 12px; background: $nk-color-neutral-0; }
+.asset-tab-group { display: flex; flex-direction: column; gap: 2px; }
+.asset-tab-group__label { padding: 2px 8px; font-size: 11px; font-weight: 600; color: $nk-color-neutral-400; letter-spacing: .02em; }
+.asset-tab-item { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 7px 10px; border-radius: 8px; font-size: 13px; color: $nk-color-neutral-600; cursor: pointer; transition: all .15s; white-space: nowrap; }
+.asset-tab-item:hover { background: $nk-color-neutral-50; color: $nk-color-neutral-900; }
+.asset-tab-item--active { background: color-mix(in srgb, $nk-color-primary-500 10%, transparent); color: $nk-color-primary-600; font-weight: 600; }
+.asset-tab-content { flex: 1; min-width: 0; }
 @media (max-width: 480px) {
   .asset-form { gap: 8px; }
+}
+@media (max-width: 900px) {
+  .asset-tab-shell { flex-direction: column; gap: 10px; }
+  .asset-tab-nav { width: 100%; flex-direction: row; overflow-x: auto; gap: 12px; padding: 8px; box-sizing: border-box; }
+  .asset-tab-group { min-width: max-content; }
+  .asset-tab-item { width: auto; padding: 6px 9px; }
+  .asset-tab-content { width: 100%; }
 }
 </style>
