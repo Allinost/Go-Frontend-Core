@@ -68,17 +68,24 @@ $nk-spacing-xl:  24px;
 $nk-spacing-2xl: 32px;
 $nk-spacing-3xl: 48px;
 
-$nk-radius-none: 0;
-$nk-radius-sm:   4px;
-$nk-radius-md:   8px;
-$nk-radius-lg:   12px;
-$nk-radius-xl:   16px;
-$nk-radius-full: 9999px;
+$nk-radius-none: var(--nk-radius-none, 0px);
+$nk-radius-sm:   var(--nk-radius-sm, 4px);
+$nk-radius-md:   var(--nk-radius-md, 8px);
+$nk-radius-lg:   var(--nk-radius-lg, 12px);
+$nk-radius-xl:   var(--nk-radius-xl, 16px);
+$nk-radius-full: var(--nk-radius-full, 9999px);
 
 $nk-shadow-sm: var(--nk-shadow-sm);
 $nk-shadow-md: var(--nk-shadow-md);
 $nk-shadow-lg: var(--nk-shadow-lg);
 $nk-shadow-xl: var(--nk-shadow-xl);
+
+$nk-blur-sm: var(--nk-blur-sm, 4px);
+$nk-blur-md: var(--nk-blur-md, 8px);
+$nk-blur-lg: var(--nk-blur-lg, 16px);
+
+$nk-fill-primary: var(--nk-fill-primary, var(--nk-color-primary-500));
+$nk-fill-accent: var(--nk-fill-accent, var(--nk-color-accent));
 
 $nk-z-dropdown: 1000;
 $nk-z-sticky:   1020;

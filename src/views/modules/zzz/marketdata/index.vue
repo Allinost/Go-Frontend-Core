@@ -200,7 +200,7 @@
           <label class="md-label">启用状态</label>
           <label class="md-check"><NkSwitch v-model="providerForm.enabled" size="sm" /> 启用该 Provider</label>
         </div>
-        <div class="md-muted">Provider 启用与优先级为进程内配置，重启后恢复默认值。</div>
+        <div class="md-muted">Provider 启用与优先级保存到配置中心 system_config，重启后仍生效；配置中心不可用时仅当前进程生效。</div>
       </div>
     </NkDialog>
   </div>
