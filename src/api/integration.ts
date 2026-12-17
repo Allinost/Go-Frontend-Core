@@ -1,7 +1,7 @@
 import { getResponse, postResponse, putResponse, deleteResponse } from './request'
 import type {
   IntegrationConnector, IntegrationConnectorReq,
-  IntegrationEvent, DispatchResult,
+  IntegrationEvent, DispatchResult, IntegrationActionDefinition,
 } from '@/types/integration'
 
 export function loadConnectors() {
@@ -30,4 +30,8 @@ export function loadEvents(params?: { status?: string; topic?: string; limit?: n
 
 export function dispatchEvents() {
   return postResponse<DispatchResult>('integration/events/dispatch')
+}
+
+export function loadActions() {
+  return getResponse<{ items: IntegrationActionDefinition[] }>('integration/actions')
 }

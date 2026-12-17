@@ -42,3 +42,11 @@ export interface DispatchResult {
   delivered: number
   failed: number
 }
+
+export interface IntegrationActionDefinition {
+  name: string
+  description?: string
+  scopes?: string[]
+  mutating: boolean
+  params_schema?: any
+}

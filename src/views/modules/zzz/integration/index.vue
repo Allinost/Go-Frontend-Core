@@ -59,6 +59,46 @@
         </div>
       </div>
 
+      <!-- 动作目录 -->
+      <div v-if="activeTab === 'actions'" class="integration__tab">
+        <div class="integration__toolbar">
+          <NkInput
+            v-model="actionKeyword"
+            size="sm"
+            placeholder="搜索动作名/说明"
+            clearable
+            style="width: min(220px, 100%)"
+          />
+          <NkSelect v-model="actionScope" :options="actionScopeOptions" size="sm" style="width: min(160px, 100%)" />
+          <NkSelect v-model="actionType" :options="actionTypeOptions" size="sm" style="width: min(130px, 100%)" />
+          <NkButton size="sm" variant="ghost" :loading="loadingActions" @click="fetchActions">刷新</NkButton>
+          <span class="integration__count">共 {{ filteredActions.length }} / {{ actions.length }} 个动作</span>
+        </div>
+        <NkLoading v-if="loadingActions && !actions.length" />
+        <div v-else-if="!filteredActions.length" class="integration__empty">
+          <NkEmpty description="没有匹配的集成动作" />
+        </div>
+        <div v-else class="integration__action-list">
+          <NkCard v-for="action in filteredActions" :key="action.name" class="integration__action-card">
+            <div class="integration__action-head">
+              <span class="integration__action-name">{{ action.name }}</span>
+              <div class="integration__action-tags">
+                <NkTag size="sm" :type="action.mutating ? 'warning' : 'success'">{{ action.mutating ? '写入' : '只读' }}</NkTag>
+                <NkTag v-for="scope in action.scopes || []" :key="scope" size="sm" type="info">{{ scope }}</NkTag>
+              </div>
+            </div>
+            <div class="integration__action-desc">{{ action.description || '—' }}</div>
+            <div class="integration__action-meta">
+              <span>MCP 工具名：{{ mcpToolName(action.name) }}</span>
+            </div>
+            <details v-if="action.params_schema" class="integration__payload">
+              <summary>参数 Schema</summary>
+              <pre>{{ prettyPayload(action.params_schema) }}</pre>
+            </details>
+          </NkCard>
+        </div>
+      </div>
+
       <!-- 事件 -->
       <div v-if="activeTab === 'events'" class="integration__tab">
         <div class="integration__toolbar">
@@ -134,13 +174,14 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { NKMessage } from '@nkui/vue'
 import {
   loadConnectors, createConnector, updateConnector, deleteConnector,
-  loadEvents, dispatchEvents, testConnector,
+  loadEvents, dispatchEvents, testConnector, loadActions,
 } from '@/api/integration'
-import type { IntegrationConnector, IntegrationEvent } from '@/types/integration'
+import type { IntegrationConnector, IntegrationEvent, IntegrationActionDefinition } from '@/types/integration'
 
 const tabs = [
   { label: '连接器', value: 'connectors' },
   { label: '外盒事件', value: 'events' },
+  { label: '动作目录', value: 'actions' },
 ]
 const activeTab = ref('connectors')
 
@@ -158,6 +199,34 @@ const statusOptions = [
   { label: '失败', value: 'failed' },
 ]
 const hasEventFilter = computed(() => !!eventStatus.value || !!eventTopic.value)
+const actions = ref<IntegrationActionDefinition[]>([])
+const loadingActions = ref(false)
+const actionKeyword = ref('')
+const actionScope = ref('')
+const actionType = ref('')
+const actionScopeOptions = [
+  { label: '全部作用域', value: '' },
+  { label: 'owner:read', value: 'owner:read' },
+  { label: 'owner:write', value: 'owner:write' },
+]
+const actionTypeOptions = [
+  { label: '全部类型', value: '' },
+  { label: '只读', value: 'read' },
+  { label: '写入', value: 'write' },
+]
+const filteredActions = computed(() => {
+  const keyword = actionKeyword.value.trim().toLowerCase()
+  return actions.value.filter((action) => {
+    if (keyword) {
+      const haystack = `${action.name} ${action.description || ''}`.toLowerCase()
+      if (!haystack.includes(keyword)) return false
+    }
+    if (actionScope.value && !(action.scopes || []).includes(actionScope.value)) return false
+    if (actionType.value === 'read' && action.mutating) return false
+    if (actionType.value === 'write' && !action.mutating) return false
+    return true
+  })
+})
 const testResults = ref<Record<string, { ok: boolean; message: string; at: string }>>({})
 const TEST_RESULT_KEY = 'goodser_integration_test_results'
 
@@ -203,6 +272,23 @@ async function fetchEvents() {
   } finally {
     loadingEvents.value = false
   }
+}
+
+async function fetchActions() {
+  loadingActions.value = true
+  try {
+    const res = await loadActions()
+    actions.value = res.data?.items || []
+  } catch (e: any) {
+    actions.value = []
+    NKMessage.error(e?.message || '加载集成动作失败')
+  } finally {
+    loadingActions.value = false
+  }
+}
+
+function mcpToolName(name: string) {
+  return String(name || '').replace(/\./g, '_')
 }
 
 async function fetchTopicOptions() {
@@ -376,6 +462,7 @@ watch(activeTab, (tab) => {
     fetchTopicOptions()
   }
   if (tab === 'connectors') fetchConnectors()
+  if (tab === 'actions') fetchActions()
 })
 
 onMounted(() => {
@@ -495,6 +582,56 @@ onMounted(() => {
     display: flex;
     flex-direction: column;
     gap: $nk-spacing-sm;
+  }
+
+  &__action-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: $nk-spacing-md;
+  }
+
+  &__action-card {
+    padding: $nk-spacing-md;
+  }
+
+  &__action-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: $nk-spacing-sm;
+  }
+
+  &__action-name {
+    font-family: $nk-font-family-mono;
+    font-size: $nk-font-size-sm;
+    font-weight: $nk-font-weight-semibold;
+    color: $nk-color-neutral-900;
+    word-break: break-all;
+  }
+
+  &__action-tags {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    flex-shrink: 0;
+  }
+
+  &__action-desc {
+    margin-top: $nk-spacing-sm;
+    font-size: $nk-font-size-sm;
+    color: $nk-color-neutral-600;
+    line-height: 1.5;
+  }
+
+  &__action-meta {
+    margin-top: $nk-spacing-xs;
+    display: flex;
+    gap: $nk-spacing-sm;
+    flex-wrap: wrap;
+    font-size: $nk-font-size-xs;
+    color: $nk-color-neutral-400;
+    font-family: $nk-font-family-mono;
   }
 
   &__event {
