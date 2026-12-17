@@ -97,6 +97,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '财务健康' },
       },
       {
+        path: 'modules/zzz/rebalance',
+        name: 'Rebalance',
+        component: () => import('@/views/modules/zzz/rebalance/index.vue'),
+        meta: { title: '资产再平衡' },
+      },
+      {
         path: 'modules/zzz/food',
         name: 'Food',
         component: () => import('@/views/modules/zzz/food/index.vue'),
