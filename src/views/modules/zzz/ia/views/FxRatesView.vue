@@ -6,6 +6,7 @@
         <p class="ia-fx__subtitle">观察主要币种对走势，支持切换区间与自定义日期。</p>
       </div>
       <div class="ia-fx__actions">
+        <NkButton @click="router.push('/modules/zzz/marketdata')">数据源与解析</NkButton>
         <NkButton @click="runRefresh" :loading="refreshing">拉取最新汇率</NkButton>
         <NkButton type="primary" @click="openCreate">录入/更新汇率</NkButton>
       </div>
@@ -171,11 +172,14 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { listFxRates, upsertFxRate, runRefreshFx } from '@/api/ia'
 import type { FxRate, UpsertFxRateReq } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
 import LineChart from '../common/LineChart.vue'
 import type { ChartSeries } from '../common/LineChart.vue'
+
+const router = useRouter()
 
 interface FxPairSummary {
   key: string

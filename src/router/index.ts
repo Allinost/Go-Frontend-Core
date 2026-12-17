@@ -109,6 +109,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '资产再平衡' },
       },
       {
+        path: 'modules/zzz/marketdata',
+        name: 'MarketData',
+        component: () => import('@/views/modules/zzz/marketdata/index.vue'),
+        meta: { title: '市场数据源' },
+      },
+      {
         path: 'modules/zzz/food',
         name: 'Food',
         component: () => import('@/views/modules/zzz/food/index.vue'),
