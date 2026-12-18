@@ -1,4 +1,4 @@
-export type Money = string | number
+﻿export type Money = string | number
 
 export const ENGINE_VERSION = 'retirement-engine-1.0.0'
 
@@ -341,6 +341,16 @@ export interface RetirementScenarioResult {
   assumptions: RetirementAssumptions
 }
 
+export interface RetirementCurveMeta {
+  sampling: string
+  original_months: number
+  sampled_months: number
+  page: number
+  page_size: number
+  returned_months: number
+  has_more: boolean
+}
+
 export interface RetirementSimulationResult {
   as_of: string
   engine_version: string
@@ -356,6 +366,7 @@ export interface RetirementSimulationResult {
   assumptions: RetirementAssumptions
   summary: RetirementSummary
   monthly_curve: RetirementMonthPoint[]
+  curve_meta?: RetirementCurveMeta
   milestones: RetirementMilestone[]
   scenario_comparison?: RetirementScenarioResult[]
   monte_carlo?: RetirementMonteCarloResult | null
@@ -538,6 +549,9 @@ export interface RetirementSimulateReq {
   include_curve?: boolean
   include_monte_carlo?: boolean
   include_sensitivity?: boolean
+  curve_sampling?: 'monthly' | 'yearly'
+  curve_page?: number
+  curve_page_size?: number
   monte_carlo?: {
     enabled?: boolean
     paths?: number
@@ -550,5 +564,8 @@ export interface RetirementCompareReq {
   scenario_codes?: string[]
   include_monte_carlo?: boolean
   include_curve?: boolean
+  curve_sampling?: 'monthly' | 'yearly'
+  curve_page?: number
+  curve_page_size?: number
   monte_carlo?: RetirementSimulateReq['monte_carlo']
 }
