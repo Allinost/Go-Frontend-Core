@@ -62,6 +62,7 @@
           <LedgerTab v-else-if="activeTab === 'ledger'" />
           <BillsTab v-else-if="activeTab === 'bills'" />
           <RetirementTab v-else-if="activeTab === 'retirement'" />
+        <WellnessTab v-else-if="activeTab === 'wellness'" />
           <JournalsTab v-else-if="activeTab === 'journals'" />
           <BudgetTab v-else-if="activeTab === 'budget'" />
           <ReportTab v-else-if="activeTab === 'report'" />
@@ -251,6 +252,7 @@ import ItemsTab from './components/ItemsTab.vue'
 import LedgerTab from './components/LedgerTab.vue'
 import BillsTab from './components/BillsTab.vue'
 import RetirementTab from './components/RetirementTab.vue'
+import WellnessTab from './components/WellnessTab.vue'
 import JournalsTab from './components/JournalsTab.vue'
 import BudgetTab from './components/BudgetTab.vue'
 import ReportTab from './components/ReportTab.vue'
@@ -288,6 +290,7 @@ const navGroups = [
       { label: '财务健康', value: 'financehealth' },
       { label: '理财目标', value: 'goals' },
       { label: '资产再平衡', value: 'rebalance' },
+      { label: '个人健康', value: 'wellness' },
     ],
   },
   {
@@ -321,7 +324,7 @@ const navGroups = [
   },
 ]
 const validTabs = new Set(navGroups.flatMap((group) => group.items.map((item) => item.value)))
-const embeddedTabs = ['wealth', 'financehealth', 'goals', 'rebalance']
+const embeddedTabs = ['wealth', 'financehealth', 'goals', 'rebalance', 'wellness']
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()

@@ -114,6 +114,14 @@ const routes: RouteRecordRaw[] = [
         redirect: (to) => ({ path: '/modules/zzz/asset', query: { ...to.query, tab: 'rebalance' } }),
       },
       {
+        path: 'wellness',
+        redirect: (to) => ({ path: '/modules/zzz/asset', query: { ...to.query, tab: 'wellness' } }),
+      },
+      {
+        path: 'modules/zzz/wellness',
+        redirect: (to) => ({ path: '/modules/zzz/asset', query: { ...to.query, tab: 'wellness' } }),
+      },
+      {
         path: 'marketdata',
         redirect: (to) => ({ path: '/modules/zzz/ia', query: { ...to.query, tab: 'data-tools', sub: 'marketdata' } }),
       },
