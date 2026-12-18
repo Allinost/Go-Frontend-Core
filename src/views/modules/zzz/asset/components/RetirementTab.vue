@@ -6,14 +6,14 @@
         <div class="rt-subtitle">月度确定性 + 多情景 + 蒙特卡洛 + 风险门禁 · 资产管理 / 投资分析 / 保险 / Goals / 健康规划联动</div>
       </div>
       <div class="rt-header-actions">
-        <select v-model.number="selectedId" class="rt-select" style="min-width: 200px" @change="onSelectPlan">
+        <select v-model.number="selectedId" class="rt-select" style="min-width: 200px" aria-label="选择退休方案" @change="onSelectPlan">
           <option v-if="!plans.length" :value="0">暂无方案</option>
           <option v-for="p in plans" :key="p.id" :value="p.id">{{ p.name }}</option>
         </select>
         <NkButton v-if="canCreate" size="sm" variant="ghost" :loading="saving" @click="openExamplePlan">填充示例方案</NkButton>
         <NkButton v-if="selectedId" size="sm" :loading="simulating" @click="runSimulate(false)">重新计算</NkButton>
         <NkButton v-if="selectedId && canUpdate" size="sm" variant="ghost" :loading="saving" @click="runSimulate(true)">保存为快照</NkButton>
-        <NkButton v-if="selectedId" size="sm" variant="ghost" @click="downloadCsv">导出 CSV</NkButton>
+        <NkButton v-if="selectedId" size="sm" variant="ghost" :loading="exporting" @click="downloadCsv">导出 CSV</NkButton>
         <NkButton v-if="selectedId" size="sm" variant="ghost" :loading="exporting" @click="downloadJson">导出 JSON</NkButton>
       </div>
     </div>
@@ -33,20 +33,21 @@
         <span>基准日 {{ detail.base_date }} · 出生 {{ detail.birth_date?.slice(0, 7) }} · 预期寿命 {{ detail.life_expectancy_age }} 岁</span>
         <NkTag size="sm" :type="detail.status === 'active' ? 'success' : 'default'">{{ detail.status }}</NkTag>
         <span v-if="sim?.input_hash">输入哈希 {{ sim.input_hash.slice(0, 12) }}</span>
+        <NkTag v-if="sim?.data_quality" size="sm" :type="sim.data_quality === 'good' ? 'success' : sim.data_quality === 'partial' ? 'warning' : 'danger'">数据质量 {{ sim.data_quality }}</NkTag>
       </div>
       <div v-else-if="creating" class="rt-meta-line">
         <NkTag size="sm" type="warning">新建方案（未保存）</NkTag>
         <span>填写方案参数与阶段后点击“保存方案参数”创建并运行模拟</span>
       </div>
 
-      <div class="rt-tabs">
-        <button v-for="t in tabs" :key="t.value" type="button" class="rt-tab" :class="{ 'rt-tab--active': activeTab === t.value }" @click="activeTab = t.value">
+      <div class="rt-tabs" role="tablist" aria-label="退休规划页签">
+        <button v-for="t in tabs" :id="'rt-tab-btn-' + t.value" :key="t.value" type="button" role="tab" class="rt-tab" :aria-selected="activeTab === t.value" :aria-controls="'rt-tab-' + t.value" :class="{ 'rt-tab--active': activeTab === t.value }" @click="activeTab = t.value">
           {{ t.label }}
         </button>
       </div>
 
       <!-- 概览 -->
-      <div v-if="activeTab === 'overview'" class="rt-tab-body">
+      <div v-if="activeTab === 'overview'" id="rt-tab-overview" role="tabpanel" aria-labelledby="rt-tab-btn-overview" class="rt-tab-body">
         <div v-if="sim" class="rt-sim">
           <div class="rt-status-grid">
             <NkCard class="rt-status-card">
@@ -115,6 +116,9 @@
               <span>{{ chartPoints[0]?.month || '-' }}</span>
               <span>{{ chartPoints[chartPoints.length - 1]?.month || '-' }}</span>
             </div>
+            <div v-if="sim.curve_meta" class="rt-muted">
+              曲线采样 {{ sim.curve_meta.sampling }} · 第 {{ sim.curve_meta.page }} 页 · 返回 {{ sim.curve_meta.returned_months }}/{{ sim.curve_meta.sampled_months }} 月（原始 {{ sim.curve_meta.original_months }} 月{{ sim.curve_meta.has_more ? '，还有更多页' : '' }}）
+            </div>
           </NkCard>
 
           <NkCard class="rt-card">
@@ -146,7 +150,7 @@
       </div>
 
       <!-- 方案与数据源 -->
-      <div v-else-if="activeTab === 'plan'" class="rt-tab-body">
+      <div v-else-if="activeTab === 'plan'" id="rt-tab-plan" role="tabpanel" aria-labelledby="rt-tab-btn-plan" class="rt-tab-body">
         <NkCard class="rt-card">
           <template #header>方案参数与假设（SWR/通胀/波动均为小数，如 0.03=3%）</template>
           <div class="rt-form-grid">
@@ -300,6 +304,8 @@
                 <span>医疗月预算 {{ money(baseline.health_risk.medical_expense_monthly) }}</span>
                 <span>长期照护月预算 {{ money(baseline.health_risk.long_term_care_monthly) }}</span>
                 <span>健康寿命情景 {{ baseline.health_risk.health_span_years || '-' }} 年</span>
+                <span>来源 {{ baseline.health_risk.source || '-' }}</span>
+                <span>质量 {{ baseline.health_risk.data_quality || '-' }}</span>
               </div>
               <div class="rt-muted">{{ baseline.health_risk.warnings?.join('；') }}</div>
             </div>
@@ -310,7 +316,7 @@
       </div>
 
       <!-- 阶段与收支 -->
-      <div v-else-if="activeTab === 'stages'" class="rt-tab-body">
+      <div v-else-if="activeTab === 'stages'" id="rt-tab-stages" role="tabpanel" aria-labelledby="rt-tab-btn-stages" class="rt-tab-body">
         <NkCard class="rt-card">
           <template #header>
             <div class="rt-card-head">
@@ -366,7 +372,7 @@
       </div>
 
       <!-- 延迟福利 -->
-      <div v-else-if="activeTab === 'benefits'" class="rt-tab-body">
+      <div v-else-if="activeTab === 'benefits'" id="rt-tab-benefits" role="tabpanel" aria-labelledby="rt-tab-btn-benefits" class="rt-tab-body">
         <NkCard class="rt-card">
           <template #header>
             <div class="rt-card-head">
@@ -432,7 +438,7 @@
       </div>
 
       <!-- 资产与事件 -->
-      <div v-else-if="activeTab === 'assets'" class="rt-tab-body">
+      <div v-else-if="activeTab === 'assets'" id="rt-tab-assets" role="tabpanel" aria-labelledby="rt-tab-btn-assets" class="rt-tab-body">
         <NkCard class="rt-card">
           <template #header>
             <div class="rt-card-head">
@@ -569,7 +575,7 @@
       </div>
 
       <!-- 情景对比 -->
-      <div v-else-if="activeTab === 'scenarios'" class="rt-tab-body">
+      <div v-else-if="activeTab === 'scenarios'" id="rt-tab-scenarios" role="tabpanel" aria-labelledby="rt-tab-btn-scenarios" class="rt-tab-body">
         <NkCard class="rt-card">
           <template #header>多情景对比（保守 / 基准 / 乐观 / 压力；压力冲击按整个资产类别生效）</template>
           <div v-if="sim?.scenario_comparison?.length" class="rt-table-wrap">
@@ -630,7 +636,7 @@
       </div>
 
       <!-- 风险与记录 -->
-      <div v-else-if="activeTab === 'risk'" class="rt-tab-body">
+      <div v-else-if="activeTab === 'risk'" id="rt-tab-risk" role="tabpanel" aria-labelledby="rt-tab-btn-risk" class="rt-tab-body">
         <NkLoading v-if="simulating" />
         <template v-else-if="sim">
           <NkCard class="rt-card">
