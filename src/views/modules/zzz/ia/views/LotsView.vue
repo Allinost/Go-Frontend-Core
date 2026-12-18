@@ -72,7 +72,7 @@
                 <td>{{ row.opened_at || '-' }}</td>
                 <td class="text-right">{{ formatShares(row.original_shares) }}</td>
                 <td class="text-right">{{ formatShares(row.remaining_shares) }}</td>
-                <td class="text-right">{{ formatMoney(row.unit_cost, 4) }}</td>
+                <td class="text-right">{{ formatPrice(row.unit_cost) }}</td>
                 <td class="text-right">{{ formatMoney(row.original_cost) }}</td>
                 <td class="text-right">{{ formatMoney(row.remaining_cost) }}</td>
                 <td class="text-right"><PnLBadge :value="row.realized_pnl" type="amount" /></td>
@@ -99,6 +99,7 @@ import type { Lot, LotListResp } from '@/types/ia'
 import { useAuthStore } from '@/stores/auth'
 import AccountSelector from '../common/AccountSelector.vue'
 import PnLBadge from '../common/PnLBadge.vue'
+import { formatPrice } from '../common/price'
 
 const authStore = useAuthStore()
 const canBackfill = computed(() => authStore.hasPermission('ia.lots', 'update'))

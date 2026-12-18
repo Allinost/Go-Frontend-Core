@@ -232,20 +232,6 @@
       </div>
     </NkDialog>
 
-    <!-- 退休弹窗 -->
-    <NkDialog v-model:visible="planDialog" :title="planForm.id ? '编辑退休方案' : '新建退休方案'" :width="580" :loading="saving" confirm-text="保存并模拟" @confirm="savePlan">
-      <div class="asset-form">
-        <NkInput v-model="planForm.name" label="方案名称" placeholder="请输入方案名称" />
-        <NkInput v-model.number="planForm.current_age" type="number" label="当前年龄" placeholder="0" />
-        <NkInput v-model.number="planForm.retire_age" type="number" label="退休年龄" placeholder="0" />
-        <NkInput v-model.number="planForm.net_worth" type="number" label="当前净资产" placeholder="0" />
-        <NkInput v-model.number="planForm.monthly_expense" type="number" label="月支出" placeholder="0" />
-        <NkInput v-model.number="planForm.monthly_saving" type="number" label="月储蓄" placeholder="0" />
-        <NkInput v-model.number="planForm.expected_return" type="number" label="预期收益率" placeholder="如 0.05" />
-        <NkInput v-model.number="planForm.inflation" type="number" label="通胀率" placeholder="如 0.03" />
-        <NkInput v-model.number="planForm.pension" type="number" label="月养老金" placeholder="0" class="asset-field--full" />
-      </div>
-    </NkDialog>
   </div>
 </template>
 
@@ -273,16 +259,14 @@ import InsuranceTab from './components/InsuranceTab.vue'
 import TrashTab from './components/TrashTab.vue'
 import {
   addAssetSubjectMember, createAssetAccount, createAssetItem, createAssetLedger, createAssetSubject,
-  createRetirementPlan,
   deleteAssetAccount, deleteAssetItem, deleteAssetJournal, deleteAssetLedger, deleteAssetSubject,
-  deleteRetirementPlan,
   exportAssetLedger, generateSnapshot, getAssetAccountIAValuation, getAssetOverview,
   getAssetReconciliation, getChartTrend, getFxRateStatus, getMonthlyBill,
   listAssetAccounts, listAssetCategories, listAssetItems, listAssetJournals, listAssetLedger,
-  listAssetSubjectMembers, listAssetSubjects, listAssetTrash, listRetirementPlans,
+  listAssetSubjectMembers, listAssetSubjects, listAssetTrash,
   purgeAssetTrash, removeAssetSubjectMember, restoreAssetJournal,
-  simulateRetirementPlan, syncAssetFxRates, updateAssetAccount, updateAssetItem, updateAssetSubject,
-  updateRetirementPlan, createAssetItemStoredValueTxn,
+  syncAssetFxRates, updateAssetAccount, updateAssetItem, updateAssetSubject,
+  createAssetItemStoredValueTxn,
 } from '@/api/asset'
 import { listAccounts as listIAAccounts } from '@/api/ia'
 import { listStoredValues } from '@/api/food'
@@ -292,7 +276,7 @@ import type { UserInfo } from '@/types/api'
 import type {
   AssetAccount, AssetCategory, AssetItem, AssetLedger, AssetOverview, BillSummary, BillCategory,
   AssetIAValuation, AssetJournal, AssetReconciliation, AssetSubject, AssetSubjectMember,
-  AssetTrashEntry, ChartTrend, FxRateStatus, RetirementPlan, RetirementSimulation,
+  AssetTrashEntry, ChartTrend, FxRateStatus,
 } from '@/types/asset'
 
 const navGroups = [
@@ -377,8 +361,6 @@ const accountKeyword = ref('')
 const itemKeyword = ref('')
 const bill = ref<BillSummary | null>(null)
 const trend = ref<ChartTrend | null>(null)
-const plans = ref<RetirementPlan[]>([])
-const sim = ref<RetirementSimulation | null>(null)
 
 const accountTypeOptions = [
   { label: '银行卡', value: 'bank_card' }, { label: '信用卡', value: 'credit_card' },
@@ -451,7 +433,6 @@ const memberUserOptions = computed(() =>
 const accountDialog = ref(false)
 const itemDialog = ref(false)
 const ledgerDialog = ref(false)
-const planDialog = ref(false)
 const emptyAccountForm = {
   id: 0, name: '', account_type: 'bank_card', institution: '', currency: 'CNY', balance: 0,
   include_in_assets: true, liquidity_class: 'liquid', ia_account_id: '', subject_id: 0,
@@ -507,22 +488,19 @@ const itemTxnOptions = [
   { label: '调整', value: 'adjust' },
 ]
 const ledgerForm = reactive<any>({ entry_type: 'expense', amount: 0, category_id: null, occurred_at: '', note: '' })
-const planForm = reactive<any>({ id: 0, name: '基准方案', current_age: 30, retire_age: 60, net_worth: 1000000, monthly_expense: 8000, monthly_saving: 10000, expected_return: 0.05, inflation: 0.03, pension: 3000, scenario: 'base', note: '' })
 
 async function loadAll() {
   loading.value = true
   try {
-    const [ov, acc, it, cat, pl, subj] = await Promise.all([
+    const [ov, acc, it, cat, subj] = await Promise.all([
       getAssetOverview(), listAssetAccounts(), listAssetItems(), listAssetCategories(),
-      listRetirementPlans(), listAssetSubjects(),
+      listAssetSubjects(),
     ])
     overview.value = ov.data
     accounts.value = acc.data || []
     items.value = it.data || []
     categories.value = cat.data || []
-    plans.value = pl.data || []
     subjects.value = subj.data || []
-    if (plans.value.length && !sim.value) void selectPlan(plans.value[0])
     void loadIAAccounts()
     void loadFoodCards()
     void loadReconciliation()
@@ -653,17 +631,6 @@ function downloadSvg(svg: string, filename: string) {
   a.download = filename
   a.click()
   URL.revokeObjectURL(url)
-}
-function exportRetirementChart() {
-  const el = document.querySelector('.asset-svg') as SVGSVGElement | null
-  if (!el) { NKMessage.warning('暂无可导出的曲线'); return }
-  const clone = el.cloneNode(true) as SVGSVGElement
-  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
-  clone.setAttribute('width', '600')
-  clone.setAttribute('height', '180')
-  clone.style.background = '#ffffff'
-  downloadSvg(new XMLSerializer().serializeToString(clone), `retirement-${Date.now()}.svg`)
-  NKMessage.success('已导出退休曲线 SVG')
 }
 function exportTrendChart() {
   const points = trend.value?.points || []
@@ -910,50 +877,6 @@ async function removeLedger(l: AssetLedger) {
   try { await deleteAssetLedger(l.id); await loadAll() } catch (e: any) { NKMessage.error(e.message) }
 }
 
-function openPlan(p?: RetirementPlan) {
-  Object.assign(planForm, p ? {
-    id: p.id, name: p.name, current_age: p.current_age, retire_age: p.retire_age,
-    net_worth: p.net_worth, monthly_expense: p.monthly_expense, monthly_saving: p.monthly_saving,
-    expected_return: p.expected_return, inflation: p.inflation, pension: p.pension,
-    scenario: p.scenario, note: p.note,
-  } : {
-    id: 0, name: '基准方案', current_age: 30, retire_age: 60, net_worth: 1000000,
-    monthly_expense: 8000, monthly_saving: 10000, expected_return: 0.05, inflation: 0.03,
-    pension: 3000, scenario: 'base', note: '',
-  })
-  planDialog.value = true
-}
-async function savePlan() {
-  saving.value = true
-  try {
-    const res = planForm.id
-      ? await updateRetirementPlan(planForm.id, planForm)
-      : await createRetirementPlan(planForm)
-    planDialog.value = false
-    if (planForm.id) {
-      plans.value = plans.value.map((p) => (p.id === res.data.id ? res.data : p))
-    } else {
-      plans.value = [res.data, ...plans.value]
-    }
-    await selectPlan(res.data)
-    NKMessage.success('已保存并模拟')
-  } catch (e: any) { NKMessage.error(e.message) } finally { saving.value = false }
-}
-async function selectPlan(p: RetirementPlan) {
-  try { sim.value = (await simulateRetirementPlan(p.id)).data } catch (e: any) { NKMessage.error(e.message) }
-}
-async function removePlan(p: RetirementPlan) {
-  if (!confirm(`删除方案 ${p.name}？`)) return
-  try {
-    await deleteRetirementPlan(p.id)
-    plans.value = plans.value.filter((x) => x.id !== p.id)
-    if (sim.value?.plan_id === p.id) {
-      sim.value = null
-      if (plans.value.length) void selectPlan(plans.value[0])
-    }
-  } catch (e: any) { NKMessage.error(e.message) }
-}
-
 async function snapshot() {
   try { await generateSnapshot(); NKMessage.success('快照已生成'); await loadTrend() } catch (e: any) { NKMessage.error(e.message) }
 }
@@ -1000,13 +923,6 @@ const accountStack = computed(() => {
   }))
 })
 
-const retirePoints = computed(() => {
-  if (!sim.value?.curve?.length) return ''
-  const curve = sim.value.curve
-  const max = Math.max(...curve.map((p) => Math.max(0, p.assets)), 1)
-  return curve.map((p, i) => `${(i / Math.max(1, curve.length - 1)) * 600},${180 - (Math.max(0, p.assets) / max) * 170}`).join(' ')
-})
-
 function money(v?: number | null) {
   if (v == null) return '-'
   return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(v)
@@ -1051,15 +967,15 @@ onMounted(loadAll)
 // 将 Tab 需要的状态与操作集中提供给子组件，壳只保留弹窗与生命周期。
 provide('assetTabState', reactive({
   overview, accounts, items, categories, subjects, fxStatus, ledger, ledgerTotal, ledgerPage, ledgerMonth,
-  ledgerCategoryID, accountKeyword, itemKeyword, bill, trend, plans, sim, journals, journalTotal, trash,
-  reconciliation, liquidityDonut, accountStack, retirePoints, categoryOptions,
+  ledgerCategoryID, accountKeyword, itemKeyword, bill, trend, journals, journalTotal, trash,
+  reconciliation, liquidityDonut, accountStack, categoryOptions,
   money, dateOnly, dateTime, liquidityColor, liquidityLabel, accountTypeLabel, itemTypeLabel,
   entryLabel, categoryName, barWidth, trendHeight, cycleLabel, fundingLabel, openItemTxn, foodCardSummary,
   loadAll, loadAccounts, loadItems, loadLedger, loadBill, loadTrend, loadJournals, loadTrash,
-  exportLedger, exportTrendChart, exportRetirementChart, drillCategory, clearLedgerCategory,
+  exportLedger, exportTrendChart, drillCategory, clearLedgerCategory,
   can,
   openAccount, removeAccount, openItem, removeItem, openLedger, removeLedger,
-  openPlan, removePlan, selectPlan, openSubject, removeSubject, openMembers,
+  openSubject, removeSubject, openMembers,
   removeJournal, restoreTrash, purgeTrash,
   journalTypeLabel, journalPostings, subjectTypeLabel, subjectParentName,
 }))

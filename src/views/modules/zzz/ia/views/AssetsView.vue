@@ -508,7 +508,7 @@ function pct(v: number | undefined | null): string {
 
 function signed(v: number | undefined | null): string {
   if (v == null || v === 0) return '-'
-  return (v > 0 ? '+' : '') + v.toFixed(3)
+  return (v > 0 ? '+' : '') + v.toFixed(5)
 }
 
 function amtClass(v: number | undefined | null): string {

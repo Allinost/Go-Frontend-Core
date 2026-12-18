@@ -32,12 +32,9 @@ import type {
   FxSyncResult,
   ChartTrend,
   PaginatedResp,
-  RetirementPlan,
-  RetirementSimulation,
   UpsertAccountPayload,
   UpsertItemPayload,
   UpsertLedgerPayload,
-  UpsertRetirementPlanPayload,
   BudgetGroupView,
   BudgetGroupListResp,
   BudgetGroupPlanResp,
@@ -220,26 +217,6 @@ export function getChartTrend(months = 12): Promise<ApiResponse<ChartTrend>> {
 
 export function generateSnapshot(snapDate?: string): Promise<ApiResponse<unknown>> {
   return postResponse('/zzz-asset/snapshots', { snap_date: snapDate || '' })
-}
-
-export function listRetirementPlans(): Promise<ApiResponse<RetirementPlan[]>> {
-  return getResponse('/zzz-asset/retirement/plans')
-}
-
-export function createRetirementPlan(data: UpsertRetirementPlanPayload): Promise<ApiResponse<RetirementPlan>> {
-  return postResponse('/zzz-asset/retirement/plans', data)
-}
-
-export function updateRetirementPlan(id: number, data: Partial<UpsertRetirementPlanPayload>): Promise<ApiResponse<RetirementPlan>> {
-  return putResponse(`/zzz-asset/retirement/plans/${id}`, data)
-}
-
-export function deleteRetirementPlan(id: number): Promise<ApiResponse<void>> {
-  return deleteResponse(`/zzz-asset/retirement/plans/${id}`)
-}
-
-export function simulateRetirementPlan(id: number, lifeExpectancy = 90): Promise<ApiResponse<RetirementSimulation>> {
-  return postResponse(`/zzz-asset/retirement/plans/${id}/simulate`, { life_expectancy: lifeExpectancy })
 }
 
 // ---------- M1 预算 / 规则 ----------

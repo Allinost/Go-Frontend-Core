@@ -87,7 +87,7 @@
                   <td class="text-right">{{ formatPrice(item.price) }}</td>
                   <td class="text-right">{{ item.shares }}</td>
                   <td class="text-right">{{ formatMoney(item.amount) }}</td>
-                  <td class="text-right">{{ item.avg_before.toFixed(3) }} → {{ item.avg_after.toFixed(3) }}</td>
+                  <td class="text-right">{{ formatPrice(item.avg_before) }} → {{ formatPrice(item.avg_after) }}</td>
                   <td class="text-right"><PnLBadge :value="item.dilution_ratio" /></td>
                   <td class="text-right"><PnLBadge :value="item.perf_since" /></td>
                 </tr>

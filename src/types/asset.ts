@@ -190,46 +190,6 @@ export interface ChartTrend {
   points: TrendPoint[]
 }
 
-export interface RetirementPlan {
-  id: number
-  name: string
-  current_age: number
-  retire_age: number
-  net_worth: number
-  monthly_expense: number
-  monthly_saving: number
-  expected_return: number
-  inflation: number
-  pension: number
-  scenario: string
-  note: string
-  created_at: string
-  updated_at: string
-}
-
-export interface RetirementPoint {
-  age: number
-  assets: number
-  annual_expense: number
-  annual_pension: number
-  net_withdrawal: number
-  sustainable: boolean
-}
-
-export interface RetirementSimulation {
-  plan_id?: number
-  name: string
-  current_age: number
-  retire_age: number
-  life_expectancy: number
-  target_amount: number
-  assets_at_retirement: number
-  gap: number
-  sustainable_years: number
-  curve: RetirementPoint[]
-  warnings?: string[]
-}
-
 export interface UpsertAccountPayload {
   name: string
   account_type: string
@@ -582,20 +542,6 @@ export interface UpsertPolicyPayload {
   status?: string
   note?: string
   attachments?: any
-}
-
-export interface UpsertRetirementPlanPayload {
-  name: string
-  current_age: number
-  retire_age: number
-  net_worth: number
-  monthly_expense: number
-  monthly_saving: number
-  expected_return: number
-  inflation: number
-  pension: number
-  scenario?: string
-  note?: string
 }
 
 // ---------- 预算组 / 月度计划 / 支出洞察（WFO-28/29） ----------

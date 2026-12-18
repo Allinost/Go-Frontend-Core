@@ -139,7 +139,7 @@
                   <span v-if="row.parsed?.name"> {{ row.parsed.name }}</span>
                 </td>
                 <td class="text-right">{{ formatNumber(row.parsed?.shares) }}</td>
-                <td class="text-right">{{ formatNumber(row.parsed?.price, 4) }}</td>
+                <td class="text-right">{{ formatPrice(row.parsed?.price) }}</td>
                 <td class="text-right">{{ formatNumber(row.parsed?.amount) }}</td>
                 <td class="text-right">{{ formatNumber((row.parsed?.fee ?? 0) + (row.parsed?.tax ?? 0)) }}</td>
                 <td class="ia-review__messages">
@@ -297,6 +297,7 @@ import type {
   ImportTransactionItem,
 } from '@/types/ia'
 import AccountSelector from '../common/AccountSelector.vue'
+import { formatPrice } from '../common/price'
 
 withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
