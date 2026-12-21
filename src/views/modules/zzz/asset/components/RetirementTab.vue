@@ -499,7 +499,10 @@
           <template #header>
             <div class="rt-card-head">
               <span>一次性 / 周期现金流事件（婚礼、搬家、买房、医疗、赡养；separate_goal 不重复从退休本金扣）</span>
-              <NkButton v-if="canUpdate" size="sm" @click="addEvent">新增事件</NkButton>
+              <div class="rt-actions" style="margin-top: 0">
+                <NkButton v-if="canUpdate" size="sm" @click="openHealthAdopt">采用健康建议</NkButton>
+                <NkButton v-if="canUpdate" size="sm" @click="addEvent">新增事件</NkButton>
+              </div>
             </div>
           </template>
           <NkEmpty v-if="!eventsDraft.length" description="暂无事件" />
@@ -716,6 +719,86 @@
       </div>
     </template>
 
+    <NkDialog v-model:visible="healthAdoptDialog" title="从个人健康建议采用退休事件" width="760px">
+      <div v-if="healthAdoptLoading" class="rt-muted">正在加载健康档案与建议…</div>
+      <template v-else>
+        <div v-if="healthProfiles.length === 0" class="rt-muted">
+          暂无可访问的健康档案，请先在「资产 → 个人健康」中创建档案、预算与健康寿命情景。
+        </div>
+        <template v-else>
+          <div class="rt-form-grid">
+            <label class="rt-field">
+              <span>健康档案</span>
+              <select v-model.number="healthAdoptProfileId" class="rt-select" @change="loadHealthSuggestions">
+                <option v-for="p in healthProfiles" :key="p.id" :value="p.id">{{ p.name }} (#{{ p.id }})</option>
+              </select>
+            </label>
+          </div>
+          <div v-if="healthAdoptSuggestion" class="rt-health-adopt">
+            <div class="rt-muted" style="margin: 10px 0 6px">
+              来源 {{ healthAdoptSuggestion.source || '-' }} · 质量 {{ healthAdoptSuggestion.data_quality }} ·
+              建议起始月 {{ healthAdoptSuggestion.start_month }} · 基准日 {{ healthAdoptSuggestion.as_of }}
+            </div>
+            <div v-if="healthAdoptSuggestion.health_span_years || healthAdoptSuggestion.care_duration_years" class="rt-muted">
+              健康寿命 {{ healthAdoptSuggestion.health_span_years || '-' }} 年 · 照护持续 {{ healthAdoptSuggestion.care_duration_years || '-' }} 年
+            </div>
+            <div v-if="healthAdoptSuggestion.warnings?.length" class="rt-health-warnings">
+              <div v-for="(w, i) in healthAdoptSuggestion.warnings" :key="i">· {{ w }}</div>
+            </div>
+            <div v-if="!healthAdoptSuggestion.suggested_events?.length" class="rt-muted" style="margin-top: 8px">暂无建议事件</div>
+            <template v-else>
+              <div class="rt-actions" style="margin: 10px 0 6px">
+                <NkButton size="sm" variant="ghost" @click="selectAllHealthEvents">全选未重复</NkButton>
+                <NkButton size="sm" variant="ghost" @click="healthAdoptSelected = []">清空选择</NkButton>
+              </div>
+              <div class="rt-table-wrap">
+                <table class="rt-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 34px">选</th>
+                      <th>事件类型</th>
+                      <th>名称</th>
+                      <th>起始月</th>
+                      <th class="text-right">金额</th>
+                      <th>频率</th>
+                      <th>状态</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(ev, idx) in healthAdoptSuggestion.suggested_events" :key="`${ev.event_type}-${idx}`">
+                      <td>
+                        <input
+                          type="checkbox"
+                          :checked="healthAdoptSelected.includes(idx)"
+                          :disabled="isHealthEventDuplicate(ev)"
+                          @change="toggleHealthAdoptEvent(idx, $event)"
+                        />
+                      </td>
+                      <td><NkTag size="sm" type="info">{{ ev.event_type === 'medical' ? '医疗支出' : ev.event_type === 'long_term_care' ? '长期照护' : ev.event_type }}</NkTag></td>
+                      <td>{{ ev.name }}</td>
+                      <td>{{ ev.start_date }}</td>
+                      <td class="text-right">{{ money(ev.amount) }}</td>
+                      <td>{{ ev.frequency }}</td>
+                      <td>
+                        <NkTag v-if="isHealthEventDuplicate(ev)" size="sm" type="warning">已存在</NkTag>
+                        <NkTag v-else size="sm" type="success">可加入</NkTag>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </template>
+            <div class="rt-muted" style="margin-top: 8px">{{ healthAdoptSuggestion.note }}</div>
+          </div>
+          <div v-else class="rt-muted" style="margin-top: 8px">该档案暂无可用健康预算/情景建议。</div>
+        </template>
+      </template>
+      <template #footer>
+        <NkButton size="sm" variant="ghost" @click="healthAdoptDialog = false">取消</NkButton>
+        <NkButton size="sm" type="primary" :disabled="!healthAdoptSelected.length" @click="adoptHealthEvents">加入事件草稿</NkButton>
+      </template>
+    </NkDialog>
+
     <div v-if="simulating" class="rt-calc-hint">正在计算月度多情景与蒙特卡洛（{{ mcPaths }} paths）…</div>
   </div>
 </template>
@@ -735,6 +818,10 @@ import type {
   RetirementPlan, RetirementPlanDetail, RetirementSimulationResult, RetirementBaselineResp,
   RetirementRunView, RetirementMonthPoint, RetirementCreatePlanReq,
 } from '@/types/retirement'
+import { getWellnessRetirementSuggestions, listWellnessProfiles } from '@/api/wellness'
+import type {
+  SuggestedCashflowEvent, WellnessProfile, WellnessRetirementSuggestionResp,
+} from '@/api/wellness'
 
 const auth = useAuthStore()
 const canCreate = computed(() => auth.hasPermission('asset.retirement', 'create'))
@@ -785,6 +872,14 @@ const eventsDraft = ref<any[]>([])
 const linksDraft = ref<any[]>([])
 const liabilitiesDraft = ref<any[]>([])
 const scenariosDraft = ref<any[]>([])
+
+// 个人健康建议采用（显式勾选后仅加入事件草稿，仍需用户点击“保存事件”才写入方案）
+const healthAdoptDialog = ref(false)
+const healthAdoptLoading = ref(false)
+const healthProfiles = ref<WellnessProfile[]>([])
+const healthAdoptProfileId = ref<number | null>(null)
+const healthAdoptSuggestion = ref<WellnessRetirementSuggestionResp | null>(null)
+const healthAdoptSelected = ref<number[]>([])
 
 function num(v: any): number {
   if (v == null || v === '') return 0
@@ -1153,6 +1248,103 @@ function addEvent() {
     growth_rate: 0, essential: false, funding_source: 'cashflow', linked_goal_id: null, note: '',
   })
 }
+
+function isHealthEventDuplicate(ev: SuggestedCashflowEvent): boolean {
+  return eventsDraft.value.some((cur) => {
+    return cur.event_type === ev.event_type &&
+      String(cur.name || '') === String(ev.name || '') &&
+      String(cur.start_date || '') === String(ev.start_date || '') &&
+      Math.abs(num(cur.amount) - num(ev.amount)) < 0.0001
+  })
+}
+
+async function openHealthAdopt() {
+  healthAdoptDialog.value = true
+  healthAdoptLoading.value = true
+  healthAdoptSuggestion.value = null
+  healthAdoptSelected.value = []
+  try {
+    const res = await listWellnessProfiles({ page: 1, page_size: 100 })
+    healthProfiles.value = res.data?.items || []
+    const preferred = healthProfiles.value.find((p) => p.subject_id && p.subject_id === planForm.subject_id) || healthProfiles.value[0]
+    healthAdoptProfileId.value = preferred?.id ?? null
+    if (healthAdoptProfileId.value) {
+      await loadHealthSuggestions()
+    }
+  } catch (e: any) {
+    NKMessage.error(e?.message || '加载健康档案失败')
+  } finally {
+    healthAdoptLoading.value = false
+  }
+}
+
+async function loadHealthSuggestions() {
+  healthAdoptSelected.value = []
+  healthAdoptSuggestion.value = null
+  if (!healthAdoptProfileId.value) return
+  healthAdoptLoading.value = true
+  try {
+    const startMonth = String(planForm.base_date || '').slice(0, 7) || undefined
+    const res = await getWellnessRetirementSuggestions(healthAdoptProfileId.value, startMonth)
+    healthAdoptSuggestion.value = res.data || null
+  } catch (e: any) {
+    NKMessage.error(e?.message || '加载健康建议失败')
+  } finally {
+    healthAdoptLoading.value = false
+  }
+}
+
+function toggleHealthAdoptEvent(idx: number, event: Event) {
+  const checked = (event.target as HTMLInputElement).checked
+  if (checked) {
+    if (!healthAdoptSelected.value.includes(idx)) healthAdoptSelected.value.push(idx)
+  } else {
+    healthAdoptSelected.value = healthAdoptSelected.value.filter((v) => v !== idx)
+  }
+}
+
+function selectAllHealthEvents() {
+  const events = healthAdoptSuggestion.value?.suggested_events || []
+  healthAdoptSelected.value = events
+    .map((ev, idx) => (isHealthEventDuplicate(ev) ? -1 : idx))
+    .filter((idx) => idx >= 0)
+}
+
+function adoptHealthEvents() {
+  const events = healthAdoptSuggestion.value?.suggested_events || []
+  let added = 0
+  let skipped = 0
+  for (const idx of healthAdoptSelected.value) {
+    const ev = events[idx]
+    if (!ev) continue
+    if (isHealthEventDuplicate(ev)) {
+      skipped++
+      continue
+    }
+    eventsDraft.value.push({
+      event_type: ev.event_type || 'other',
+      name: ev.name || ev.event_type || '健康建议事件',
+      direction: ev.direction || 'expense',
+      frequency: ev.frequency || 'monthly',
+      start_date: ev.start_date || '',
+      end_date: ev.end_date || '',
+      amount: String(ev.amount ?? '0'),
+      growth_rate: Number(ev.growth_rate || 0),
+      essential: !!ev.essential,
+      funding_source: ev.funding_source || 'cashflow',
+      linked_goal_id: ev.linked_goal_id ?? null,
+      note: ev.note || '',
+    })
+    added++
+  }
+  healthAdoptDialog.value = false
+  healthAdoptSelected.value = []
+  if (added > 0) {
+    NKMessage.success(`已加入 ${added} 条健康建议事件到草稿${skipped ? `（跳过 ${skipped} 条重复）` : ''}；请点击“保存事件”写入退休方案`)
+  } else {
+    NKMessage.info('未加入新事件，所选事件已存在或为空')
+  }
+}
 function addLink() {
   linksDraft.value.push({
     account_kind: 'manual', account_id: '', share_percent: 1, liquidity_class: 'liquid',
@@ -1320,6 +1512,8 @@ onMounted(async () => {
 .rt-status-date { font-size: 20px; font-weight: 700; color: var(--nk-color-neutral-900, #171717); }
 .rt-status-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .rt-muted { font-size: 12px; color: var(--nk-color-neutral-500, #737373); line-height: 1.5; word-break: break-word; }
+.rt-health-warnings { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #fff7e6; color: #8a5a00; font-size: 12px; line-height: 1.6; }
+.rt-health-adopt .rt-table-wrap { max-height: 320px; overflow: auto; }
 .rt-metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 .rt-metric { padding: 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .rt-metric span { font-size: 12px; color: var(--nk-color-neutral-500, #737373); }
