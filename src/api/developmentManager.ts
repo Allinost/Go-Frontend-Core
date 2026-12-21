@@ -61,6 +61,10 @@ export function deleteProject(id: number | string, force = false) {
   return deleteResponse<any>(`${BASE}/projects/${id}${force ? '?force=1' : ''}`)
 }
 
+export function restoreProject(id: number | string) {
+  return postResponse<Project>(`${BASE}/projects/${id}/restore`)
+}
+
 export function getStats() {
   return getResponse<ProjectStats>(`${BASE}/stats`)
 }

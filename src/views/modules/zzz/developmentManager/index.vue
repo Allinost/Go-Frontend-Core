@@ -108,6 +108,7 @@
                 <NkButton size="sm" variant="ghost" @click="openEdit(p)">编辑</NkButton>
                 <NkButton size="sm" variant="ghost" type="danger" @click="openDelete(p)">删除</NkButton>
               </template>
+              <NkButton v-else size="sm" variant="ghost" type="primary" @click="handleRestore(p)">恢复</NkButton>
             </td>
           </tr>
           <tr v-if="!projects.length && !loading">
@@ -189,6 +190,7 @@ import {
   createProject,
   updateProject,
   deleteProject,
+  restoreProject,
   getStats,
 } from '@/api/developmentManager'
 import type { Project, ProjectStats } from '@/types/developmentManager'
@@ -399,6 +401,17 @@ async function confirmDelete() {
     NKMessage.error(err.message || '删除失败')
   } finally {
     deletingLoading.value = false
+  }
+}
+
+async function handleRestore(p: Project) {
+  if (!confirm(`恢复项目「${p.name}」？将一并恢复同批次删除的关联与资产。`)) return
+  try {
+    await restoreProject(p.id)
+    NKMessage.success('项目已恢复')
+    await loadAll()
+  } catch (err: any) {
+    NKMessage.error(err.message || '恢复失败')
   }
 }
 
