@@ -262,6 +262,7 @@ const navigateMap: Record<string, string> = {
   '/rebalance': '/modules/zzz/asset?tab=rebalance',
   '/financehealth': '/modules/zzz/asset?tab=financehealth',
   '/food?tab=stored': '/modules/zzz/food?tab=stored',
+  '/food?tab=offers': '/modules/zzz/food?tab=offers',
 }
 function resolveNavigate(path?: string) {
   if (!path) return '/dashboard'

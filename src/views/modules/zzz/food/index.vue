@@ -126,7 +126,11 @@
             <thead><tr><th>优惠</th><th>店铺</th><th>渠道</th><th>价格</th><th>规则</th><th>距离</th><th>操作</th></tr></thead>
             <tbody>
               <tr v-for="o in offers" :key="o.id">
-                <td>{{ o.title }}<div class="food-muted">{{ o.platform }}</div></td>
+                <td>
+                  {{ o.title }}
+                  <NkTag v-if="offerExpired(o)" size="sm" type="danger">已过期</NkTag>
+                  <div class="food-muted">{{ o.platform }}</div>
+                </td>
                 <td>{{ o.merchant_name }}<div class="food-muted">{{ o.branch_name || '全部门店' }}</div></td>
                 <td><NkTag size="sm">{{ channelLabel(o.channel) }}</NkTag></td>
                 <td><strong>¥{{ o.price }}</strong><div v-if="o.original_price" class="food-muted"><del>¥{{ o.original_price }}</del></div></td>
@@ -817,6 +821,12 @@ function storedExpiryTag(s: StoredValue): { label: string; type: 'danger' | 'war
   if (days === 0) return { label: '今天到期', type: 'warning' }
   if (days <= 30) return { label: `${days} 天后到期`, type: 'warning' }
   return null
+}
+function offerExpired(o: FoodOffer): boolean {
+  if (!o.valid_to) return false
+  const exp = new Date(String(o.valid_to).slice(0, 10) + 'T23:59:59')
+  if (Number.isNaN(exp.getTime())) return false
+  return o.status === 'active' && exp.getTime() < Date.now()
 }
 function dateTime(v?: string) { return v ? v.replace('T', ' ').slice(0, 16) : '-' }
 

@@ -6,6 +6,7 @@
         <p class="ia-review__hint">导入时解析/校验失败的行会进入待复核队列，可确认导入、忽略或修正后重新导入</p>
       </div>
       <div class="ia-review__actions">
+        <NkButton :loading="exporting" @click="exportCsv">导出 CSV</NkButton>
         <NkButton :loading="loadingBatches || loadingRows" @click="refreshAll">刷新</NkButton>
       </div>
     </div>
@@ -312,6 +313,7 @@ import { NKMessage } from '@nkui/vue'
 import {
   batchReviewImportRows,
   confirmImportRow,
+  exportImportReviewRowsCsv,
   ignoreImportRow,
   listImportBatches,
   listImportReviewRows,
@@ -333,6 +335,7 @@ type ActionMode = 'confirm' | 'ignore' | 'reimport'
 
 const loadingBatches = ref(false)
 const loadingRows = ref(false)
+const exporting = ref(false)
 const batchesResp = ref<ImportBatchListResp | null>(null)
 const rowsResp = ref<ImportReviewRowListResp | null>(null)
 
@@ -526,6 +529,28 @@ async function loadRows() {
 function refreshAll() {
   loadBatches()
   loadRows()
+}
+
+async function exportCsv() {
+  exporting.value = true
+  try {
+    const blob = await exportImportReviewRowsCsv({
+      batch_id: selectedBatchId.value || undefined,
+      status: rowStatus.value || undefined,
+      account_id: accountId.value || undefined,
+    })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `ia-import-review-${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+    NKMessage.success('复核行 CSV 已导出')
+  } catch (e: any) {
+    NKMessage.error(e?.message || '导出 CSV 失败')
+  } finally {
+    exporting.value = false
+  }
 }
 
 function handleAccountChange() {

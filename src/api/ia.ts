@@ -536,6 +536,16 @@ export function batchReviewImportRows(data: {
   return postResponse('/zzz-ia/import/review/batch', data)
 }
 
+export function exportImportReviewRowsCsv(params?: {
+  batch_id?: number
+  status?: string
+  account_id?: string
+}): Promise<Blob> {
+  return request
+    .get('/zzz-ia/import/review/export.csv', { params, responseType: 'blob' })
+    .then((res) => res.data)
+}
+
 export function reimportImportRow(
   id: number,
   item: ImportTransactionItem,
