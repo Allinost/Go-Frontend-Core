@@ -161,6 +161,10 @@
             <div class="food-stored-card__balance">{{ s.currency }} {{ s.balance }}</div>
             <div class="food-muted">本金 {{ s.principal }} · 赠金 {{ s.bonus }} · 初始 {{ s.principal + s.bonus }}</div>
             <div v-if="s.principal + s.bonus - s.balance > 0" class="food-muted">已消费/扣减 {{ s.principal + s.bonus - s.balance }}</div>
+            <div v-if="s.expire_at" class="food-muted">
+              到期日 {{ String(s.expire_at).slice(0, 10) }}
+              <NkTag v-if="storedExpiryTag(s)" size="sm" :type="storedExpiryTag(s)!.type">{{ storedExpiryTag(s)!.label }}</NkTag>
+            </div>
             <div class="food-inline" style="margin-top: 8px">
               <NkButton size="sm" @click="openTxn(s)">充值/消费</NkButton>
               <NkButton size="sm" variant="ghost" @click="openHistory(s)">流水</NkButton>
@@ -336,6 +340,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { NKMessage } from '@nkui/vue'
 import {
   createFoodBranch, createFoodMerchant, createFoodOffer, createFoodRecipe,
@@ -368,7 +373,11 @@ const tabs = [
   { label: '食材调料', value: 'items' },
   { label: '地图', value: 'geo' },
 ]
-const activeTab = ref('today')
+const route = useRoute()
+const initialTab = typeof route.query.tab === 'string' && tabs.some((t) => t.value === route.query.tab)
+  ? route.query.tab
+  : 'today'
+const activeTab = ref(initialTab)
 const loading = ref(false)
 const today = ref<FoodOffer[]>([])
 const todayDayPart = ref('')
@@ -796,6 +805,18 @@ function formatDuration(sec: number) {
   const h = Math.floor(sec / 3600)
   const m = Math.round((sec % 3600) / 60)
   return h ? `${h} 小时 ${m} 分钟` : `${m} 分钟`
+}
+function storedExpiryTag(s: StoredValue): { label: string; type: 'danger' | 'warning' } | null {
+  if (s.status !== 'active' || !s.expire_at || Number(s.balance) <= 0) return null
+  const exp = new Date(String(s.expire_at).slice(0, 10) + 'T00:00:00')
+  if (Number.isNaN(exp.getTime())) return null
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const days = Math.round((exp.getTime() - today.getTime()) / 86400000)
+  if (days < 0) return { label: `已过期 ${-days} 天`, type: 'danger' }
+  if (days === 0) return { label: '今天到期', type: 'warning' }
+  if (days <= 30) return { label: `${days} 天后到期`, type: 'warning' }
+  return null
 }
 function dateTime(v?: string) { return v ? v.replace('T', ' ').slice(0, 16) : '-' }
 

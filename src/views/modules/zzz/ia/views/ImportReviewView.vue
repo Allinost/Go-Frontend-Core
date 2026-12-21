@@ -100,7 +100,17 @@
     </NkCard>
 
     <NkCard class="ia-review__section">
-      <template #header>复核明细</template>
+      <template #header>
+        <div class="ia-review__section-head">
+          <span>复核明细</span>
+          <div v-if="selectedRows.length" class="ia-review__batch-actions">
+            <span class="ia-review__selected">已选 {{ selectedRows.length }} 行</span>
+            <NkButton size="xs" type="primary" :loading="batchSaving" @click="submitBatch('confirm')">批量确认导入</NkButton>
+            <NkButton size="xs" :loading="batchSaving" @click="submitBatch('ignore')">批量忽略</NkButton>
+            <NkButton size="xs" variant="ghost" @click="selectedRowIds = []">清空选择</NkButton>
+          </div>
+        </div>
+      </template>
       <div class="ia-review__filters">
         <NkSelect v-model="rowStatus" :options="rowStatusOptions" @change="handleRowStatusChange" />
       </div>
@@ -110,6 +120,14 @@
           <table class="ia-review__table">
             <thead>
               <tr>
+                <th style="width: 34px">
+                  <input
+                    type="checkbox"
+                    :checked="allSelectableSelected"
+                    :disabled="selectableRows.length === 0"
+                    @change="toggleAllRows"
+                  />
+                </th>
                 <th>批次/行号</th>
                 <th>状态</th>
                 <th>日期</th>
@@ -126,9 +144,18 @@
             </thead>
             <tbody>
               <tr v-if="!rows.length">
-                <td colspan="12" class="ia-review__empty-cell">暂无待复核记录</td>
+                <td colspan="13" class="ia-review__empty-cell">暂无待复核记录</td>
               </tr>
               <tr v-for="row in rows" :key="row.id">
+                <td>
+                  <input
+                    v-if="row.status === 'needs_review'"
+                    type="checkbox"
+                    :checked="selectedRowIds.includes(row.id)"
+                    @change="toggleRow(row.id, $event)"
+                  />
+                  <span v-else class="ia-review__muted">-</span>
+                </td>
                 <td>#{{ row.batch_id }} / L{{ row.line_no }}</td>
                 <td><NkTag :type="rowStatusTag(row.status)">{{ rowStatusLabel(row.status) }}</NkTag></td>
                 <td>{{ row.parsed?.trade_date || '-' }}</td>
@@ -283,6 +310,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { NKMessage } from '@nkui/vue'
 import {
+  batchReviewImportRows,
   confirmImportRow,
   ignoreImportRow,
   listImportBatches,
@@ -322,6 +350,49 @@ const rowPageSize = 20
 
 const batches = computed(() => batchesResp.value?.items || [])
 const rows = computed(() => rowsResp.value?.items || [])
+const selectedRowIds = ref<number[]>([])
+const batchSaving = ref(false)
+const selectableRows = computed(() => rows.value.filter((r) => r.status === 'needs_review'))
+const selectedRows = computed(() => selectableRows.value.filter((r) => selectedRowIds.value.includes(r.id)))
+const allSelectableSelected = computed(
+  () => selectableRows.value.length > 0 && selectableRows.value.every((r) => selectedRowIds.value.includes(r.id)),
+)
+function toggleRow(id: number, event: Event) {
+  const checked = (event.target as HTMLInputElement).checked
+  if (checked) {
+    if (!selectedRowIds.value.includes(id)) selectedRowIds.value.push(id)
+  } else {
+    selectedRowIds.value = selectedRowIds.value.filter((v) => v !== id)
+  }
+}
+function toggleAllRows(event: Event) {
+  const checked = (event.target as HTMLInputElement).checked
+  selectedRowIds.value = checked ? selectableRows.value.map((r) => r.id) : []
+}
+async function submitBatch(action: 'confirm' | 'ignore') {
+  const ids = selectedRows.value.map((r) => r.id)
+  if (!ids.length) return
+  const label = action === 'confirm' ? '确认导入' : '忽略'
+  if (!confirm(`确定批量${label} ${ids.length} 行待复核记录？`)) return
+  batchSaving.value = true
+  try {
+    const res = await batchReviewImportRows({ ids, action })
+    const data = res.data
+    if (!data) return
+    if (data.failed > 0) {
+      NKMessage.warning(`${label}完成：成功 ${data.succeeded} 行，失败 ${data.failed} 行`)
+    } else {
+      NKMessage.success(`已批量${label} ${data.succeeded} 行`)
+    }
+    selectedRowIds.value = []
+    refreshAll()
+  } catch (e: any) {
+    NKMessage.error(e?.message || '批量复核失败')
+    refreshAll()
+  } finally {
+    batchSaving.value = false
+  }
+}
 const pendingBatchCount = computed(() => batches.value.filter((b) => b.status === 'pending_review').length)
 const pendingDisplay = computed(() => {
   if (selectedBatch.value) return selectedBatch.value.pending_review_rows
@@ -440,6 +511,7 @@ async function loadRows() {
       page_size: rowPageSize,
     })
     rowsResp.value = res.data
+    selectedRowIds.value = []
     if (!selectedBatch.value && rowStatus.value === 'needs_review') {
       pendingTotal.value = res.data?.total ?? 0
     }
@@ -625,6 +697,15 @@ onMounted(refreshAll)
     gap: 6px;
     font-size: $nk-font-size-sm;
     color: $nk-color-neutral-600;
+  }
+  &__batch-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: $nk-spacing-sm;
+    flex-wrap: wrap;
+  }
+  &__muted {
+    color: $nk-color-neutral-400;
   }
   &__filters {
     display: flex;

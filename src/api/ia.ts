@@ -54,6 +54,7 @@ import type {
   ImportReviewRow,
   ImportReviewRowListResp,
   ImportReviewActionResp,
+  BatchImportReviewResp,
   ImportTransactionItem,
   DividendReportResp,
   FeesReportResp,
@@ -525,6 +526,14 @@ export function confirmImportRow(id: number, note: string): Promise<ApiResponse<
 
 export function ignoreImportRow(id: number, note: string): Promise<ApiResponse<ImportReviewActionResp>> {
   return postResponse(`/zzz-ia/import/review/rows/${id}/ignore`, { note })
+}
+
+export function batchReviewImportRows(data: {
+  ids: number[]
+  action: 'confirm' | 'ignore'
+  note?: string
+}): Promise<ApiResponse<BatchImportReviewResp>> {
+  return postResponse('/zzz-ia/import/review/batch', data)
 }
 
 export function reimportImportRow(

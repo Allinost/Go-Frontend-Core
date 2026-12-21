@@ -667,6 +667,22 @@ export interface ImportReviewActionResp {
   batch: ImportBatch
 }
 
+export interface BatchImportReviewItem {
+  id: number
+  ok: boolean
+  status?: string
+  message?: string
+  row?: ImportReviewRow
+}
+
+export interface BatchImportReviewResp {
+  action: 'confirm' | 'ignore'
+  total: number
+  succeeded: number
+  failed: number
+  items: BatchImportReviewItem[]
+}
+
 export interface DcaPlan {
   id: string
   account_id: string
