@@ -119,6 +119,10 @@ export interface CalendarDay {
   channel?: string
   available: boolean
   empty_reason?: string
+  day_type?: string
+  is_workday?: boolean
+  is_holiday?: boolean
+  holiday_name?: string
 }
 
 export interface FoodRecipe {

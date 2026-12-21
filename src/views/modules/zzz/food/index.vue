@@ -49,8 +49,21 @@
           <NkButton size="sm" @click="loadCalendar">查询</NkButton>
         </div>
         <div class="food-calendar">
-          <div v-for="d in calendar" :key="d.date" class="food-day" :class="{ 'food-day--empty': !d.available }">
-            <div class="food-day__date">{{ d.date.slice(5) }}</div>
+          <div
+            v-for="d in calendar"
+            :key="d.date"
+            class="food-day"
+            :class="{
+              'food-day--empty': !d.available,
+              'food-day--holiday': d.is_holiday,
+              'food-day--adjusted': d.day_type === 'adjusted_workday',
+            }"
+          >
+            <div class="food-day__head">
+              <span class="food-day__date">{{ d.date.slice(5) }}</span>
+              <NkTag v-if="d.is_holiday" size="sm" type="danger">{{ d.holiday_name || '节假日' }}</NkTag>
+              <NkTag v-else-if="d.day_type === 'adjusted_workday'" size="sm" type="warning">调休上班</NkTag>
+            </div>
             <div class="food-day__week">周{{ ['一','二','三','四','五','六','日'][d.weekday - 1] }}</div>
             <template v-if="d.available">
               <div class="food-day__price">¥{{ d.price }}</div>
@@ -736,6 +749,9 @@ onMounted(() => {
 .food-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .food-day { min-height: 130px; padding: 10px; border: 1px solid $nk-color-neutral-100; border-radius: 8px; background: $nk-color-neutral-0; display: flex; flex-direction: column; gap: 4px; }
 .food-day--empty { background: $nk-color-neutral-50; opacity: 0.7; }
+.food-day--holiday { border-color: color-mix(in srgb, $nk-color-error 35%, $nk-color-neutral-100); background: color-mix(in srgb, $nk-color-error 4%, $nk-color-neutral-0); }
+.food-day--adjusted { border-color: color-mix(in srgb, $nk-color-warning 40%, $nk-color-neutral-100); }
+.food-day__head { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
 .food-day__date { font-weight: $nk-font-weight-semibold; }
 .food-day__week { color: $nk-color-neutral-500; font-size: 12px; }
 .food-day__price { color: $nk-color-error; font-weight: $nk-font-weight-bold; font-size: 18px; }

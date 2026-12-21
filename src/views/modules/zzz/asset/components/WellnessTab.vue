@@ -3,10 +3,11 @@
     <div class="wellness-header">
       <div>
         <h2 class="wellness-title">个人健康管理</h2>
-        <div class="wellness-subtitle">健康档案 · 医疗/长期照护预算 · 健康寿命情景（只读视图）</div>
+        <div class="wellness-subtitle">健康档案 · 医疗/长期照护预算 · 健康寿命情景 · 退休事件建议</div>
       </div>
       <div class="wellness-actions">
-        <NkTag size="sm" type="info">只读视图</NkTag>
+        <NkTag v-if="!canWrite" size="sm" type="info">只读视图</NkTag>
+        <NkButton v-if="can('wellness', 'create')" size="sm" type="primary" @click="openProfile()">新建档案</NkButton>
         <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
       </div>
     </div>
@@ -54,7 +55,11 @@
                 <td>{{ p.basic_coverage_note || '-' }}</td>
                 <td>{{ formatTime(p.updated_at) }}</td>
                 <td>
-                  <NkButton size="xs" @click="selectProfile(p)">查看明细</NkButton>
+                  <div class="wellness-inline">
+                    <NkButton size="xs" @click="selectProfile(p)">查看明细</NkButton>
+                    <NkButton v-if="can('wellness', 'update')" size="xs" variant="ghost" @click="openProfile(p)">编辑</NkButton>
+                    <NkButton v-if="can('wellness', 'delete')" size="xs" variant="ghost" type="danger" @click="removeProfile(p)">删除</NkButton>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -67,7 +72,10 @@
       <template #header>
         <div class="wellness-card-head">
           <span>医疗与长期照护预算 · {{ selectedProfile.name }}</span>
-          <span class="wellness-muted">金额固定 4 位小数；来源与质量由健康档案维护</span>
+          <div class="wellness-inline">
+            <span class="wellness-muted">金额固定 4 位小数；来源与质量由健康档案维护</span>
+            <NkButton v-if="can('wellness', 'create')" size="sm" type="primary" @click="openBudget()">新建预算</NkButton>
+          </div>
         </div>
       </template>
       <NkLoading v-if="loadingDetail" />
@@ -84,11 +92,12 @@
               <th>基准日</th>
               <th>质量</th>
               <th>来源</th>
+              <th>操作</th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="budgets.length === 0">
-              <td colspan="9" class="wellness-empty"><NkEmpty description="暂无预算假设" /></td>
+              <td colspan="10" class="wellness-empty"><NkEmpty description="暂无预算假设" /></td>
             </tr>
             <tr v-for="b in budgets" :key="b.id">
               <td>
@@ -103,6 +112,13 @@
               <td>{{ b.as_of }}</td>
               <td><NkTag size="sm" :type="dataQualityTag(b.data_quality)">{{ dataQualityLabel(b.data_quality) }}</NkTag></td>
               <td>{{ b.source }}</td>
+              <td>
+                <div class="wellness-inline">
+                  <NkButton v-if="can('wellness', 'update')" size="xs" variant="ghost" @click="openBudget(b)">编辑</NkButton>
+                  <NkButton v-if="can('wellness', 'delete')" size="xs" variant="ghost" type="danger" @click="removeBudget(b)">删除</NkButton>
+                  <span v-if="!can('wellness', 'update') && !can('wellness', 'delete')" class="wellness-muted">—</span>
+                </div>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -113,7 +129,10 @@
       <template #header>
         <div class="wellness-card-head">
           <span>健康寿命情景 · {{ selectedProfile.name }}</span>
-          <span class="wellness-muted">规划假设，非临床预测</span>
+          <div class="wellness-inline">
+            <span class="wellness-muted">规划假设，非临床预测</span>
+            <NkButton v-if="can('wellness', 'create')" size="sm" type="primary" @click="openScenario()">新建情景</NkButton>
+          </div>
         </div>
       </template>
       <NkLoading v-if="loadingDetail" />
@@ -127,11 +146,12 @@
               <th>状态</th>
               <th>默认</th>
               <th>备注</th>
+              <th>操作</th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="scenarios.length === 0">
-              <td colspan="6" class="wellness-empty"><NkEmpty description="暂无健康寿命情景" /></td>
+              <td colspan="7" class="wellness-empty"><NkEmpty description="暂无健康寿命情景" /></td>
             </tr>
             <tr v-for="s in scenarios" :key="s.id">
               <td class="wellness-strong">{{ s.name }}</td>
@@ -140,6 +160,13 @@
               <td><NkTag size="sm" :type="s.enabled ? 'success' : 'default'">{{ s.enabled ? '启用' : '停用' }}</NkTag></td>
               <td><NkTag v-if="s.is_default" size="sm" type="primary">默认</NkTag><span v-else>-</span></td>
               <td>{{ s.note || '-' }}</td>
+              <td>
+                <div class="wellness-inline">
+                  <NkButton v-if="can('wellness', 'update')" size="xs" variant="ghost" @click="openScenario(s)">编辑</NkButton>
+                  <NkButton v-if="can('wellness', 'delete')" size="xs" variant="ghost" type="danger" @click="removeScenario(s)">删除</NkButton>
+                  <span v-if="!can('wellness', 'update') && !can('wellness', 'delete')" class="wellness-muted">—</span>
+                </div>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -208,24 +235,113 @@
       </div>
     </NkCard>
 
+    <!-- 健康档案弹窗 -->
+    <NkDialog
+      v-model:visible="profileDialog"
+      :title="profileForm.id ? '编辑健康档案' : '新建健康档案'"
+      :width="560"
+      :loading="saving"
+      confirm-text="保存"
+      @confirm="saveProfile"
+    >
+      <div class="wellness-form">
+        <NkInput v-model="profileForm.name" label="档案名称" placeholder="如：本人 / 配偶" class="wellness-field--full" />
+        <NkSelect v-model="profileForm.gender" :options="genderOptions" label="性别" />
+        <NkInput v-model="profileForm.birth_year" type="number" label="出生年份" placeholder="可选，如 1990" />
+        <NkInput
+          v-model="profileForm.basic_coverage_note"
+          label="基础保障备注"
+          placeholder="可选，如：已有医保/商业医疗险；不填写病历原文"
+          class="wellness-field--full"
+        />
+        <NkInput v-model="profileForm.note" label="备注" placeholder="可选" class="wellness-field--full" />
+      </div>
+    </NkDialog>
+
+    <!-- 医疗/长期照护预算弹窗 -->
+    <NkDialog
+      v-model:visible="budgetDialog"
+      :title="budgetForm.id ? '编辑预算假设' : '新建预算假设'"
+      :width="640"
+      :loading="saving"
+      confirm-text="保存"
+      @confirm="saveBudget"
+    >
+      <div class="wellness-form">
+        <NkInput v-model="budgetForm.name" label="预算名称" placeholder="如：基准医疗与照护预算" class="wellness-field--full" />
+        <NkInput v-model="budgetForm.medical_expense_monthly" label="医疗月预算（元）" placeholder="0.00" />
+        <NkInput v-model="budgetForm.long_term_care_monthly" label="长期照护月预算（元）" placeholder="0.00" />
+        <NkInput v-model="budgetForm.long_term_care_start_age" type="number" label="照护起始年龄" placeholder="0 表示未指定，18-120" />
+        <NkInput v-model="budgetForm.as_of" label="基准日" placeholder="YYYY-MM-DD 或 YYYY-MM" />
+        <NkInput v-model="budgetForm.medical_inflation_rate" type="number" step="0.001" label="医疗通胀率（小数）" placeholder="0.03" />
+        <NkInput v-model="budgetForm.long_term_care_inflation_rate" type="number" step="0.001" label="照护通胀率（小数）" placeholder="0.03" />
+        <NkSelect v-model="budgetForm.data_quality" :options="dataQualityOptions" label="数据质量" />
+        <NkInput v-model="budgetForm.source" label="来源" placeholder="manual" />
+        <NkInput v-model="budgetForm.note" label="备注" placeholder="可选" class="wellness-field--full" />
+      </div>
+    </NkDialog>
+
+    <!-- 健康寿命情景弹窗 -->
+    <NkDialog
+      v-model:visible="scenarioDialog"
+      :title="scenarioForm.id ? '编辑健康寿命情景' : '新建健康寿命情景'"
+      :width="560"
+      :loading="saving"
+      confirm-text="保存"
+      @confirm="saveScenario"
+    >
+      <div class="wellness-form">
+        <NkInput v-model="scenarioForm.name" label="情景名称" placeholder="如：基准情景" class="wellness-field--full" />
+        <NkInput v-model="scenarioForm.health_span_years" type="number" label="健康寿命年限" placeholder="20-120" />
+        <NkInput v-model="scenarioForm.care_duration_years" type="number" label="失能/照护持续年数" placeholder="0-50" />
+        <div class="wellness-field">
+          <span class="wellness-field__label">启用</span>
+          <label class="wellness-check"><NkSwitch v-model="scenarioForm.enabled" size="sm" /> 参与退休风险适配</label>
+        </div>
+        <div class="wellness-field">
+          <span class="wellness-field__label">默认情景</span>
+          <label class="wellness-check"><NkSwitch v-model="scenarioForm.is_default" size="sm" /> 设为该档案默认（自动清除其他默认）</label>
+        </div>
+        <NkInput v-model="scenarioForm.note" label="备注" placeholder="可选" class="wellness-field--full" />
+      </div>
+    </NkDialog>
+
     <div v-if="error" class="wellness-error">{{ error }}</div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { NKMessage } from '@nkui/vue'
+import { useAuthStore } from '@/stores/auth'
 import {
+  createWellnessBudget,
+  createWellnessProfile,
+  createWellnessScenario,
+  deleteWellnessBudget,
+  deleteWellnessProfile,
+  deleteWellnessScenario,
   getWellnessRetirementSuggestions,
   listWellnessBudgets,
   listWellnessProfiles,
   listWellnessScenarios,
+  updateWellnessBudget,
+  updateWellnessProfile,
+  updateWellnessScenario,
   type WellnessBudget,
   type WellnessProfile,
   type WellnessRetirementSuggestionResp,
   type WellnessScenario,
 } from '@/api/wellness'
 
+const auth = useAuthStore()
+const can = (resource: string, action: string) => auth.hasPermission(resource, action)
+const canWrite = computed(
+  () => can('wellness', 'create') || can('wellness', 'update') || can('wellness', 'delete'),
+)
+
 const now = new Date()
+const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 const startMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 const profiles = ref<WellnessProfile[]>([])
 const total = ref(0)
@@ -233,11 +349,53 @@ const budgets = ref<WellnessBudget[]>([])
 const scenarios = ref<WellnessScenario[]>([])
 const suggestions = ref<WellnessRetirementSuggestionResp | null>(null)
 const selectedProfileId = ref<number | null>(null)
+const selectedProfile = ref<WellnessProfile | null>(null)
 const loading = ref(false)
 const loadingDetail = ref(false)
+const saving = ref(false)
 const error = ref('')
 
-const selectedProfile = ref<WellnessProfile | null>(null)
+const profileDialog = ref(false)
+const budgetDialog = ref(false)
+const scenarioDialog = ref(false)
+
+const profileForm = reactive<Record<string, any>>({
+  id: 0, name: '', gender: 'unspecified', birth_year: '', basic_coverage_note: '', note: '',
+})
+const budgetForm = reactive<Record<string, any>>({
+  id: 0,
+  name: '',
+  medical_expense_monthly: '0',
+  long_term_care_monthly: '0',
+  long_term_care_start_age: 0,
+  medical_inflation_rate: 0.03,
+  long_term_care_inflation_rate: 0.03,
+  as_of: today,
+  data_quality: 'estimated',
+  source: 'manual',
+  note: '',
+})
+const scenarioForm = reactive<Record<string, any>>({
+  id: 0,
+  name: '',
+  health_span_years: 80,
+  care_duration_years: 5,
+  enabled: true,
+  is_default: false,
+  note: '',
+})
+
+const genderOptions = [
+  { label: '未指定', value: 'unspecified' },
+  { label: '男', value: 'male' },
+  { label: '女', value: 'female' },
+  { label: '其他', value: 'other' },
+]
+const dataQualityOptions = [
+  { label: '已确认', value: 'user_confirmed' },
+  { label: '估算', value: 'estimated' },
+  { label: '未核实', value: 'unverified' },
+]
 
 function eventTypeLabel(value: string): string {
   const map: Record<string, string> = { medical: '医疗支出', long_term_care: '长期照护' }
@@ -278,6 +436,81 @@ function formatRate(value: number): string {
 function formatTime(value: string): string {
   if (!value) return '-'
   return value.replace('T', ' ').slice(0, 19)
+}
+
+function numberOrZero(value: any): number {
+  const n = Number(value)
+  return Number.isFinite(n) ? n : 0
+}
+
+function openProfile(p?: WellnessProfile) {
+  Object.assign(profileForm, p
+    ? {
+        id: p.id,
+        name: p.name || '',
+        gender: p.gender || 'unspecified',
+        birth_year: p.birth_year ?? '',
+        basic_coverage_note: p.basic_coverage_note || '',
+        note: p.note || '',
+      }
+    : { id: 0, name: '', gender: 'unspecified', birth_year: '', basic_coverage_note: '', note: '' })
+  profileDialog.value = true
+}
+
+function openBudget(b?: WellnessBudget) {
+  if (!selectedProfile.value) return
+  Object.assign(budgetForm, b
+    ? {
+        id: b.id,
+        name: b.name || '',
+        medical_expense_monthly: b.medical_expense_monthly ?? '0',
+        long_term_care_monthly: b.long_term_care_monthly ?? '0',
+        long_term_care_start_age: b.long_term_care_start_age || 0,
+        medical_inflation_rate: Number(b.medical_inflation_rate ?? 0.03),
+        long_term_care_inflation_rate: Number(b.long_term_care_inflation_rate ?? 0.03),
+        as_of: b.as_of || today,
+        data_quality: b.data_quality || 'estimated',
+        source: b.source || 'manual',
+        note: b.note || '',
+      }
+    : {
+        id: 0,
+        name: '',
+        medical_expense_monthly: '0',
+        long_term_care_monthly: '0',
+        long_term_care_start_age: 0,
+        medical_inflation_rate: 0.03,
+        long_term_care_inflation_rate: 0.03,
+        as_of: today,
+        data_quality: 'estimated',
+        source: 'manual',
+        note: '',
+      })
+  budgetDialog.value = true
+}
+
+function openScenario(s?: WellnessScenario) {
+  if (!selectedProfile.value) return
+  Object.assign(scenarioForm, s
+    ? {
+        id: s.id,
+        name: s.name || '',
+        health_span_years: s.health_span_years,
+        care_duration_years: s.care_duration_years,
+        enabled: !!s.enabled,
+        is_default: !!s.is_default,
+        note: s.note || '',
+      }
+    : {
+        id: 0,
+        name: '',
+        health_span_years: 80,
+        care_duration_years: 5,
+        enabled: true,
+        is_default: false,
+        note: '',
+      })
+  scenarioDialog.value = true
 }
 
 async function loadDetail(profileId: number) {
@@ -336,6 +569,131 @@ async function loadAll() {
   }
 }
 
+async function saveProfile() {
+  if (!profileForm.name || !String(profileForm.name).trim()) {
+    NKMessage.warning('请填写健康档案名称')
+    return
+  }
+  saving.value = true
+  try {
+    const payload = {
+      name: String(profileForm.name).trim(),
+      gender: profileForm.gender || 'unspecified',
+      birth_year: profileForm.birth_year === '' || profileForm.birth_year == null ? 0 : numberOrZero(profileForm.birth_year),
+      basic_coverage_note: profileForm.basic_coverage_note || '',
+      note: profileForm.note || '',
+    }
+    if (profileForm.id) {
+      await updateWellnessProfile(profileForm.id, payload)
+    } else {
+      const created = await createWellnessProfile(payload)
+      if (created.data?.id) selectedProfileId.value = created.data.id
+    }
+    profileDialog.value = false
+    await loadAll()
+    NKMessage.success('档案已保存')
+  } catch (e: any) {
+    NKMessage.error(e?.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function removeProfile(p: WellnessProfile) {
+  if (!confirm(`删除健康档案「${p.name}」？将级联软删除其预算与情景。`)) return
+  try {
+    await deleteWellnessProfile(p.id)
+    if (selectedProfileId.value === p.id) {
+      selectedProfileId.value = null
+      selectedProfile.value = null
+    }
+    await loadAll()
+    NKMessage.success('档案已删除')
+  } catch (e: any) {
+    NKMessage.error(e?.message || '删除失败')
+  }
+}
+
+async function saveBudget() {
+  if (!selectedProfile.value) return
+  saving.value = true
+  try {
+    const payload = {
+      name: String(budgetForm.name || '').trim() || '医疗与长期照护预算',
+      medical_expense_monthly: String(budgetForm.medical_expense_monthly ?? '0').trim() || '0',
+      long_term_care_monthly: String(budgetForm.long_term_care_monthly ?? '0').trim() || '0',
+      long_term_care_start_age: numberOrZero(budgetForm.long_term_care_start_age),
+      medical_inflation_rate: numberOrZero(budgetForm.medical_inflation_rate),
+      long_term_care_inflation_rate: numberOrZero(budgetForm.long_term_care_inflation_rate),
+      as_of: budgetForm.as_of || today,
+      data_quality: budgetForm.data_quality || 'estimated',
+      source: budgetForm.source || 'manual',
+      note: budgetForm.note || '',
+    }
+    if (budgetForm.id) await updateWellnessBudget(budgetForm.id, payload)
+    else await createWellnessBudget({ ...payload, profile_id: selectedProfile.value.id })
+    budgetDialog.value = false
+    await loadDetail(selectedProfile.value.id)
+    NKMessage.success('预算已保存')
+  } catch (e: any) {
+    NKMessage.error(e?.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function removeBudget(b: WellnessBudget) {
+  if (!selectedProfile.value) return
+  if (!confirm(`删除预算「${b.name}」？`)) return
+  try {
+    await deleteWellnessBudget(b.id)
+    await loadDetail(selectedProfile.value.id)
+    NKMessage.success('预算已删除')
+  } catch (e: any) {
+    NKMessage.error(e?.message || '删除失败')
+  }
+}
+
+async function saveScenario() {
+  if (!selectedProfile.value) return
+  if (!scenarioForm.name || !String(scenarioForm.name).trim()) {
+    NKMessage.warning('请填写情景名称')
+    return
+  }
+  saving.value = true
+  try {
+    const payload = {
+      name: String(scenarioForm.name).trim(),
+      health_span_years: numberOrZero(scenarioForm.health_span_years),
+      care_duration_years: numberOrZero(scenarioForm.care_duration_years),
+      enabled: !!scenarioForm.enabled,
+      is_default: !!scenarioForm.is_default,
+      note: scenarioForm.note || '',
+    }
+    if (scenarioForm.id) await updateWellnessScenario(scenarioForm.id, payload)
+    else await createWellnessScenario({ ...payload, profile_id: selectedProfile.value.id })
+    scenarioDialog.value = false
+    await loadDetail(selectedProfile.value.id)
+    NKMessage.success('情景已保存')
+  } catch (e: any) {
+    NKMessage.error(e?.message || '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function removeScenario(s: WellnessScenario) {
+  if (!selectedProfile.value) return
+  if (!confirm(`删除健康寿命情景「${s.name}」？`)) return
+  try {
+    await deleteWellnessScenario(s.id)
+    await loadDetail(selectedProfile.value.id)
+    NKMessage.success('情景已删除')
+  } catch (e: any) {
+    NKMessage.error(e?.message || '删除失败')
+  }
+}
+
 onMounted(loadAll)
 </script>
 
@@ -362,8 +720,14 @@ onMounted(loadAll)
 .wellness-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: $nk-color-neutral-500; margin-bottom: 10px; }
 .wellness-warnings { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, $nk-color-warning 10%, #fff); color: $nk-color-neutral-800; font-size: 12px; line-height: 1.7; }
 .wellness-note { margin-top: 8px; font-size: 12px; color: $nk-color-neutral-500; line-height: 1.6; }
+.wellness-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.wellness-field { display: flex; flex-direction: column; gap: 4px; }
+.wellness-field--full { grid-column: 1 / -1; }
+.wellness-field__label { font-size: 12px; color: $nk-color-neutral-600; }
+.wellness-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: $nk-color-neutral-800; min-height: 32px; }
 .text-right { text-align: right; }
 @media (max-width: 768px) {
   .wellness-actions { width: 100%; justify-content: space-between; }
+  .wellness-form { grid-template-columns: 1fr; }
 }
 </style>
