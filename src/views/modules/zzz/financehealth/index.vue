@@ -199,6 +199,8 @@ const categoryLabels: Record<string, string> = {
   investments: '投资分析',
   food: '美食储值',
   insurance: '保险',
+  retirement: '退休规划',
+  wellness: '个人健康',
   scheduler: '调度任务',
   auth: '认证与 API Key',
 }
@@ -247,6 +249,9 @@ function formatTime(v?: string) {
 // 后端 finding 的 navigate_to 使用旧短路径（如 /asset、/ia），映射到前端模块路由。
 const navigateMap: Record<string, string> = {
   '/asset': '/modules/zzz/asset',
+  '/asset?tab=retirement': '/modules/zzz/asset?tab=retirement',
+  '/asset?tab=wellness': '/modules/zzz/asset?tab=wellness',
+  '/asset?tab=financehealth': '/modules/zzz/asset?tab=financehealth',
   '/ia': '/modules/zzz/ia',
   '/goals': '/modules/zzz/asset?tab=goals',
   '/wealth': '/modules/zzz/asset?tab=wealth',

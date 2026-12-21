@@ -68,6 +68,38 @@ export interface WellnessScenarioListResp {
   has_more: boolean
 }
 
+export interface SuggestedCashflowEvent {
+  id?: number
+  plan_id?: number
+  event_type: string
+  name: string
+  direction: string
+  frequency: string
+  start_date: string
+  end_date?: string
+  amount: string
+  growth_rate: number
+  essential: boolean
+  funding_source: string
+  linked_goal_id?: number | null
+  note?: string
+}
+
+export interface WellnessRetirementSuggestionResp {
+  profile_id: number
+  budget_id?: number
+  scenario_id?: number
+  as_of: string
+  source: string
+  data_quality: string
+  start_month: string
+  health_span_years?: number
+  care_duration_years?: number
+  suggested_events: SuggestedCashflowEvent[]
+  warnings?: string[]
+  note: string
+}
+
 export function listWellnessProfiles(params?: {
   page?: number
   page_size?: number
@@ -93,4 +125,13 @@ export function listWellnessScenarios(params?: {
   subject_id?: number
 }): Promise<ApiResponse<WellnessScenarioListResp>> {
   return getResponse('/zzz-wellness/scenarios', params)
+}
+
+export function getWellnessRetirementSuggestions(
+  profileId: number,
+  startMonth?: string,
+): Promise<ApiResponse<WellnessRetirementSuggestionResp>> {
+  return getResponse(`/zzz-wellness/profiles/${profileId}/retirement-suggestions`, {
+    start_month: startMonth,
+  })
 }

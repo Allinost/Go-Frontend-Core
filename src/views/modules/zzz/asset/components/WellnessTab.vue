@@ -146,6 +146,68 @@
       </div>
     </NkCard>
 
+    <NkCard v-if="selectedProfile" style="margin-top: 16px">
+      <template #header>
+        <div class="wellness-card-head">
+          <span>退休事件建议（只读） · {{ selectedProfile.name }}</span>
+          <div class="wellness-inline">
+            <span class="wellness-muted">起始月 {{ startMonth }}</span>
+            <router-link class="wellness-link" :to="{ path: '/modules/zzz/asset', query: { tab: 'retirement' } }">
+              前往退休方案手工采用 →
+            </router-link>
+          </div>
+        </div>
+      </template>
+      <NkLoading v-if="loadingDetail" />
+      <div v-else>
+        <template v-if="suggestions">
+          <div class="wellness-meta">
+            <span>基准日 {{ suggestions.as_of }}</span>
+            <span>来源 {{ suggestions.source || '-' }}</span>
+            <span>质量 {{ dataQualityLabel(suggestions.data_quality) }}</span>
+            <span v-if="suggestions.health_span_years">健康寿命 {{ suggestions.health_span_years }} 年</span>
+            <span v-if="suggestions.care_duration_years">照护持续 {{ suggestions.care_duration_years }} 年</span>
+          </div>
+          <div class="wellness-table-wrap">
+            <table class="wellness-table">
+              <thead>
+                <tr>
+                  <th>事件类型</th>
+                  <th>事件名称</th>
+                  <th>起始月</th>
+                  <th class="text-right">月金额</th>
+                  <th>频率</th>
+                  <th class="text-right">增长率</th>
+                  <th>必要性</th>
+                  <th>说明</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-if="suggestions.suggested_events.length === 0">
+                  <td colspan="8" class="wellness-empty"><NkEmpty description="暂无建议事件" /></td>
+                </tr>
+                <tr v-for="(ev, idx) in suggestions.suggested_events" :key="ev.event_type + '-' + idx">
+                  <td><NkTag size="sm" type="info">{{ eventTypeLabel(ev.event_type) }}</NkTag></td>
+                  <td class="wellness-strong">{{ ev.name }}</td>
+                  <td>{{ ev.start_date }}</td>
+                  <td class="text-right">{{ formatMoney(ev.amount) }}</td>
+                  <td>{{ frequencyLabel(ev.frequency) }}</td>
+                  <td class="text-right">{{ formatRate(ev.growth_rate) }}</td>
+                  <td>{{ ev.essential ? '必要' : '可选' }}</td>
+                  <td class="wellness-muted">{{ ev.note || '-' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-if="suggestions.warnings?.length" class="wellness-warnings">
+            <div v-for="(w, idx) in suggestions.warnings" :key="idx">· {{ w }}</div>
+          </div>
+          <div class="wellness-note">{{ suggestions.note }}</div>
+        </template>
+        <NkEmpty v-else description="当前无法获取退休事件建议" />
+      </div>
+    </NkCard>
+
     <div v-if="error" class="wellness-error">{{ error }}</div>
   </div>
 </template>
@@ -153,24 +215,39 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import {
+  getWellnessRetirementSuggestions,
   listWellnessBudgets,
   listWellnessProfiles,
   listWellnessScenarios,
   type WellnessBudget,
   type WellnessProfile,
+  type WellnessRetirementSuggestionResp,
   type WellnessScenario,
 } from '@/api/wellness'
 
+const now = new Date()
+const startMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 const profiles = ref<WellnessProfile[]>([])
 const total = ref(0)
 const budgets = ref<WellnessBudget[]>([])
 const scenarios = ref<WellnessScenario[]>([])
+const suggestions = ref<WellnessRetirementSuggestionResp | null>(null)
 const selectedProfileId = ref<number | null>(null)
 const loading = ref(false)
 const loadingDetail = ref(false)
 const error = ref('')
 
 const selectedProfile = ref<WellnessProfile | null>(null)
+
+function eventTypeLabel(value: string): string {
+  const map: Record<string, string> = { medical: '医疗支出', long_term_care: '长期照护' }
+  return map[value] || value
+}
+
+function frequencyLabel(value: string): string {
+  const map: Record<string, string> = { monthly: '每月', yearly: '每年', once: '一次性', quarterly: '每季度' }
+  return map[value] || value
+}
 
 function genderLabel(gender: string): string {
   const map: Record<string, string> = { male: '男', female: '女', other: '其他', unspecified: '未指定' }
@@ -212,6 +289,13 @@ async function loadDetail(profileId: number) {
     ])
     budgets.value = budgetResp.data?.items || []
     scenarios.value = scenarioResp.data?.items || []
+    try {
+      const suggestionResp = await getWellnessRetirementSuggestions(profileId, startMonth)
+      suggestions.value = suggestionResp.data || null
+    } catch {
+      // 兼容尚未部署建议接口的旧后端：预算/情景明细保持可用。
+      suggestions.value = null
+    }
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -243,6 +327,7 @@ async function loadAll() {
       selectedProfileId.value = null
       budgets.value = []
       scenarios.value = []
+      suggestions.value = null
     }
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
@@ -271,6 +356,12 @@ onMounted(loadAll)
 .wellness-row--active { background: color-mix(in srgb, $nk-color-primary-500 6%, transparent); }
 .wellness-empty { text-align: center; padding: 24px 0 !important; }
 .wellness-error { color: $nk-color-error; font-size: 13px; }
+.wellness-inline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wellness-link { color: $nk-color-primary-600; font-size: 12px; text-decoration: none; }
+.wellness-link:hover { text-decoration: underline; }
+.wellness-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: $nk-color-neutral-500; margin-bottom: 10px; }
+.wellness-warnings { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, $nk-color-warning 10%, #fff); color: $nk-color-neutral-800; font-size: 12px; line-height: 1.7; }
+.wellness-note { margin-top: 8px; font-size: 12px; color: $nk-color-neutral-500; line-height: 1.6; }
 .text-right { text-align: right; }
 @media (max-width: 768px) {
   .wellness-actions { width: 100%; justify-content: space-between; }
