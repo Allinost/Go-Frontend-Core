@@ -99,6 +99,7 @@
                 <td>
                   <NkButton size="sm" variant="ghost" @click="openBranch(m)">添加分店</NkButton>
                   <NkButton size="sm" variant="ghost" @click="openMerchant(m)">编辑</NkButton>
+                  <NkButton size="sm" variant="ghost" @click="openTags(m)">标签</NkButton>
                   <NkButton size="sm" variant="ghost" type="danger" @click="removeMerchant(m)">删除</NkButton>
                 </td>
               </tr>
@@ -238,6 +239,32 @@
       <template #footer><NkButton size="sm" type="primary" @click="saveMerchant">保存</NkButton></template>
     </NkDialog>
 
+    <!-- 店铺标签弹窗 -->
+    <NkDialog v-model:visible="tagDialog" :title="`店铺标签 · ${tagMerchant?.name || ''}`" :width="560">
+      <div class="food-form">
+        <NkSelect v-model="tagForm.tag_type" :options="tagTypeOptions" placeholder="类型" />
+        <NkInput v-model="tagForm.tag" placeholder="标签内容，最多 64 字" />
+        <NkInput v-model.number="tagForm.sort_order" type="number" placeholder="排序" />
+      </div>
+      <div class="food-toolbar" style="margin-top: 10px">
+        <NkButton size="sm" type="primary" :loading="savingTag" @click="saveTag">{{ tagForm.id ? '保存修改' : '添加标签' }}</NkButton>
+        <NkButton v-if="tagForm.id" size="sm" variant="ghost" @click="resetTagForm">取消编辑</NkButton>
+        <div class="food-spacer" />
+        <NkButton size="sm" variant="ghost" @click="loadTags(tagMerchant)">刷新</NkButton>
+      </div>
+      <div v-if="merchantTags.length === 0" class="food-empty"><NkEmpty description="暂无标签" /></div>
+      <div v-for="t in merchantTags" :key="t.id" class="food-list-row">
+        <span>
+          <NkTag size="sm" :type="t.tag_type === 'pro' ? 'success' : 'danger'">{{ t.tag_type === 'pro' ? '优点' : '缺点' }}</NkTag>
+          {{ t.tag }} <span class="food-muted">排序 {{ t.sort_order }}</span>
+        </span>
+        <span>
+          <NkButton size="sm" variant="ghost" @click="editTag(t)">编辑</NkButton>
+          <NkButton size="sm" variant="ghost" type="danger" @click="removeTag(t)">删除</NkButton>
+        </span>
+      </div>
+    </NkDialog>
+
     <!-- 分店弹窗 -->
     <NkDialog v-model:visible="branchDialog" title="添加分店" :width="500">
       <div class="food-form">
@@ -312,14 +339,15 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { NKMessage } from '@nkui/vue'
 import {
   createFoodBranch, createFoodMerchant, createFoodOffer, createFoodRecipe,
-  createStoredValue, createStoredValueTxn, deleteFoodMerchant, deleteFoodOffer,
-  deleteFoodRecipe, listFoodMerchants, listFoodOffers, listFoodRecipes,
+  createFoodMerchantTag, createStoredValue, createStoredValueTxn,
+  deleteFoodMerchant, deleteFoodMerchantTag, deleteFoodOffer,
+  deleteFoodRecipe, listFoodMerchants, listFoodMerchantTags, listFoodOffers, listFoodRecipes,
   listRecipeCategories, listStoredValues, listStoredValueTxns, lowPriceCalendar,
-  todayRecommendations, updateFoodMerchant, updateFoodOffer, updateFoodRecipe, copyFoodRecipe,
+  todayRecommendations, updateFoodMerchant, updateFoodMerchantTag, updateFoodOffer, updateFoodRecipe, copyFoodRecipe,
   updateStoredValue,
 } from '@/api/food'
 import type {
-  CalendarDay, FoodBranch, FoodMerchant, FoodOffer, FoodRecipe, RecipeCategory, StoredValue, StoredValueTxn,
+  CalendarDay, FoodBranch, FoodMerchant, FoodMerchantTag, FoodOffer, FoodRecipe, RecipeCategory, StoredValue, StoredValueTxn,
 } from '@/types/food'
 import GeoView from './GeoView.vue'
 import UtensilsView from './UtensilsView.vue'
@@ -396,12 +424,20 @@ const txnTypeOptions = [
 ]
 const merchantOptions = computed(() => merchants.value.map((m) => ({ label: m.name, value: m.id })))
 
+const tagTypeOptions = [
+  { label: '优点', value: 'pro' }, { label: '缺点', value: 'con' },
+]
 const merchantDialog = ref(false)
 const branchDialog = ref(false)
+const tagDialog = ref(false)
 const offerDialog = ref(false)
 const storedDialog = ref(false)
 const txnDialog = ref(false)
 const recipeDialog = ref(false)
+const tagMerchant = ref<FoodMerchant | null>(null)
+const merchantTags = ref<FoodMerchantTag[]>([])
+const tagForm = reactive<any>({ id: 0, tag_type: 'pro', tag: '', sort_order: 0 })
+const savingTag = ref(false)
 const merchantForm = reactive<any>({ id: 0, name: '', category: '', rating: 0, address_default: '' })
 const merchantPros = ref('')
 const merchantCons = ref('')
@@ -561,6 +597,56 @@ async function saveMerchant() {
 async function removeMerchant(m: FoodMerchant) {
   if (!confirm(`删除店铺 ${m.name}？`)) return
   try { await deleteFoodMerchant(m.id); await loadMerchants() } catch (e: any) { NKMessage.error(e.message) }
+}
+function resetTagForm() {
+  Object.assign(tagForm, { id: 0, tag_type: 'pro', tag: '', sort_order: merchantTags.value.length })
+}
+function openTags(m: FoodMerchant) {
+  tagMerchant.value = m
+  merchantTags.value = []
+  resetTagForm()
+  tagDialog.value = true
+  loadTags(m)
+}
+async function loadTags(m?: FoodMerchant | null) {
+  if (!m) return
+  try {
+    merchantTags.value = (await listFoodMerchantTags({ merchant_id: m.id })).data || []
+  } catch (e: any) { NKMessage.error(e.message) }
+}
+async function refreshAfterTagChange() {
+  await loadTags(tagMerchant.value)
+  await loadMerchants()
+}
+function editTag(t: FoodMerchantTag) {
+  Object.assign(tagForm, { id: t.id, tag_type: t.tag_type || 'pro', tag: t.tag, sort_order: t.sort_order })
+}
+async function saveTag() {
+  if (!tagMerchant.value) return
+  const tag = String(tagForm.tag || '').trim()
+  if (!tag) { NKMessage.error('请填写标签内容'); return }
+  savingTag.value = true
+  try {
+    const payload = {
+      tag_type: tagForm.tag_type || 'pro',
+      tag,
+      sort_order: Number(tagForm.sort_order) || 0,
+    }
+    if (tagForm.id) await updateFoodMerchantTag(tagForm.id, payload)
+    else await createFoodMerchantTag({ merchant_id: tagMerchant.value.id, ...payload })
+    resetTagForm()
+    await refreshAfterTagChange()
+    NKMessage.success('标签已保存')
+  } catch (e: any) { NKMessage.error(e.message) } finally { savingTag.value = false }
+}
+async function removeTag(t: FoodMerchantTag) {
+  if (!confirm(`删除标签「${t.tag}」？`)) return
+  try {
+    await deleteFoodMerchantTag(t.id)
+    if (tagForm.id === t.id) resetTagForm()
+    await refreshAfterTagChange()
+    NKMessage.success('标签已删除')
+  } catch (e: any) { NKMessage.error(e.message) }
 }
 function openBranch(m: FoodMerchant) {
   Object.assign(branchForm, { merchant_id: m.id, name: m.name + ' 分店', province: '', city: '', district: '', address: '', lat: null, lng: null })

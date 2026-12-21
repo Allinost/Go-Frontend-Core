@@ -16,7 +16,7 @@
       <button type="button" class="sys-tab" :class="{ 'sys-tab--active': activeTab === 'observability' }" @click="selectTab('observability')">可观测性与告警</button>
     </div>
 
-    <ObservabilityPage v-if="activeTab === 'observability'" />
+    <ObservabilityPanel v-if="activeTab === 'observability'" />
     <NkLoading v-else-if="loading && !info" />
     <template v-else-if="activeTab === 'system'">
       <div class="sys-cards">
@@ -124,7 +124,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NKMessage } from '@nkui/vue'
 import { getHealth, getModules, getSystemInfo, type HealthResp, type ModuleInfo, type SystemInfo } from '@/api/health'
-import ObservabilityPage from '../../modules/zzz/observability/index.vue'
+import ObservabilityPanel from './ObservabilityPanel.vue'
 import {
   flushStagedFiles,
   getStorageStatus,

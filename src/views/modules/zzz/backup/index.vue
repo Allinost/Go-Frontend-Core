@@ -40,6 +40,17 @@
           <div class="bk-module-tables">
             已选：{{ selectedModules.length ? selectedModules.join('、') : '全量（全部模块）' }}
           </div>
+          <div class="bk-form-row" style="margin-top: 10px">
+            <div class="bk-field bk-field--grow">
+              <label class="bk-label">加密口令（可选，至少 8 个字符）</label>
+              <NkInput
+                v-model="exportPassword"
+                type="password"
+                size="sm"
+                placeholder="留空则明文归档；加密备份恢复时需同一口令"
+              />
+            </div>
+          </div>
           <div class="bk-inline">
             <NkButton
               v-if="canExecute"
@@ -90,7 +101,10 @@
                 </tr>
                 <tr v-for="job in jobs" :key="job.id">
                   <td>#{{ job.id }}</td>
-                  <td><NkTag :type="job.type === 'export' ? 'info' : 'warning'">{{ typeLabel(job.type) }}</NkTag></td>
+                  <td>
+                    <NkTag :type="job.type === 'export' ? 'info' : 'warning'">{{ typeLabel(job.type) }}</NkTag>
+                    <NkTag v-if="job.encrypted" type="success" style="margin-left: 4px">加密</NkTag>
+                  </td>
                   <td><NkTag :type="statusTag(job.status)">{{ statusLabel(job.status) }}</NkTag></td>
                   <td class="bk-wrap">{{ job.modules?.length ? job.modules.join('、') : '全量' }}</td>
                   <td class="text-right">{{ job.total_tables }} / {{ job.total_rows }}</td>
@@ -151,8 +165,8 @@
             <NkInput v-model="dryRunForm.manifest_key" size="sm" placeholder="backup/exports/1/manifest.json" />
           </div>
           <div class="bk-field">
-            <label class="bk-label">口令（可选）</label>
-            <NkInput v-model="dryRunForm.password" type="password" size="sm" placeholder="当前未启用加密可为空" />
+            <label class="bk-label">口令（加密备份必填）</label>
+            <NkInput v-model="dryRunForm.password" type="password" size="sm" placeholder="未加密备份可留空" />
           </div>
           <NkButton
             v-if="canExecute"
@@ -301,6 +315,7 @@ const canExecute = computed(() => auth.hasPermission('ops.backup', 'execute'))
 const loadingModules = ref(false)
 const modules = ref<BackupModuleCatalog[]>([])
 const selectedModules = ref<string[]>([])
+const exportPassword = ref('')
 const creating = ref(false)
 const totalModuleTables = computed(() => modules.value.reduce((acc, m) => acc + (m.tables?.length || 0), 0))
 
@@ -406,7 +421,8 @@ function handleFilter() {
 async function handleCreateExport() {
   creating.value = true
   try {
-    const res = await createBackupExport([...selectedModules.value])
+    const res = await createBackupExport([...selectedModules.value], exportPassword.value.trim() || undefined)
+    exportPassword.value = ''
     NKMessage.success(`导出任务 #${res.data?.id ?? ''} 已创建`)
     await loadJobs()
   } catch (e: any) {

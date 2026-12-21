@@ -17,38 +17,38 @@ export function listGoals(params?: {
   status?: string
   keyword?: string
 }): Promise<ApiResponse<GoalListResp>> {
-  return getResponse('/zzz-goals', params)
+  return getResponse('/zzz-asset/goals', params)
 }
 
 export function createGoal(data: CreateGoalReq): Promise<ApiResponse<GoalView>> {
-  return postResponse('/zzz-goals', data)
+  return postResponse('/zzz-asset/goals', data)
 }
 
 export function getGoal(id: number): Promise<ApiResponse<GoalView>> {
-  return getResponse(`/zzz-goals/${id}`)
+  return getResponse(`/zzz-asset/goals/${id}`)
 }
 
 export function updateGoal(id: number, data: UpdateGoalReq): Promise<ApiResponse<GoalView>> {
-  return putResponse(`/zzz-goals/${id}`, data)
+  return putResponse(`/zzz-asset/goals/${id}`, data)
 }
 
 export function deleteGoal(id: number): Promise<ApiResponse<void>> {
-  return deleteResponse(`/zzz-goals/${id}`)
+  return deleteResponse(`/zzz-asset/goals/${id}`)
 }
 
 export function listGoalShares(id: number): Promise<ApiResponse<GoalSharesResp>> {
-  return getResponse(`/zzz-goals/${id}/shares`)
+  return getResponse(`/zzz-asset/goals/${id}/shares`)
 }
 
 export function replaceGoalShares(id: number, data: ReplaceSharesReq): Promise<ApiResponse<GoalView>> {
-  return putResponse(`/zzz-goals/${id}/shares`, data)
+  return putResponse(`/zzz-asset/goals/${id}/shares`, data)
 }
 
 export function getGoalProjection(
   id: number,
   params?: { as_of?: string; months?: number },
 ): Promise<ApiResponse<GoalProjection>> {
-  return getResponse(`/zzz-goals/${id}/projection`, params)
+  return getResponse(`/zzz-asset/goals/${id}/projection`, params)
 }
 
 export function exportGoalProjectionCsv(
@@ -56,6 +56,6 @@ export function exportGoalProjectionCsv(
   params?: { as_of?: string; months?: number },
 ): Promise<Blob> {
   return request
-    .get(`/zzz-goals/${id}/export.csv`, { params, responseType: 'blob' })
+    .get(`/zzz-asset/goals/${id}/export.csv`, { params, responseType: 'blob' })
     .then((res) => res.data)
 }

@@ -3,7 +3,7 @@
     <div class="asset-header">
       <div>
         <h2 class="asset-title">资产管理</h2>
-        <div class="asset-subtitle">账户 · 储值续费 · 收支账单 · 资产统计 · 提前退休</div>
+        <div class="asset-subtitle">资产总账 · 财富总览 · 财务健康 · 目标/再平衡 · 退休与健康规划</div>
       </div>
       <div class="asset-actions">
         <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
@@ -50,10 +50,10 @@
         <NkLoading v-if="loading && !embeddedTabs.includes(activeTab)" />
         <template v-else>
           <template v-if="activeTab === 'overview'"><OverviewTab /></template>
-          <WealthPage v-else-if="activeTab === 'wealth'" />
-          <FinanceHealthPage v-else-if="activeTab === 'financehealth'" />
-          <GoalsPage v-else-if="activeTab === 'goals'" />
-          <RebalancePage v-else-if="activeTab === 'rebalance'" />
+          <WealthTab v-else-if="activeTab === 'wealth'" />
+          <FinanceHealthTab v-else-if="activeTab === 'financehealth'" />
+          <GoalsTab v-else-if="activeTab === 'goals'" />
+          <RebalanceTab v-else-if="activeTab === 'rebalance'" />
           <SubjectsTab v-else-if="activeTab === 'subjects'" />
           <AccountsTab v-else-if="activeTab === 'accounts'" />
           <ItemsTab v-else-if="activeTab === 'stored'" kind="stored_value" />
@@ -62,7 +62,7 @@
           <LedgerTab v-else-if="activeTab === 'ledger'" />
           <BillsTab v-else-if="activeTab === 'bills'" />
           <RetirementTab v-else-if="activeTab === 'retirement'" />
-        <WellnessTab v-else-if="activeTab === 'wellness'" />
+          <WellnessTab v-else-if="activeTab === 'wellness'" />
           <JournalsTab v-else-if="activeTab === 'journals'" />
           <BudgetTab v-else-if="activeTab === 'budget'" />
           <ReportTab v-else-if="activeTab === 'report'" />
@@ -241,10 +241,10 @@ import { computed, onMounted, provide, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NKMessage } from '@nkui/vue'
 import { useAuthStore } from '@/stores/auth'
-import GoalsPage from '../goals/index.vue'
-import WealthPage from '../wealth/index.vue'
-import FinanceHealthPage from '../financehealth/index.vue'
-import RebalancePage from '../rebalance/index.vue'
+import GoalsTab from './components/GoalsTab.vue'
+import WealthTab from './components/WealthTab.vue'
+import FinanceHealthTab from './components/FinanceHealthTab.vue'
+import RebalanceTab from './components/RebalanceTab.vue'
 import OverviewTab from './components/OverviewTab.vue'
 import SubjectsTab from './components/SubjectsTab.vue'
 import AccountsTab from './components/AccountsTab.vue'
@@ -290,6 +290,7 @@ const navGroups = [
       { label: '财务健康', value: 'financehealth' },
       { label: '理财目标', value: 'goals' },
       { label: '资产再平衡', value: 'rebalance' },
+      { label: '退休规划', value: 'retirement' },
       { label: '个人健康', value: 'wellness' },
     ],
   },
@@ -301,7 +302,6 @@ const navGroups = [
       { label: '储值', value: 'stored' },
       { label: '续费', value: 'renewal' },
       { label: '固定资产', value: 'fixed' },
-      { label: '退休', value: 'retirement' },
     ],
   },
   {
@@ -324,7 +324,7 @@ const navGroups = [
   },
 ]
 const validTabs = new Set(navGroups.flatMap((group) => group.items.map((item) => item.value)))
-const embeddedTabs = ['wealth', 'financehealth', 'goals', 'rebalance', 'wellness']
+const embeddedTabs = ['wealth', 'financehealth', 'goals', 'rebalance', 'retirement', 'wellness']
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()

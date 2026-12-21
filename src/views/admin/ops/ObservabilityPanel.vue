@@ -37,7 +37,7 @@
           </NkTag>
           <span class="obs-muted">生成时间：{{ formatTime(snapshot.generated_at) }}</span>
         </div>
-        <span class="obs-muted">Prometheus 指标：/api/v1/zzz-observability/metrics</span>
+        <span class="obs-muted">Prometheus 指标：/api/v1/ops/observability/metrics</span>
       </div>
 
       <div v-if="snapshot.warnings?.length" class="obs-warnings">

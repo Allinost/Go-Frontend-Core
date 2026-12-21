@@ -17,6 +17,8 @@ import type {
   FoodItemCategory,
   FoodItemPrice,
   FoodMerchant,
+  FoodMerchantTag,
+  FoodMerchantTagPayload,
   FoodOffer,
   FoodRecipe,
   FoodRecipePayload,
@@ -61,6 +63,22 @@ export function updateFoodMerchant(id: number, data: Partial<CreateMerchantPaylo
 
 export function deleteFoodMerchant(id: number): Promise<ApiResponse<void>> {
   return deleteResponse(`/zzz-food/merchants/${id}`)
+}
+
+export function createFoodMerchantTag(data: FoodMerchantTagPayload): Promise<ApiResponse<FoodMerchantTag>> {
+  return postResponse('/zzz-food/merchant-tags', data)
+}
+
+export function updateFoodMerchantTag(id: number, data: Partial<FoodMerchantTagPayload>): Promise<ApiResponse<FoodMerchantTag>> {
+  return putResponse(`/zzz-food/merchant-tags/${id}`, data)
+}
+
+export function deleteFoodMerchantTag(id: number): Promise<ApiResponse<void>> {
+  return deleteResponse(`/zzz-food/merchant-tags/${id}`)
+}
+
+export function listFoodMerchantTags(params: { merchant_id: number; tag_type?: string }): Promise<ApiResponse<FoodMerchantTag[]>> {
+  return getResponse('/zzz-food/merchant-tags', params)
 }
 
 export function listFoodBranches(merchantId: number): Promise<ApiResponse<FoodBranch[]>> {

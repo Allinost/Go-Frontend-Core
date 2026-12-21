@@ -19,6 +19,21 @@ export interface FoodMerchant {
   updated_at: string
 }
 
+export interface FoodMerchantTag {
+  id: number
+  merchant_id: number
+  tag_type: 'pro' | 'con' | string
+  tag: string
+  sort_order: number
+}
+
+export interface FoodMerchantTagPayload {
+  merchant_id?: number
+  tag_type?: string
+  tag: string
+  sort_order?: number
+}
+
 export interface FoodBranch {
   id: number
   merchant_id: number

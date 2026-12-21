@@ -12,8 +12,8 @@ export function listBackupModules(): Promise<ApiResponse<{ modules: BackupModule
   return getResponse('/backup/modules')
 }
 
-export function createBackupExport(modules: string[]): Promise<ApiResponse<BackupJob>> {
-  return postResponse('/backup/exports', { modules })
+export function createBackupExport(modules: string[], password?: string): Promise<ApiResponse<BackupJob>> {
+  return postResponse('/backup/exports', { modules, ...(password ? { password } : {}) })
 }
 
 export function listBackupJobs(params?: {
