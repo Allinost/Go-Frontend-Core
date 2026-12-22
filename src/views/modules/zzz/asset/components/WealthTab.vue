@@ -1,8 +1,8 @@
 <template>
   <div class="wealth-page">
     <div class="wealth-header">
-      <div>
-        <h2 class="wealth-title">统一财富总览</h2>
+      <div v-if="!embedded">
+        <h2 class="wealth-title">综合财富总览</h2>
         <div class="wealth-subtitle">资产账户 + 投资分析账户 · CNY 统一口径 · 关联包装账户去重与对账</div>
       </div>
       <div class="wealth-actions">
@@ -247,6 +247,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { NKMessage } from '@nkui/vue'
 import { getWealthOverview } from '@/api/wealth'
+
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 import { listAssetSubjects } from '@/api/asset'
 import type { AssetSubject } from '@/types/asset'
 import type {

@@ -1,7 +1,7 @@
 <template>
   <div class="ia-dca">
     <div class="ia-dca__header">
-      <h2 class="ia-dca__title">定投计划</h2>
+      <h2 v-if="!embedded" class="ia-dca__title">定投计划</h2>
       <NkButton type="primary" @click="dialogVisible = true">新建计划</NkButton>
     </div>
     <div class="ia-dca__filters">
@@ -133,6 +133,8 @@ import type { DcaPlan, CreateDcaPlanReq, UpdateDcaPlanReq } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
 import AccountSelector from '../common/AccountSelector.vue'
 import AssetSearch from '../common/AssetSearch.vue'
+
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
 const loading = ref(false)
 const saving = ref(false)

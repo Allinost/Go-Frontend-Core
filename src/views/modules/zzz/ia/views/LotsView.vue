@@ -1,7 +1,7 @@
 <template>
   <div class="ia-lots">
     <div class="ia-lots__header">
-      <div>
+      <div v-if="!embedded">
         <h2 class="ia-lots__title">成本批次</h2>
         <p class="ia-lots__hint">FIFO / LIFO / HIFO 批次开仓、剩余份额与成本、已实现收益</p>
       </div>
@@ -100,6 +100,8 @@ import { useAuthStore } from '@/stores/auth'
 import AccountSelector from '../common/AccountSelector.vue'
 import PnLBadge from '../common/PnLBadge.vue'
 import { formatPrice } from '../common/price'
+
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
 const authStore = useAuthStore()
 const canBackfill = computed(() => authStore.hasPermission('ia.lots', 'update'))

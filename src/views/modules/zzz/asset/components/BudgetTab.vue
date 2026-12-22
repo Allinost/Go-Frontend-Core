@@ -1,6 +1,6 @@
 <template>
   <div class="budget-tab">
-    <div class="budget-tab__modes" role="tablist" aria-label="预算与规则页签">
+    <div v-if="!embedded" class="budget-tab__modes" role="tablist" aria-label="预算与规则页签">
       <button
         v-for="m in modes"
         :key="m.value"
@@ -128,7 +128,7 @@ import type { AssetCategory, BudgetProgress, CategoryRule } from '@/types/asset'
 import BudgetGroupsPanel from './BudgetGroupsPanel.vue'
 import SpendingInsightsPanel from './SpendingInsightsPanel.vue'
 
-const props = defineProps<{ sub?: string }>()
+const props = defineProps<{ sub?: string; embedded?: boolean }>()
 const emit = defineEmits<{ 'update:sub': [string] }>()
 
 const s: any = inject('assetTabState')

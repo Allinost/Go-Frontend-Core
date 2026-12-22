@@ -1,7 +1,7 @@
 <template>
   <div class="ia-transactions">
     <div class="ia-transactions__header">
-      <h2 class="ia-transactions__title">交易记录</h2>
+      <h2 v-if="!embedded" class="ia-transactions__title">交易记录</h2>
       <div class="ia-transactions__actions">
         <NkButton type="primary" @click="createDialogVisible = true">记录交易</NkButton>
       </div>
@@ -146,6 +146,8 @@ import AccountSelector from '../common/AccountSelector.vue'
 import AssetSearch from '../common/AssetSearch.vue'
 import PnLBadge from '../common/PnLBadge.vue'
 import { formatPrice } from '../common/price'
+
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
 const loading = ref(false)
 const transactions = ref<Transaction[]>([])

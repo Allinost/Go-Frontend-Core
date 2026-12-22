@@ -1,7 +1,7 @@
 <template>
   <div class="ia-assets">
     <div class="ia-assets__header">
-      <h2 class="ia-assets__title">标的管理</h2>
+      <h2 v-if="!embedded" class="ia-assets__title">标的资料</h2>
       <NkButton type="primary" @click="openCreate">新建标的</NkButton>
     </div>
     <div class="ia-assets__filters">
@@ -276,6 +276,8 @@ import { listAssets, createAsset, updateAsset, deleteAsset, resolveAsset } from 
 import type { Asset, CreateAssetReq, UpdateAssetReq, AssetResolveResp } from '@/types/ia'
 import { NKMessage } from '@nkui/vue'
 import { formatPrice } from '../common/price'
+
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
 const loading = ref(false)
 const saving = ref(false)

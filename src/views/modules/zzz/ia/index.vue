@@ -3,7 +3,7 @@
     <div class="ia-page__header">
       <div>
         <h2 class="ia-page__title">投资分析</h2>
-        <div class="ia-page__subtitle">组合总览 · 交易资金 · 分析报告 · 决策监控 · 账户数据</div>
+        <div class="ia-page__subtitle">组合总览 · 交易与资金 · 分析报告 · 决策与监控 · 账户与数据</div>
       </div>
     </div>
 
@@ -39,19 +39,14 @@ import type { Component } from 'vue'
 
 import OverviewView from './views/OverviewView.vue'
 import AccountsView from './views/AccountsView.vue'
-import AssetsView from './views/AssetsView.vue'
 import PositionsView from './views/PositionsView.vue'
-import TransactionsView from './views/TransactionsView.vue'
-import LotsView from './views/LotsView.vue'
-import CashFeesView from './views/CashFeesView.vue'
 import AllocationsView from './views/AllocationsView.vue'
 import FxRatesView from './views/FxRatesView.vue'
-import DcaPlansView from './views/DcaPlansView.vue'
 import AlertsView from './views/AlertsView.vue'
-import AdviceView from './views/AdviceView.vue'
 import PerformanceReportView from './views/PerformanceReportView.vue'
 import TradeReportsView from './views/TradeReportsView.vue'
 import MarketToolsView from './views/MarketToolsView.vue'
+import TradeFundsView from './views/TradeFundsView.vue'
 import DataToolsView from './views/DataToolsView.vue'
 import { iaNavGroups, iaSubTabs, resolveIaRouteTab, resolveIaSub } from './navigation'
 
@@ -60,18 +55,13 @@ const groups = iaNavGroups
 const viewMap: Record<string, Component> = {
   overview: OverviewView,
   accounts: AccountsView,
-  assets: AssetsView,
   positions: PositionsView,
-  transactions: TransactionsView,
-  lots: LotsView,
-  'cash-fees': CashFeesView,
   allocations: AllocationsView,
   'fx-rates': FxRatesView,
-  dca: DcaPlansView,
   alerts: AlertsView,
-  advice: AdviceView,
   performance: PerformanceReportView,
   'trade-reports': TradeReportsView,
+  transactions: TradeFundsView,
   'market-tools': MarketToolsView,
   'data-tools': DataToolsView,
 }
@@ -80,9 +70,9 @@ const route = useRoute()
 const router = useRouter()
 
 const navRef = ref<HTMLElement>()
-const initialResolved = resolveIaRouteTab(route.query.tab)
+const initialResolved = resolveIaRouteTab(route.query.tab, route.query.sub)
 const activeTab = ref(initialResolved.tab)
-const activeSub = ref(resolveIaSub(initialResolved.tab, initialResolved.sub || route.query.sub))
+const activeSub = ref(resolveIaSub(initialResolved.tab, initialResolved.sub ?? route.query.sub))
 const currentView = computed(() => viewMap[activeTab.value] || OverviewView)
 const currentSubTabs = computed(() => iaSubTabs[activeTab.value] || [])
 // 子页签由父级统一持有并经 ?sub= 同步；切换主 Tab 不因 sub 变化重建页面壳。
@@ -112,9 +102,9 @@ function selectSub(value: string) {
 watch(
   () => [route.query.tab, route.query.sub],
   ([tab, sub]) => {
-    const resolved = resolveIaRouteTab(tab)
+    const resolved = resolveIaRouteTab(tab, sub)
     if (resolved.tab !== activeTab.value) activeTab.value = resolved.tab
-    activeSub.value = resolveIaSub(resolved.tab, resolved.sub || sub)
+    activeSub.value = resolveIaSub(resolved.tab, resolved.sub ?? sub)
   },
 )
 

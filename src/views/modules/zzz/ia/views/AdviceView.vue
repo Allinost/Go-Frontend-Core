@@ -1,7 +1,7 @@
 <template>
   <div class="ia-advice">
     <div class="ia-advice__header">
-      <h2 class="ia-advice__title">买卖建议</h2>
+      <h2 v-if="!embedded" class="ia-advice__title">买卖建议</h2>
       <div class="ia-advice__filters">
         <AccountSelector v-model="accountId" />
       </div>
@@ -66,6 +66,8 @@ import type { TradeAdviceResp, TradeAdviceItem } from '@/types/ia'
 import AccountSelector from '../common/AccountSelector.vue'
 import PnLBadge from '../common/PnLBadge.vue'
 import { formatPrice } from '../common/price'
+
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 
 const loading = ref(false)
 const advice = ref<TradeAdviceResp | null>(null)

@@ -2,8 +2,8 @@
   <div class="ia-section">
     <div class="ia-section__header">
       <div>
-        <h2 class="ia-section__title">数据与任务</h2>
-        <p class="ia-section__subtitle">对账单导入、待复核、任务执行与市场数据源。</p>
+        <h2 class="ia-section__title">数据管理</h2>
+        <p class="ia-section__subtitle">标的资料、数据导入、待复核、任务触发与市场数据源。</p>
       </div>
       <ModuleSubTabs :model-value="active" :items="tabs" @update:model-value="setActive" />
     </div>
@@ -13,6 +13,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import AssetsView from './AssetsView.vue'
 import ImportView from './ImportView.vue'
 import ImportReviewView from './ImportReviewView.vue'
 import TasksView from './TasksView.vue'
@@ -23,17 +24,24 @@ const props = defineProps<{ sub?: string }>()
 const emit = defineEmits<{ 'update:sub': [string] }>()
 
 const tabs = [
+  { label: '标的资料', value: 'assets' },
   { label: '数据导入', value: 'import' },
   { label: '导入待复核', value: 'review' },
   { label: '任务触发', value: 'tasks' },
   { label: '市场数据源', value: 'marketdata' },
 ]
-const viewMap = { import: ImportView, review: ImportReviewView, tasks: TasksView, marketdata: MarketDataView }
+const viewMap = {
+  assets: AssetsView,
+  import: ImportView,
+  review: ImportReviewView,
+  tasks: TasksView,
+  marketdata: MarketDataView,
+}
 const active = computed(() => {
   const value = props.sub || ''
   return tabs.some((tab) => tab.value === value) ? value : tabs[0].value
 })
-const currentView = computed(() => viewMap[active.value as keyof typeof viewMap] || ImportView)
+const currentView = computed(() => viewMap[active.value as keyof typeof viewMap] || AssetsView)
 
 function setActive(value: string) {
   if (tabs.some((tab) => tab.value === value)) emit('update:sub', value)

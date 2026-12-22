@@ -76,50 +76,6 @@
     </NkCard>
 
     <NkCard class="asset-card asset-card--wide">
-      <div class="asset-card__title">ia 对账</div>
-      <div v-if="!reconciliation?.linked_count" class="asset-muted">
-        暂无关联 ia 的账户
-        <template v-if="reconciliation?.unlinked_ia_accounts?.length">
-          （存在 {{ reconciliation.unlinked_ia_accounts.length }} 个未关联资产账户的 IA 账户）
-        </template>
-      </div>
-      <template v-else>
-        <div class="asset-bill-stats">
-          <div><span>已关联</span><strong>{{ reconciliation.linked_count }}</strong></div>
-          <div><span>一致</span><strong>{{ reconciliation.matched_count }}</strong></div>
-          <div><span>差异</span><strong :class="reconciliation.diff_count ? 'asset-danger' : ''">{{ reconciliation.diff_count }}</strong></div>
-          <div><span>缺失</span><strong>{{ reconciliation.missing_count }}</strong></div>
-        </div>
-        <div class="asset-table-wrap">
-          <table class="asset-table">
-            <thead><tr><th>资产账户</th><th>ia 账户</th><th>资产余额</th><th>ia 市值</th><th>差异</th><th>状态</th></tr></thead>
-            <tbody>
-              <tr v-for="r in reconciliation.items" :key="r.asset_account_id">
-                <td>{{ r.asset_name }}</td>
-                <td>{{ r.ia_account_name || shortId(r.ia_account_id) }}</td>
-                <td>{{ money(r.asset_balance) }}</td>
-                <td>{{ money(r.ia_value) }}</td>
-                <td :class="r.status === 'diff' ? 'asset-danger' : ''">{{ money(r.difference) }}</td>
-                <td><NkTag size="sm" :type="r.status === 'ok' ? 'success' : r.status === 'diff' ? 'danger' : 'neutral'">{{ reconStatusLabel(r.status) }}</NkTag></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </template>
-      <MetricQualityPanel
-        v-if="reconciliation?.metrics"
-        title="IA 对账指标质量"
-        :data-quality="reconciliation.data_quality"
-        :warnings="reconciliation.warnings"
-        :metrics="reconciliation.metrics"
-        :as-of="reconciliation.as_of"
-        :method="reconciliation.method"
-        :labels="reconMetricLabels"
-        :format="formatReconMetric"
-      />
-    </NkCard>
-
-    <NkCard class="asset-card asset-card--wide">
       <div class="asset-card__title asset-card__title--row">
         <span>近 12 个月趋势</span>
         <NkButton v-if="trend?.points?.length" size="sm" variant="ghost" @click="exportTrendChart">导出 SVG</NkButton>
@@ -141,13 +97,11 @@
 
 <script setup lang="ts">
 import { computed, inject } from 'vue'
-import MetricQualityPanel from '../../ia/common/MetricQualityPanel.vue'
 
 const s: any = inject('assetTabState')
 const overview = computed(() => s.overview)
 const accounts = computed(() => s.accounts)
 const items = computed(() => s.items)
-const reconciliation = computed(() => s.reconciliation)
 const trend = computed(() => s.trend)
 const staleFx = computed(() => (s.fxStatus || []).filter((x: any) => x.stale))
 const staleFxText = computed(() => staleFx.value.map((x: any) => `${x.currency} ${x.age_hours}h`).join('、'))
@@ -159,29 +113,4 @@ const liquidityLabel = s.liquidityLabel
 const barWidth = s.barWidth
 const trendHeight = s.trendHeight
 const exportTrendChart = s.exportTrendChart
-
-function shortId(id?: string) {
-  if (!id) return '-'
-  return id.length > 8 ? id.slice(0, 8) + '…' : id
-}
-
-const reconMetricLabels: Record<string, string> = {
-  linked_count: '已关联账户数',
-  matched_count: '一致账户数',
-  diff_count: '差异账户数',
-  missing_count: '缺失 IA 估值账户数',
-  asset_total: '关联资产余额合计（CNY）',
-  ia_total: '关联 IA 市值合计（CNY）',
-  difference: '差额（资产 − IA，CNY）',
-}
-const countMetricKeys = new Set(['linked_count', 'matched_count', 'diff_count', 'missing_count'])
-function formatReconMetric(key: string, value: number | null) {
-  if (value == null) return 'N/A'
-  if (countMetricKeys.has(key)) return String(Math.round(Number(value)))
-  return money(value)
-}
-
-function reconStatusLabel(status: string) {
-  return ({ ok: '一致', diff: '差异', missing: '缺失' } as Record<string, string>)[status] || status
-}
 </script>

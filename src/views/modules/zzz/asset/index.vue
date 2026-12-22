@@ -3,7 +3,7 @@
     <div class="asset-header">
       <div>
         <h2 class="asset-title">资产管理</h2>
-        <div class="asset-subtitle">总览诊断 · 规划退休 · 主体账户 · 资产支出 · 账务预算 · 保障提醒</div>
+        <div class="asset-subtitle">综合财富 · 规划退休 · 主体资产 · 账务预算 · 保障提醒</div>
       </div>
       <div class="asset-actions">
         <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
@@ -31,25 +31,17 @@
       <div class="asset-tab-content">
         <NkLoading v-if="loading && !embeddedTabs.includes(activeTab)" />
         <template v-else>
-          <template v-if="activeTab === 'overview'"><OverviewTab /></template>
-          <WealthTab v-else-if="activeTab === 'wealth'" />
+          <WealthHubTab v-if="activeTab === 'wealth'" :sub="activeSub" @update:sub="selectSub" />
           <FinanceHealthTab v-else-if="activeTab === 'financehealth'" />
           <GoalsTab v-else-if="activeTab === 'goals'" />
           <RebalanceTab v-else-if="activeTab === 'rebalance'" :sub="activeSub" @update:sub="selectSub" />
-          <SubjectsTab v-else-if="activeTab === 'subjects'" />
-          <AccountsTab v-else-if="activeTab === 'accounts'" />
-          <ItemsTab v-else-if="activeTab === 'stored'" kind="stored_value" />
-          <ItemsTab v-else-if="activeTab === 'renewal'" kind="renewal" />
-          <ItemsTab v-else-if="activeTab === 'fixed'" kind="fixed" />
-          <LedgerTab v-else-if="activeTab === 'ledger'" />
-          <BillsTab v-else-if="activeTab === 'bills'" />
           <RetirementTab v-else-if="activeTab === 'retirement'" :sub="activeSub" @update:sub="selectSub" />
-          <JournalsTab v-else-if="activeTab === 'journals'" />
-          <BudgetTab v-else-if="activeTab === 'budget'" :sub="activeSub" @update:sub="selectSub" />
-          <ReportTab v-else-if="activeTab === 'report'" />
-          <ReminderTab v-else-if="activeTab === 'reminders'" />
+          <SubjectAccountsTab v-else-if="activeTab === 'entities'" :sub="activeSub" @update:sub="selectSub" />
+          <AssetItemsTab v-else-if="activeTab === 'items'" :sub="activeSub" @update:sub="selectSub" />
+          <AccountingHubTab v-else-if="activeTab === 'ledger'" :sub="activeSub" @update:sub="selectSub" />
+          <BudgetReportsTab v-else-if="activeTab === 'budget'" :sub="activeSub" @update:sub="selectSub" />
           <InsuranceTab v-else-if="activeTab === 'insurance'" />
-          <TrashTab v-else-if="activeTab === 'trash'" />
+          <ReminderTab v-else-if="activeTab === 'reminders'" />
         </template>
       </div>
     </div>
@@ -223,27 +215,21 @@ import { useRoute, useRouter } from 'vue-router'
 import { NKMessage } from '@nkui/vue'
 import { useAuthStore } from '@/stores/auth'
 import GoalsTab from './components/GoalsTab.vue'
-import WealthTab from './components/WealthTab.vue'
+import WealthHubTab from './components/WealthHubTab.vue'
 import FinanceHealthTab from './components/FinanceHealthTab.vue'
 import RebalanceTab from './components/RebalanceTab.vue'
-import OverviewTab from './components/OverviewTab.vue'
-import SubjectsTab from './components/SubjectsTab.vue'
-import AccountsTab from './components/AccountsTab.vue'
-import ItemsTab from './components/ItemsTab.vue'
-import LedgerTab from './components/LedgerTab.vue'
-import BillsTab from './components/BillsTab.vue'
+import SubjectAccountsTab from './components/SubjectAccountsTab.vue'
+import AssetItemsTab from './components/AssetItemsTab.vue'
+import AccountingHubTab from './components/AccountingHubTab.vue'
+import BudgetReportsTab from './components/BudgetReportsTab.vue'
 import RetirementTab from './components/RetirementTab.vue'
-import JournalsTab from './components/JournalsTab.vue'
-import BudgetTab from './components/BudgetTab.vue'
-import ReportTab from './components/ReportTab.vue'
 import ReminderTab from './components/ReminderTab.vue'
 import InsuranceTab from './components/InsuranceTab.vue'
-import TrashTab from './components/TrashTab.vue'
 import {
   addAssetSubjectMember, createAssetAccount, createAssetItem, createAssetLedger, createAssetSubject,
   deleteAssetAccount, deleteAssetItem, deleteAssetJournal, deleteAssetLedger, deleteAssetSubject,
   exportAssetLedger, generateSnapshot, getAssetAccountIAValuation, getAssetOverview,
-  getAssetReconciliation, getChartTrend, getFxRateStatus, getMonthlyBill,
+  getChartTrend, getFxRateStatus, getMonthlyBill,
   listAssetAccounts, listAssetCategories, listAssetItems, listAssetJournals, listAssetLedger,
   listAssetSubjectMembers, listAssetSubjects, listAssetTrash,
   purgeAssetTrash, removeAssetSubjectMember, restoreAssetJournal,
@@ -257,27 +243,27 @@ import { listUsers } from '@/api/auth'
 import type { UserInfo } from '@/types/api'
 import type {
   AssetAccount, AssetCategory, AssetItem, AssetLedger, AssetOverview, BillSummary, BillCategory,
-  AssetIAValuation, AssetJournal, AssetReconciliation, AssetSubject, AssetSubjectMember,
+  AssetIAValuation, AssetJournal, AssetSubject, AssetSubjectMember,
   AssetTrashEntry, ChartTrend, FxRateStatus,
 } from '@/types/asset'
-import { assetNavGroups, assetNavItems, assetSubTabs, resolveAssetSub } from './navigation'
+import { assetNavGroups, assetNavItems, assetSubTabs, resolveAssetRouteTab, resolveAssetSub } from './navigation'
 
 const navGroups = assetNavGroups
 const validTabs = new Set(assetNavItems.map((item) => item.value))
-const embeddedTabs = ['wealth', 'financehealth', 'goals', 'rebalance', 'retirement']
+const embeddedTabs = ['wealth', 'financehealth', 'goals', 'rebalance', 'retirement', 'entities', 'items', 'ledger', 'budget']
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const can = (resource: string, action: string) => auth.hasPermission(resource, action)
-const initialTab = typeof route.query.tab === 'string' && validTabs.has(route.query.tab) ? route.query.tab : 'overview'
-const activeTab = ref(initialTab)
-const activeSub = ref(resolveAssetSub(initialTab, route.query.sub))
+const initialResolved = resolveAssetRouteTab(route.query.tab, route.query.sub)
+const activeTab = ref(initialResolved.tab)
+const activeSub = ref(resolveAssetSub(initialResolved.tab, initialResolved.sub ?? route.query.sub))
 watch(
   () => [route.query.tab, route.query.sub],
   ([tab, sub]) => {
-    const nextTab = typeof tab === 'string' && validTabs.has(tab) ? tab : 'overview'
-    if (nextTab !== activeTab.value) activeTab.value = nextTab
-    activeSub.value = resolveAssetSub(nextTab, sub)
+    const resolved = resolveAssetRouteTab(tab, sub)
+    if (resolved.tab !== activeTab.value) activeTab.value = resolved.tab
+    activeSub.value = resolveAssetSub(resolved.tab, resolved.sub ?? sub)
   },
 )
 function selectTab(value: string) {
@@ -401,7 +387,6 @@ const accountForm = reactive<any>({ ...emptyAccountForm })
 const iaAccounts = ref<{ id: string; name: string }[]>([])
 const iaValuation = ref<AssetIAValuation | null>(null)
 const iaValuationLoading = ref(false)
-const reconciliation = ref<AssetReconciliation | null>(null)
 const iaAccountOptions = computed(() => [
   { label: '不关联', value: '' },
   ...iaAccounts.value.map((a) => ({ label: a.name, value: a.id })),
@@ -461,7 +446,6 @@ async function loadAll() {
     subjects.value = subj.data || []
     void loadIAAccounts()
     void loadFoodCards()
-    void loadReconciliation()
     void loadFxStatus()
     await Promise.all([loadLedger(), loadBill(), loadTrend(), loadJournals(), loadTrash()])
   } catch (e: any) {
@@ -488,9 +472,6 @@ async function loadFoodCards() {
   } catch {
     foodCards.value = []
   }
-}
-async function loadReconciliation() {
-  try { reconciliation.value = (await getAssetReconciliation()).data } catch { reconciliation.value = null }
 }
 async function loadFxStatus() {
   try { fxStatus.value = (await getFxRateStatus()).data || [] } catch { fxStatus.value = [] }
@@ -926,7 +907,7 @@ onMounted(loadAll)
 provide('assetTabState', reactive({
   overview, accounts, items, categories, subjects, fxStatus, ledger, ledgerTotal, ledgerPage, ledgerMonth,
   ledgerCategoryID, accountKeyword, itemKeyword, bill, trend, journals, journalTotal, trash,
-  reconciliation, liquidityDonut, accountStack, categoryOptions,
+  liquidityDonut, accountStack, categoryOptions,
   money, dateOnly, dateTime, liquidityColor, liquidityLabel, accountTypeLabel, itemTypeLabel,
   entryLabel, categoryName, barWidth, trendHeight, cycleLabel, fundingLabel, openItemTxn, foodCardSummary,
   loadAll, loadAccounts, loadItems, loadLedger, loadBill, loadTrend, loadJournals, loadTrash,
@@ -942,6 +923,10 @@ provide('assetTabState', reactive({
 <style lang="scss">
 .asset-page { display: flex; flex-direction: column; gap: 16px; }
 .asset-overview { display: flex; flex-direction: column; gap: 16px; }
+.asset-hub { display: flex; flex-direction: column; gap: 12px; }
+.asset-hub__header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.asset-hub__title { margin: 0; font-size: 20px; font-weight: 600; color: $nk-color-neutral-900; }
+.asset-hub__subtitle { margin-top: 4px; font-size: 13px; color: $nk-color-neutral-500; }
 .asset-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .asset-title { margin: 0; font-size: $nk-font-size-xl; font-weight: $nk-font-weight-semibold; color: $nk-color-neutral-900; }
 .asset-subtitle { margin-top: 4px; color: $nk-color-neutral-500; font-size: $nk-font-size-sm; }

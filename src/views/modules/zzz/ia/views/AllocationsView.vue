@@ -1,7 +1,7 @@
 <template>
   <div class="ia-alloc">
     <div class="ia-alloc__header">
-      <h2 class="ia-alloc__title">资产配置</h2>
+      <h2 class="ia-alloc__title">持仓配置</h2>
       <div class="ia-alloc__actions">
         <NkButton @click="loadReview">查看配比偏差</NkButton>
         <NkButton type="primary" @click="openCreate">新建目标</NkButton>
