@@ -2,7 +2,7 @@
   <div class="asset-hub">
     <div class="asset-hub__header">
       <div>
-        <h3 class="asset-hub__title">预算与报表</h3>
+        <h3 class="asset-hub__title">预算报表</h3>
         <p class="asset-hub__subtitle">预算组计划、支出洞察、预算分类规则、月度账单与年度报表。</p>
       </div>
       <ModuleSubTabs :model-value="active" :items="tabs" @update:model-value="setActive" />

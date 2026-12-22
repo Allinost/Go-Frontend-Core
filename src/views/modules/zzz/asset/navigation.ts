@@ -94,7 +94,7 @@ export const assetNavGroups: AssetNavGroup[] = [
         ],
       },
       {
-        label: '预算与报表',
+        label: '预算报表',
         value: 'budget',
         subs: [
           { label: '预算组计划', value: 'groups' },
