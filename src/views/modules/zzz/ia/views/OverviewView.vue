@@ -2,7 +2,7 @@
   <div class="ia-overview">
     <div class="ia-overview__header">
       <div>
-        <h2 class="ia-overview__title">资产总览</h2>
+        <h2 class="ia-overview__title">投资总览</h2>
         <p class="ia-overview__subtitle">组合市值、盈亏、现金与币种分布一屏掌握。</p>
       </div>
       <NkButton size="sm" variant="ghost" :loading="loading" @click="load">刷新</NkButton>

@@ -14,24 +14,23 @@ export interface IaNavGroup {
   items: IaNavItem[]
 }
 
-// 投资分析二级导航：按「持有资产 → 交易成本 → 分析 → 决策 → 数据工具」主流程分组。
-// 合并页面通过 subs 声明内部子页签，由统一路由参数 ?tab=&sub= 驱动，避免子页签状态丢失。
+// 投资分析二级导航：按“当前组合 → 交易资金 → 分析报告 → 决策监控 → 账户数据”的职责分组。
+// 合并页面通过 subs 声明内部子页签，统一路由参数 ?tab=&sub= 驱动，避免子页签状态丢失。
 export const iaNavGroups: IaNavGroup[] = [
   {
-    label: '资产与持仓',
+    label: '组合总览',
     items: [
-      { label: '资产总览', value: 'overview' },
+      { label: '投资总览', value: 'overview' },
       { label: '持仓列表', value: 'positions' },
-      { label: '账户管理', value: 'accounts' },
-      { label: '标的管理', value: 'assets' },
       { label: '资产配置', value: 'allocations' },
     ],
   },
   {
-    label: '交易与成本',
+    label: '交易与资金',
     items: [
       { label: '交易记录', value: 'transactions' },
       { label: '成本批次', value: 'lots' },
+      { label: '定投计划', value: 'dca' },
       {
         label: '资金与费用',
         value: 'cash-fees',
@@ -40,7 +39,6 @@ export const iaNavGroups: IaNavGroup[] = [
           { label: '独立费用', value: 'fees' },
         ],
       },
-      { label: '定投计划', value: 'dca' },
     ],
   },
   {
@@ -68,7 +66,7 @@ export const iaNavGroups: IaNavGroup[] = [
     ],
   },
   {
-    label: '决策与洞察',
+    label: '决策与监控',
     items: [
       { label: '买卖建议', value: 'advice' },
       {
@@ -83,9 +81,11 @@ export const iaNavGroups: IaNavGroup[] = [
     ],
   },
   {
-    label: '数据与工具',
+    label: '账户与数据',
     items: [
-      { label: '汇率', value: 'fx-rates' },
+      { label: '账户管理', value: 'accounts' },
+      { label: '标的管理', value: 'assets' },
+      { label: '汇率管理', value: 'fx-rates' },
       {
         label: '数据与任务',
         value: 'data-tools',

@@ -14,11 +14,11 @@ export interface AssetNavGroup {
   items: AssetNavItem[]
 }
 
-// 资产管理二级导航：总览 / 规划与退休 / 账户资产 / 账务预算 / 保障提醒。
+// 资产管理二级导航：按“总览诊断 / 规划退休 / 主体账户 / 资产支出 / 账务 / 预算报表 / 保障提醒”职责分组。
 // 复合页面（再平衡、退休、预算）统一通过 ?tab=&sub= 定位内部子页签。
 export const assetNavGroups: AssetNavGroup[] = [
   {
-    label: '资产总览',
+    label: '总览与诊断',
     items: [
       { label: '资产总览', value: 'overview' },
       { label: '财富总览', value: 'wealth' },
@@ -54,20 +54,31 @@ export const assetNavGroups: AssetNavGroup[] = [
     ],
   },
   {
-    label: '账户与资产',
+    label: '主体与账户',
     items: [
       { label: '主体', value: 'subjects' },
       { label: '账户', value: 'accounts' },
+    ],
+  },
+  {
+    label: '资产与支出',
+    items: [
       { label: '储值', value: 'stored' },
       { label: '续费', value: 'renewal' },
       { label: '固定资产', value: 'fixed' },
     ],
   },
   {
-    label: '账务与预算',
+    label: '账务管理',
     items: [
-      { label: '流水', value: 'ledger' },
-      { label: '凭证', value: 'journals' },
+      { label: '收支流水', value: 'ledger' },
+      { label: '记账凭证', value: 'journals' },
+      { label: '凭证回收站', value: 'trash' },
+    ],
+  },
+  {
+    label: '预算与报表',
+    items: [
       {
         label: '预算与规则',
         value: 'budget',
@@ -77,9 +88,8 @@ export const assetNavGroups: AssetNavGroup[] = [
           { label: '预算与分类规则', value: 'legacy' },
         ],
       },
-      { label: '账单', value: 'bills' },
-      { label: '报表', value: 'report' },
-      { label: '回收站', value: 'trash' },
+      { label: '月度账单', value: 'bills' },
+      { label: '年度报表', value: 'report' },
     ],
   },
   {

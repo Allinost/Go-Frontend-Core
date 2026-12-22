@@ -3,7 +3,7 @@
     <div class="ia-page__header">
       <div>
         <h2 class="ia-page__title">投资分析</h2>
-        <div class="ia-page__subtitle">资产 · 持仓 · 交易 · 收益风险 · 工具</div>
+        <div class="ia-page__subtitle">组合总览 · 交易资金 · 分析报告 · 决策监控 · 账户数据</div>
       </div>
     </div>
 

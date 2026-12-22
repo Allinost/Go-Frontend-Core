@@ -3,7 +3,7 @@
     <div class="asset-header">
       <div>
         <h2 class="asset-title">资产管理</h2>
-        <div class="asset-subtitle">资产总览 · 规划与退休 · 账户与资产 · 账务与预算 · 保障与提醒</div>
+        <div class="asset-subtitle">总览诊断 · 规划退休 · 主体账户 · 资产支出 · 账务预算 · 保障提醒</div>
       </div>
       <div class="asset-actions">
         <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
