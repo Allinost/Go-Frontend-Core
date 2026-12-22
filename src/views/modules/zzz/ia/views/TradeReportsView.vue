@@ -2,33 +2,24 @@
   <div class="ia-section">
     <div class="ia-section__header">
       <div>
-        <h2 class="ia-section__title">交易与费用</h2>
+        <h2 class="ia-section__title">交易与费用报告</h2>
         <p class="ia-section__subtitle">交易复盘、分红报告与费用报告统一入口。</p>
       </div>
-      <div class="ia-section__tabs">
-        <button
-          v-for="tab in tabs"
-          :key="tab.value"
-          type="button"
-          class="ia-section__tab"
-          :class="{ 'ia-section__tab--active': active === tab.value }"
-          @click="active = tab.value"
-        >
-          {{ tab.label }}
-        </button>
-      </div>
+      <ModuleSubTabs :model-value="active" :items="tabs" @update:model-value="setActive" />
     </div>
     <component :is="currentView" :key="active" embedded />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import TradesReviewView from './TradesReviewView.vue'
 import DividendReportView from './DividendReportView.vue'
 import FeesReportView from './FeesReportView.vue'
+import ModuleSubTabs from '../../shared/ModuleSubTabs.vue'
 
-const props = defineProps<{ initialSub?: string }>()
+const props = defineProps<{ sub?: string }>()
+const emit = defineEmits<{ 'update:sub': [string] }>()
 
 const tabs = [
   { label: '交易复盘', value: 'trades' },
@@ -36,12 +27,15 @@ const tabs = [
   { label: '费用报告', value: 'fees' },
 ]
 const viewMap = { trades: TradesReviewView, dividends: DividendReportView, fees: FeesReportView }
-const active = ref(tabs.some((tab) => tab.value === props.initialSub) ? props.initialSub! : tabs[0].value)
+const active = computed(() => {
+  const value = props.sub || ''
+  return tabs.some((tab) => tab.value === value) ? value : tabs[0].value
+})
 const currentView = computed(() => viewMap[active.value as keyof typeof viewMap] || TradesReviewView)
 
-watch(() => props.initialSub, (value) => {
-  if (value && tabs.some((tab) => tab.value === value)) active.value = value
-})
+function setActive(value: string) {
+  if (tabs.some((tab) => tab.value === value)) emit('update:sub', value)
+}
 </script>
 
 <style lang="scss" scoped>
@@ -64,34 +58,6 @@ watch(() => props.initialSub, (value) => {
     margin-top: 4px;
     font-size: $nk-font-size-sm;
     color: $nk-color-neutral-500;
-  }
-  &__tabs {
-    display: inline-flex;
-    gap: 4px;
-    padding: 4px;
-    border: 1px solid $nk-color-neutral-200;
-    border-radius: $nk-radius-lg;
-    background: $nk-color-neutral-50;
-    flex-wrap: wrap;
-  }
-  &__tab {
-    border: 0;
-    background: transparent;
-    padding: 7px 14px;
-    border-radius: $nk-radius-md;
-    color: $nk-color-neutral-600;
-    font-size: $nk-font-size-sm;
-    cursor: pointer;
-    transition: all 0.15s;
-
-    &:hover { color: $nk-color-neutral-900; }
-
-    &--active {
-      background: $nk-color-neutral-0;
-      color: $nk-color-primary-600;
-      font-weight: $nk-font-weight-semibold;
-      box-shadow: 0 2px 8px color-mix(in srgb, #0f172a 8%, transparent);
-    }
   }
 }
 </style>

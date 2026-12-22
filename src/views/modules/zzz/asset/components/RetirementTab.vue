@@ -41,7 +41,7 @@
       </div>
 
       <div class="rt-tabs" role="tablist" aria-label="退休规划页签">
-        <button v-for="t in tabs" :id="'rt-tab-btn-' + t.value" :key="t.value" type="button" role="tab" class="rt-tab" :aria-selected="activeTab === t.value" :aria-controls="'rt-tab-' + t.value" :class="{ 'rt-tab--active': activeTab === t.value }" @click="activeTab = t.value">
+        <button v-for="t in tabs" :id="'rt-tab-btn-' + t.value" :key="t.value" type="button" role="tab" class="rt-tab" :aria-selected="activeTab === t.value" :aria-controls="'rt-tab-' + t.value" :class="{ 'rt-tab--active': activeTab === t.value }" @click="setActiveTab(t.value)">
           {{ t.label }}
         </button>
       </div>
@@ -804,7 +804,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { NKMessage } from '@nkui/vue'
 import { useAuthStore } from '@/stores/auth'
 import { listAssetSubjects } from '@/api/asset'
@@ -823,6 +823,9 @@ import type {
   SuggestedCashflowEvent, WellnessProfile, WellnessRetirementSuggestionResp,
 } from '@/api/wellness'
 
+const props = defineProps<{ sub?: string }>()
+const emit = defineEmits<{ 'update:sub': [string] }>()
+
 const auth = useAuthStore()
 const canCreate = computed(() => auth.hasPermission('asset.retirement', 'create'))
 const canUpdate = computed(() => auth.hasPermission('asset.retirement', 'update'))
@@ -837,6 +840,9 @@ const tabs = [
   { label: '情景对比', value: 'scenarios' },
   { label: '风险与记录', value: 'risk' },
 ]
+function normalizeTab(value?: string) {
+  return tabs.some((t) => t.value === value) ? String(value) : 'overview'
+}
 const assetClasses = [
   { key: 'cash', label: '现金' },
   { key: 'fixed_income', label: '固收' },
@@ -852,7 +858,16 @@ const simulating = ref(false)
 const exporting = ref(false)
 const baselineLoading = ref(false)
 const runsLoading = ref(false)
-const activeTab = ref('overview')
+const activeTab = ref(normalizeTab(props.sub))
+watch(() => props.sub, (value) => {
+  const next = normalizeTab(value)
+  if (next !== activeTab.value) activeTab.value = next
+})
+function setActiveTab(value: string) {
+  const next = normalizeTab(value)
+  activeTab.value = next
+  emit('update:sub', next)
+}
 const plans = ref<RetirementPlan[]>([])
 const subjects = ref<{ id: number; name: string }[]>([])
 const selectedId = ref(0)
@@ -1008,7 +1023,7 @@ function beginCreatePlan() {
   sim.value = null
   baseline.value = null
   runDetail.value = null
-  activeTab.value = 'plan'
+  setActiveTab('plan')
 }
 
 function openBlankPlan() {
@@ -1021,7 +1036,7 @@ function openBlankPlan() {
   linksDraft.value = []
   liabilitiesDraft.value = []
   scenariosDraft.value = []
-  activeTab.value = 'plan'
+  setActiveTab('plan')
 }
 
 function openExamplePlan() {
@@ -1041,7 +1056,7 @@ function openExamplePlan() {
   linksDraft.value = []
   liabilitiesDraft.value = []
   scenariosDraft.value = []
-  activeTab.value = 'plan'
+  setActiveTab('plan')
 }
 
 function buildPlanPayload(): RetirementCreatePlanReq {

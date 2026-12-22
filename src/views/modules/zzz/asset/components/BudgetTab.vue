@@ -1,13 +1,15 @@
 <template>
   <div class="budget-tab">
-    <div class="budget-tab__modes">
+    <div class="budget-tab__modes" role="tablist" aria-label="预算与规则页签">
       <button
         v-for="m in modes"
         :key="m.value"
         type="button"
+        role="tab"
         class="budget-tab__mode"
+        :aria-selected="mode === m.value"
         :class="{ 'budget-tab__mode--active': mode === m.value }"
-        @click="mode = m.value"
+        @click="setMode(m.value)"
       >{{ m.label }}</button>
     </div>
 
@@ -126,14 +128,29 @@ import type { AssetCategory, BudgetProgress, CategoryRule } from '@/types/asset'
 import BudgetGroupsPanel from './BudgetGroupsPanel.vue'
 import SpendingInsightsPanel from './SpendingInsightsPanel.vue'
 
+const props = defineProps<{ sub?: string }>()
+const emit = defineEmits<{ 'update:sub': [string] }>()
+
 const s: any = inject('assetTabState')
 const can = s.can
-const mode = ref<'groups' | 'insights' | 'legacy'>('groups')
-const modes: { label: string; value: 'groups' | 'insights' | 'legacy' }[] = [
-  { label: '预算组月度计划', value: 'groups' },
+type BudgetMode = 'groups' | 'insights' | 'legacy'
+const modes: { label: string; value: BudgetMode }[] = [
+  { label: '预算组计划', value: 'groups' },
   { label: '支出洞察', value: 'insights' },
-  { label: '旧版预算与分类规则', value: 'legacy' },
+  { label: '预算与分类规则', value: 'legacy' },
 ]
+function normalizeMode(value?: string): BudgetMode {
+  return modes.some((m) => m.value === value) ? (value as BudgetMode) : 'groups'
+}
+const mode = ref<BudgetMode>(normalizeMode(props.sub))
+function setMode(value: BudgetMode) {
+  mode.value = value
+  emit('update:sub', value)
+}
+watch(() => props.sub, (value) => {
+  const next = normalizeMode(value)
+  if (next !== mode.value) mode.value = next
+})
 const progress = ref<BudgetProgress[]>([])
 const rules = ref<CategoryRule[]>([])
 const periodKey = ref(new Date().toISOString().slice(0, 7))
@@ -230,12 +247,12 @@ async function runDryRun() {
   } catch (e: any) { NKMessage.error(e.message) }
 }
 
-// 旧版预算与规则仅在切换到旧版页签时加载，默认展示预算组月度计划。
+// 预算与分类规则仅在选中对应子页签时加载；深链直达时也立即加载。
 watch(mode, (value) => {
   if (value === 'legacy' && progress.value.length === 0 && rules.value.length === 0) {
-    loadProgress()
+    void loadProgress()
   }
-})
+}, { immediate: true })
 </script>
 
 <style lang="scss" scoped>

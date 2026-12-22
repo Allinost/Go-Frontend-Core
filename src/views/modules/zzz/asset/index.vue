@@ -3,32 +3,13 @@
     <div class="asset-header">
       <div>
         <h2 class="asset-title">资产管理</h2>
-        <div class="asset-subtitle">资产总账 · 财富总览 · 财务健康 · 目标/再平衡 · 退休与健康规划</div>
+        <div class="asset-subtitle">资产总览 · 规划与健康 · 账户与资产 · 账务与预算 · 保障与提醒</div>
       </div>
       <div class="asset-actions">
         <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
         <NkButton v-if="can('asset.fx', 'update')" size="sm" variant="ghost" :loading="fxSyncing" @click="syncFx">同步汇率</NkButton>
         <NkButton v-if="can('asset.report', 'update')" size="sm" @click="snapshot">生成快照</NkButton>
       </div>
-    </div>
-
-    <div class="asset-stats">
-      <NkCard class="asset-stat">
-        <div class="asset-stat__label">总资产</div>
-        <div class="asset-stat__value">{{ money(overview?.total_assets) }}</div>
-      </NkCard>
-      <NkCard class="asset-stat">
-        <div class="asset-stat__label">总负债</div>
-        <div class="asset-stat__value asset-stat__value--danger">{{ money(overview?.total_liabilities) }}</div>
-      </NkCard>
-      <NkCard class="asset-stat">
-        <div class="asset-stat__label">净资产</div>
-        <div class="asset-stat__value asset-stat__value--primary">{{ money(overview?.net_worth) }}</div>
-      </NkCard>
-      <NkCard class="asset-stat">
-        <div class="asset-stat__label">账户 / 条目</div>
-        <div class="asset-stat__value">{{ accounts.length }} / {{ items.length }}</div>
-      </NkCard>
     </div>
 
     <div class="asset-tab-shell">
@@ -41,6 +22,7 @@
             type="button"
             class="asset-tab-item"
             :class="{ 'asset-tab-item--active': activeTab === tab.value }"
+            :aria-current="activeTab === tab.value ? 'page' : undefined"
             @click="selectTab(tab.value)"
           >{{ tab.label }}</button>
         </div>
@@ -53,7 +35,7 @@
           <WealthTab v-else-if="activeTab === 'wealth'" />
           <FinanceHealthTab v-else-if="activeTab === 'financehealth'" />
           <GoalsTab v-else-if="activeTab === 'goals'" />
-          <RebalanceTab v-else-if="activeTab === 'rebalance'" />
+          <RebalanceTab v-else-if="activeTab === 'rebalance'" :sub="activeSub" @update:sub="selectSub" />
           <SubjectsTab v-else-if="activeTab === 'subjects'" />
           <AccountsTab v-else-if="activeTab === 'accounts'" />
           <ItemsTab v-else-if="activeTab === 'stored'" kind="stored_value" />
@@ -61,10 +43,10 @@
           <ItemsTab v-else-if="activeTab === 'fixed'" kind="fixed" />
           <LedgerTab v-else-if="activeTab === 'ledger'" />
           <BillsTab v-else-if="activeTab === 'bills'" />
-          <RetirementTab v-else-if="activeTab === 'retirement'" />
-          <WellnessTab v-else-if="activeTab === 'wellness'" />
+          <RetirementTab v-else-if="activeTab === 'retirement'" :sub="activeSub" @update:sub="selectSub" />
+          <WellnessTab v-else-if="activeTab === 'wellness'" :sub="activeSub" @update:sub="selectSub" />
           <JournalsTab v-else-if="activeTab === 'journals'" />
-          <BudgetTab v-else-if="activeTab === 'budget'" />
+          <BudgetTab v-else-if="activeTab === 'budget'" :sub="activeSub" @update:sub="selectSub" />
           <ReportTab v-else-if="activeTab === 'report'" />
           <ReminderTab v-else-if="activeTab === 'reminders'" />
           <InsuranceTab v-else-if="activeTab === 'insurance'" />
@@ -280,50 +262,10 @@ import type {
   AssetIAValuation, AssetJournal, AssetReconciliation, AssetSubject, AssetSubjectMember,
   AssetTrashEntry, ChartTrend, FxRateStatus,
 } from '@/types/asset'
+import { assetNavGroups, assetNavItems, assetSubTabs, resolveAssetSub } from './navigation'
 
-const navGroups = [
-  {
-    label: '总览与规划',
-    items: [
-      { label: '资产总览', value: 'overview' },
-      { label: '财富总览', value: 'wealth' },
-      { label: '财务健康', value: 'financehealth' },
-      { label: '理财目标', value: 'goals' },
-      { label: '资产再平衡', value: 'rebalance' },
-      { label: '退休规划', value: 'retirement' },
-      { label: '个人健康', value: 'wellness' },
-    ],
-  },
-  {
-    label: '账户与资产',
-    items: [
-      { label: '主体', value: 'subjects' },
-      { label: '账户', value: 'accounts' },
-      { label: '储值', value: 'stored' },
-      { label: '续费', value: 'renewal' },
-      { label: '固定资产', value: 'fixed' },
-    ],
-  },
-  {
-    label: '账务与预算',
-    items: [
-      { label: '流水', value: 'ledger' },
-      { label: '凭证', value: 'journals' },
-      { label: '预算与规则', value: 'budget' },
-      { label: '账单', value: 'bills' },
-      { label: '报表', value: 'report' },
-      { label: '回收站', value: 'trash' },
-    ],
-  },
-  {
-    label: '保障与提醒',
-    items: [
-      { label: '保险', value: 'insurance' },
-      { label: '提醒', value: 'reminders' },
-    ],
-  },
-]
-const validTabs = new Set(navGroups.flatMap((group) => group.items.map((item) => item.value)))
+const navGroups = assetNavGroups
+const validTabs = new Set(assetNavItems.map((item) => item.value))
 const embeddedTabs = ['wealth', 'financehealth', 'goals', 'rebalance', 'retirement', 'wellness']
 const route = useRoute()
 const router = useRouter()
@@ -331,16 +273,31 @@ const auth = useAuthStore()
 const can = (resource: string, action: string) => auth.hasPermission(resource, action)
 const initialTab = typeof route.query.tab === 'string' && validTabs.has(route.query.tab) ? route.query.tab : 'overview'
 const activeTab = ref(initialTab)
+const activeSub = ref(resolveAssetSub(initialTab, route.query.sub))
 watch(
-  () => route.query.tab,
-  (value) => {
-    if (typeof value === 'string' && validTabs.has(value) && value !== activeTab.value) activeTab.value = value
+  () => [route.query.tab, route.query.sub],
+  ([tab, sub]) => {
+    const nextTab = typeof tab === 'string' && validTabs.has(tab) ? tab : 'overview'
+    if (nextTab !== activeTab.value) activeTab.value = nextTab
+    activeSub.value = resolveAssetSub(nextTab, sub)
   },
 )
 function selectTab(value: string) {
   if (!validTabs.has(value)) return
   activeTab.value = value
-  if (route.query.tab !== value) router.replace({ query: { ...route.query, tab: value } })
+  activeSub.value = resolveAssetSub(value)
+  const query: Record<string, any> = { ...route.query, tab: value }
+  delete query.sub
+  if (route.query.tab !== value || route.query.sub !== undefined) router.replace({ query })
+}
+function selectSub(value: string) {
+  const tab = activeTab.value
+  const subs = assetSubTabs[tab] || []
+  if (!subs.some((sub) => sub.value === value)) return
+  activeSub.value = value
+  if (route.query.tab !== tab || route.query.sub !== value) {
+    router.replace({ query: { ...route.query, tab, sub: value } })
+  }
 }
 const loading = ref(false)
 const saving = ref(false)
@@ -603,7 +560,7 @@ function drillCategory(row: BillCategory) {
   if (!row.category_id) { NKMessage.warning('该分类无法钻取'); return }
   ledgerCategoryID.value = row.category_id
   ledgerPage.value = 1
-  activeTab.value = 'ledger'
+  selectTab('ledger')
   void loadLedger()
 }
 function clearLedgerCategory() {
@@ -986,6 +943,7 @@ provide('assetTabState', reactive({
 
 <style lang="scss">
 .asset-page { display: flex; flex-direction: column; gap: 16px; }
+.asset-overview { display: flex; flex-direction: column; gap: 16px; }
 .asset-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .asset-title { margin: 0; font-size: $nk-font-size-xl; font-weight: $nk-font-weight-semibold; color: $nk-color-neutral-900; }
 .asset-subtitle { margin-top: 4px; color: $nk-color-neutral-500; font-size: $nk-font-size-sm; }

@@ -1,6 +1,26 @@
 <template>
-  <div class="asset-grid asset-grid--overview">
-    <NkCard class="asset-card">
+  <div class="asset-overview">
+    <div class="asset-stats">
+      <NkCard class="asset-stat">
+        <div class="asset-stat__label">总资产</div>
+        <div class="asset-stat__value">{{ money(overview?.total_assets) }}</div>
+      </NkCard>
+      <NkCard class="asset-stat">
+        <div class="asset-stat__label">总负债</div>
+        <div class="asset-stat__value asset-stat__value--danger">{{ money(overview?.total_liabilities) }}</div>
+      </NkCard>
+      <NkCard class="asset-stat">
+        <div class="asset-stat__label">净资产</div>
+        <div class="asset-stat__value asset-stat__value--primary">{{ money(overview?.net_worth) }}</div>
+      </NkCard>
+      <NkCard class="asset-stat">
+        <div class="asset-stat__label">账户 / 条目</div>
+        <div class="asset-stat__value">{{ (accounts || []).length }} / {{ (items || []).length }}</div>
+      </NkCard>
+    </div>
+
+    <div class="asset-grid asset-grid--overview">
+      <NkCard class="asset-card">
       <div class="asset-card__title">流动性</div>
       <div class="asset-donut-wrap">
         <div class="asset-donut" :style="{ background: liquidityDonut }">
@@ -115,6 +135,7 @@
       </div>
       <div class="asset-legend"><span class="asset-legend__asset" /> 净资产 <span class="asset-legend__expense" /> 支出</div>
     </NkCard>
+    </div>
   </div>
 </template>
 
@@ -124,6 +145,8 @@ import MetricQualityPanel from '../../ia/common/MetricQualityPanel.vue'
 
 const s: any = inject('assetTabState')
 const overview = computed(() => s.overview)
+const accounts = computed(() => s.accounts)
+const items = computed(() => s.items)
 const reconciliation = computed(() => s.reconciliation)
 const trend = computed(() => s.trend)
 const staleFx = computed(() => (s.fxStatus || []).filter((x: any) => x.stale))

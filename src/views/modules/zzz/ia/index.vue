@@ -17,6 +17,7 @@
             type="button"
             class="ia-nav__item"
             :class="{ 'ia-nav__item--active': activeTab === tab.value }"
+            :aria-current="activeTab === tab.value ? 'page' : undefined"
             @click="selectTab(tab.value)"
           >
             {{ tab.label }}
@@ -52,53 +53,9 @@ import PerformanceReportView from './views/PerformanceReportView.vue'
 import TradeReportsView from './views/TradeReportsView.vue'
 import MarketToolsView from './views/MarketToolsView.vue'
 import DataToolsView from './views/DataToolsView.vue'
+import { iaNavGroups, iaSubTabs, resolveIaRouteTab, resolveIaSub } from './navigation'
 
-type TabItem = { label: string; value: string }
-type NavGroup = { label: string; items: TabItem[] }
-
-const groups: NavGroup[] = [
-  {
-    label: '资产与持仓',
-    items: [
-      { label: '资产总览', value: 'overview' },
-      { label: '持仓列表', value: 'positions' },
-      { label: '账户管理', value: 'accounts' },
-      { label: '标的管理', value: 'assets' },
-      { label: '资产配置', value: 'allocations' },
-    ],
-  },
-  {
-    label: '决策与洞察',
-    items: [
-      { label: '买卖建议', value: 'advice' },
-      { label: '选股与指数', value: 'market-tools' },
-      { label: '价格告警', value: 'alerts' },
-    ],
-  },
-  {
-    label: '交易与成本',
-    items: [
-      { label: '交易记录', value: 'transactions' },
-      { label: '成本批次', value: 'lots' },
-      { label: '资金与费用', value: 'cash-fees' },
-      { label: '定投计划', value: 'dca' },
-    ],
-  },
-  {
-    label: '分析报告',
-    items: [
-      { label: '收益与风险', value: 'performance' },
-      { label: '交易与费用', value: 'trade-reports' },
-    ],
-  },
-  {
-    label: '数据与工具',
-    items: [
-      { label: '汇率', value: 'fx-rates' },
-      { label: '数据与任务', value: 'data-tools' },
-    ],
-  },
-]
+const groups = iaNavGroups
 
 const viewMap: Record<string, Component> = {
   overview: OverviewView,
@@ -119,60 +76,45 @@ const viewMap: Record<string, Component> = {
   'data-tools': DataToolsView,
 }
 
-// 兼容旧链接：把已合并的页签映射到新页面，并保留内部子页签定位。
-const legacyTabs: Record<string, { tab: string; sub?: string }> = {
-  risk: { tab: 'performance', sub: 'risk' },
-  'equity-curve': { tab: 'performance', sub: 'curve' },
-  returns: { tab: 'performance', sub: 'returns' },
-  attribution: { tab: 'performance', sub: 'attribution' },
-  'trades-review': { tab: 'trade-reports', sub: 'trades' },
-  dividends: { tab: 'trade-reports', sub: 'dividends' },
-  'fees-report': { tab: 'trade-reports', sub: 'fees' },
-  'cash-flows': { tab: 'cash-fees', sub: 'cash' },
-  fees: { tab: 'cash-fees', sub: 'fees' },
-  screen: { tab: 'market-tools', sub: 'screen' },
-  'index-analysis': { tab: 'market-tools', sub: 'index' },
-  import: { tab: 'data-tools', sub: 'import' },
-  review: { tab: 'data-tools', sub: 'review' },
-  tasks: { tab: 'data-tools', sub: 'tasks' },
-  marketdata: { tab: 'data-tools', sub: 'marketdata' },
-}
-
-function resolveRouteTab(value: unknown): { tab: string; sub?: string } {
-  // 旧链接合并映射：返回新页面 + 内部子页签。
-
-  const key = typeof value === 'string' ? value : 'overview'
-  if (legacyTabs[key]) return legacyTabs[key]
-  if (viewMap[key]) return { tab: key }
-  return { tab: 'overview' }
-}
-
 const route = useRoute()
 const router = useRouter()
 
 const navRef = ref<HTMLElement>()
-const initialResolved = resolveRouteTab(route.query.tab)
-const initialSub = initialResolved.sub || (typeof route.query.sub === 'string' ? route.query.sub : '')
+const initialResolved = resolveIaRouteTab(route.query.tab)
 const activeTab = ref(initialResolved.tab)
-const activeSub = ref(initialSub)
+const activeSub = ref(resolveIaSub(initialResolved.tab, initialResolved.sub || route.query.sub))
 const currentView = computed(() => viewMap[activeTab.value] || OverviewView)
-const viewKey = computed(() => `${activeTab.value}:${activeSub.value}`)
-const viewProps = computed(() => (activeSub.value ? { initialSub: activeSub.value } : {}))
+const currentSubTabs = computed(() => iaSubTabs[activeTab.value] || [])
+// 子页签由父级统一持有并经 ?sub= 同步；切换主 Tab 不因 sub 变化重建页面壳。
+const viewKey = computed(() => activeTab.value)
+const viewProps = computed(() => {
+  if (!currentSubTabs.value.length) return {}
+  return { sub: activeSub.value, 'onUpdate:sub': selectSub }
+})
 
 function selectTab(value: string) {
+  if (!viewMap[value]) return
   activeTab.value = value
-  activeSub.value = ''
+  activeSub.value = resolveIaSub(value)
   const query: Record<string, any> = { ...route.query, tab: value }
   delete query.sub
   router.replace({ query })
 }
 
+function selectSub(value: string) {
+  const tab = activeTab.value
+  const subs = iaSubTabs[tab] || []
+  if (!subs.some((sub) => sub.value === value)) return
+  activeSub.value = value
+  router.replace({ query: { ...route.query, tab, sub: value } })
+}
+
 watch(
   () => [route.query.tab, route.query.sub],
   ([tab, sub]) => {
-    const resolved = resolveRouteTab(tab)
+    const resolved = resolveIaRouteTab(tab)
     if (resolved.tab !== activeTab.value) activeTab.value = resolved.tab
-    activeSub.value = resolved.sub || (typeof sub === 'string' ? sub : '')
+    activeSub.value = resolveIaSub(resolved.tab, resolved.sub || sub)
   },
 )
 

@@ -7,7 +7,7 @@
       </div>
       <div class="wellness-actions">
         <NkTag v-if="!canWrite" size="sm" type="info">只读视图</NkTag>
-        <NkButton v-if="can('wellness', 'create')" size="sm" type="primary" @click="openProfile()">新建档案</NkButton>
+        <NkButton v-if="activeSub === 'profiles' && can('wellness', 'create')" size="sm" type="primary" @click="openProfile()">新建档案</NkButton>
         <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
       </div>
     </div>
@@ -16,7 +16,9 @@
       仅作为财务与退休规划假设/预算建议，不构成临床诊断或治疗建议；不保存病历/影像原文；退休方案不会自动采用健康假设，需用户显式确认。
     </div>
 
-    <NkCard>
+    <ModuleSubTabs :model-value="activeSub" :items="tabs" @update:model-value="setActiveSub" />
+
+    <NkCard v-if="activeSub === 'profiles'">
       <template #header>
         <div class="wellness-card-head">
           <span>健康档案</span>
@@ -68,17 +70,20 @@
       </template>
     </NkCard>
 
-    <NkCard v-if="selectedProfile" style="margin-top: 16px">
+    <NkCard v-if="activeSub === 'budgets'">
       <template #header>
         <div class="wellness-card-head">
-          <span>医疗与长期照护预算 · {{ selectedProfile.name }}</span>
+          <span>医疗与长期照护预算{{ selectedProfile ? ' · ' + selectedProfile.name : '' }}</span>
           <div class="wellness-inline">
             <span class="wellness-muted">金额固定 4 位小数；来源与质量由健康档案维护</span>
-            <NkButton v-if="can('wellness', 'create')" size="sm" type="primary" @click="openBudget()">新建预算</NkButton>
+            <NkButton v-if="selectedProfile && can('wellness', 'create')" size="sm" type="primary" @click="openBudget()">新建预算</NkButton>
           </div>
         </div>
       </template>
-      <NkLoading v-if="loadingDetail" />
+      <NkEmpty v-if="!selectedProfile" description="请先在健康档案中选择档案">
+        <NkButton size="sm" @click="setActiveSub('profiles')">前往健康档案</NkButton>
+      </NkEmpty>
+      <NkLoading v-else-if="loadingDetail" />
       <div v-else class="wellness-table-wrap">
         <table class="wellness-table">
           <thead>
@@ -125,17 +130,20 @@
       </div>
     </NkCard>
 
-    <NkCard v-if="selectedProfile" style="margin-top: 16px">
+    <NkCard v-if="activeSub === 'scenarios'">
       <template #header>
         <div class="wellness-card-head">
-          <span>健康寿命情景 · {{ selectedProfile.name }}</span>
+          <span>健康寿命情景{{ selectedProfile ? ' · ' + selectedProfile.name : '' }}</span>
           <div class="wellness-inline">
             <span class="wellness-muted">规划假设，非临床预测</span>
-            <NkButton v-if="can('wellness', 'create')" size="sm" type="primary" @click="openScenario()">新建情景</NkButton>
+            <NkButton v-if="selectedProfile && can('wellness', 'create')" size="sm" type="primary" @click="openScenario()">新建情景</NkButton>
           </div>
         </div>
       </template>
-      <NkLoading v-if="loadingDetail" />
+      <NkEmpty v-if="!selectedProfile" description="请先在健康档案中选择档案">
+        <NkButton size="sm" @click="setActiveSub('profiles')">前往健康档案</NkButton>
+      </NkEmpty>
+      <NkLoading v-else-if="loadingDetail" />
       <div v-else class="wellness-table-wrap">
         <table class="wellness-table">
           <thead>
@@ -173,10 +181,10 @@
       </div>
     </NkCard>
 
-    <NkCard v-if="selectedProfile" style="margin-top: 16px">
+    <NkCard v-if="activeSub === 'suggestions'">
       <template #header>
         <div class="wellness-card-head">
-          <span>退休事件建议（只读） · {{ selectedProfile.name }}</span>
+          <span>退休事件建议（只读）{{ selectedProfile ? ' · ' + selectedProfile.name : '' }}</span>
           <div class="wellness-inline">
             <span class="wellness-muted">起始月 {{ startMonth }}</span>
             <router-link class="wellness-link" :to="{ path: '/modules/zzz/asset', query: { tab: 'retirement' } }">
@@ -185,7 +193,10 @@
           </div>
         </div>
       </template>
-      <NkLoading v-if="loadingDetail" />
+      <NkEmpty v-if="!selectedProfile" description="请先在健康档案中选择档案">
+        <NkButton size="sm" @click="setActiveSub('profiles')">前往健康档案</NkButton>
+      </NkEmpty>
+      <NkLoading v-else-if="loadingDetail" />
       <div v-else>
         <template v-if="suggestions">
           <div class="wellness-meta">
@@ -333,6 +344,21 @@ import {
   type WellnessRetirementSuggestionResp,
   type WellnessScenario,
 } from '@/api/wellness'
+import ModuleSubTabs from '../../shared/ModuleSubTabs.vue'
+
+const props = defineProps<{ sub?: string }>()
+const emit = defineEmits<{ 'update:sub': [string] }>()
+
+const tabs = [
+  { label: '健康档案', value: 'profiles' },
+  { label: '预算假设', value: 'budgets' },
+  { label: '健康寿命情景', value: 'scenarios' },
+  { label: '退休事件建议', value: 'suggestions' },
+]
+const activeSub = computed(() => tabs.some((t) => t.value === props.sub) ? String(props.sub) : 'profiles')
+function setActiveSub(value: string) {
+  if (tabs.some((t) => t.value === value)) emit('update:sub', value)
+}
 
 const auth = useAuthStore()
 const can = (resource: string, action: string) => auth.hasPermission(resource, action)
@@ -541,6 +567,7 @@ async function selectProfile(profile: WellnessProfile) {
   selectedProfileId.value = profile.id
   error.value = ''
   await loadDetail(profile.id)
+  setActiveSub('budgets')
 }
 
 async function loadAll() {

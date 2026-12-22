@@ -453,6 +453,9 @@ import type { AssetSubject } from '@/types/asset'
 const auth = useAuthStore()
 const can = (resource: string, action: string) => auth.hasPermission(resource, action)
 
+const props = defineProps<{ sub?: string }>()
+const emit = defineEmits<{ 'update:sub': [string] }>()
+
 type StepValue = 1 | 2 | 3
 const step = ref<StepValue>(1)
 const steps: { value: StepValue; label: string }[] = [
@@ -460,6 +463,17 @@ const steps: { value: StepValue; label: string }[] = [
   { value: 2, label: '目标权重' },
   { value: 3, label: '工作表与草案' },
 ]
+const stepSubMap: Record<StepValue, string> = { 1: 'profiles', 2: 'targets', 3: 'worksheet' }
+function stepFromSub(value?: string): StepValue {
+  if (value === 'targets' || value === '2') return 2
+  if (value === 'worksheet' || value === '3') return 3
+  return 1
+}
+step.value = stepFromSub(props.sub)
+watch(() => props.sub, (value) => {
+  const next = stepFromSub(value)
+  if (next !== step.value) goStep(next)
+})
 
 const assetClassLabels: Record<string, string> = {
   cash: '现金',
@@ -694,7 +708,7 @@ function addTargetRow() {
 function enterTargets(p: RebalanceProfileView) {
   selectedProfile.value = p
   loadTargetRows(p)
-  step.value = 2
+  goStep(2)
 }
 
 async function saveTargets() {
@@ -765,9 +779,8 @@ const tradeTotal = computed(() =>
 function enterWorksheet(p: RebalanceProfileView) {
   selectedProfile.value = p
   loadTargetRows(p)
-  step.value = 3
   worksheet.value = null
-  ensureWorksheetLoaded()
+  goStep(3)
 }
 
 async function loadWorksheet() {
@@ -896,6 +909,7 @@ async function removeDraft(d: RebalanceDraft) {
 
 function goStep(value: StepValue) {
   step.value = value
+  emit('update:sub', stepSubMap[value])
   if (value === 2 && selectedProfile.value && targetRows.value.length === 0 && selectedProfile.value.targets?.length) {
     loadTargetRows(selectedProfile.value)
   }
