@@ -63,11 +63,11 @@ export const assetNavGroups: AssetNavGroup[] = [
     label: '主体与资产',
     items: [
       {
-        label: '主体与账户',
+        label: '账户主体',
         value: 'entities',
         subs: [
-          { label: '主体', value: 'subjects' },
           { label: '账户', value: 'accounts' },
+          { label: '主体', value: 'subjects' },
         ],
       },
       {
@@ -147,7 +147,7 @@ export function resolveAssetRouteTab(value: unknown, subValue?: unknown): { tab:
     return { tab: 'wealth', sub: validSub('wealth', rawSub) || (rawSub ? 'wealth' : 'wealth') }
   }
   if (key === 'entities') {
-    return { tab: 'entities', sub: validSub('entities', rawSub) || 'subjects' }
+    return { tab: 'entities', sub: validSub('entities', rawSub) || 'accounts' }
   }
   if (key === 'items') {
     return { tab: 'items', sub: validSub('items', rawSub) || 'stored' }

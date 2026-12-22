@@ -2,8 +2,8 @@
   <div class="ia-section">
     <div class="ia-section__header">
       <div>
-        <h2 class="ia-section__title">交易与资金</h2>
-        <p class="ia-section__subtitle">交易记录、成本批次、定投计划与资金费用统一管理。</p>
+        <h2 class="ia-section__title">交易情况</h2>
+        <p class="ia-section__subtitle">交易记录、成本批次、定投计划与资金费用统一查看。</p>
       </div>
       <ModuleSubTabs :model-value="active" :items="tabs" @update:model-value="setActive" />
     </div>

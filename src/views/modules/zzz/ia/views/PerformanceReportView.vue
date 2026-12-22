@@ -2,7 +2,7 @@
   <div class="ia-section">
     <div class="ia-section__header">
       <div>
-        <h2 class="ia-section__title">收益与风险</h2>
+        <h2 class="ia-section__title">风险收益</h2>
         <p class="ia-section__subtitle">组合净值、区间收益与风险指标集中查看。</p>
       </div>
       <ModuleSubTabs :model-value="active" :items="tabs" @update:model-value="setActive" />

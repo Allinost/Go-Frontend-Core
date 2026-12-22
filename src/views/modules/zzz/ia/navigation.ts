@@ -14,7 +14,7 @@ export interface IaNavGroup {
   items: IaNavItem[]
 }
 
-// 投资分析二级导航：按“组合总览 → 交易与资金 → 分析报告 → 决策监控 → 账户数据”的职责分组。
+// 投资分析二级导航：按“组合总览 → 交易情况 → 分析报告 → 决策监控 → 账户数据”的职责分组。
 // 同源页面整合为带子页签的页面；统一通过 ?tab=&sub= 定位，旧 ?tab= 深链由 resolveIaRouteTab 兼容。
 export const iaNavGroups: IaNavGroup[] = [
   {
@@ -26,10 +26,10 @@ export const iaNavGroups: IaNavGroup[] = [
     ],
   },
   {
-    label: '交易与资金',
+    label: '交易情况',
     items: [
       {
-        label: '交易与资金',
+        label: '交易情况',
         value: 'transactions',
         subs: [
           { label: '交易记录', value: 'transactions' },
@@ -45,7 +45,7 @@ export const iaNavGroups: IaNavGroup[] = [
     label: '分析报告',
     items: [
       {
-        label: '收益与风险',
+        label: '风险收益',
         value: 'performance',
         subs: [
           { label: '收益曲线', value: 'curve' },
@@ -55,7 +55,7 @@ export const iaNavGroups: IaNavGroup[] = [
         ],
       },
       {
-        label: '交易与费用报告',
+        label: '报告汇总',
         value: 'trade-reports',
         subs: [
           { label: '交易复盘', value: 'trades' },
@@ -136,7 +136,7 @@ function validSub(tab: string, rawSub: string): string {
 export function resolveIaRouteTab(value: unknown, subValue?: unknown): { tab: string; sub?: string } {
   const key = typeof value === 'string' ? value : 'overview'
   const rawSub = typeof subValue === 'string' ? subValue : ''
-  // 旧「资金与费用」页：按旧 sub 进入交易与资金对应子页签。
+  // 旧「资金与费用」页：按旧 sub 进入交易情况对应子页签。
   if (key === 'cash-fees') {
     return { tab: 'transactions', sub: rawSub === 'fees' ? 'fees' : 'cash' }
   }

@@ -3,7 +3,7 @@
     <div class="ia-page__header">
       <div>
         <h2 class="ia-page__title">投资分析</h2>
-        <div class="ia-page__subtitle">组合总览 · 交易与资金 · 分析报告 · 决策与监控 · 账户与数据</div>
+        <div class="ia-page__subtitle">组合总览 · 交易情况 · 分析报告 · 决策与监控 · 账户与数据</div>
       </div>
     </div>
 

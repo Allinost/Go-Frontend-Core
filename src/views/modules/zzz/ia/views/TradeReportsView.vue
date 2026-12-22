@@ -2,8 +2,8 @@
   <div class="ia-section">
     <div class="ia-section__header">
       <div>
-        <h2 class="ia-section__title">交易与费用报告</h2>
-        <p class="ia-section__subtitle">交易复盘、分红报告与费用报告统一入口。</p>
+        <h2 class="ia-section__title">报告汇总</h2>
+        <p class="ia-section__subtitle">交易复盘、分红报告与费用报告汇总入口。</p>
       </div>
       <ModuleSubTabs :model-value="active" :items="tabs" @update:model-value="setActive" />
     </div>
