@@ -1,7 +1,7 @@
 <template>
   <div class="md-page">
-    <div class="md-header">
-      <div>
+    <div class="md-header" :class="{ 'md-header--embedded': embedded }">
+      <div v-if="!embedded">
         <h2 class="md-title">市场数据源</h2>
         <div class="md-subtitle">FX / 行情 Provider 优先级、启用与熔断健康；历史/反向/传递 FX 解析与 GBp/GBX 归一化</div>
       </div>
@@ -218,6 +218,8 @@ import {
 } from '@/api/marketdata'
 import type { ProviderHealth, ResolvedRate } from '@/types/marketdata'
 
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
 const auth = useAuthStore()
 const canUpdateFx = computed(() => auth.hasPermission('asset.fx', 'update'))
 
@@ -386,6 +388,7 @@ onMounted(loadProviders)
   font-weight: $nk-font-weight-semibold;
   color: $nk-color-neutral-900;
 }
+.md-header--embedded { justify-content: flex-end; }
 .md-subtitle {
   margin-top: 4px;
   font-size: $nk-font-size-sm;

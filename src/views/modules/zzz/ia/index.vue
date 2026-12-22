@@ -33,7 +33,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Component } from 'vue'
 
@@ -82,13 +82,31 @@ const viewProps = computed(() => {
   return { sub: activeSub.value, 'onUpdate:sub': selectSub }
 })
 
+function canonicalQuery(tab: string, sub: string) {
+  const query: Record<string, any> = { ...route.query, tab }
+  if (sub) query.sub = sub
+  else delete query.sub
+  return query
+}
+
+function applyRoute(tabValue: unknown, subValue: unknown) {
+  const resolved = resolveIaRouteTab(tabValue, subValue)
+  if (resolved.tab !== activeTab.value) activeTab.value = resolved.tab
+  const nextSub = resolveIaSub(resolved.tab, resolved.sub ?? subValue)
+  activeSub.value = nextSub
+  const currentTab = typeof route.query.tab === 'string' ? route.query.tab : ''
+  const currentSub = typeof route.query.sub === 'string' ? route.query.sub : ''
+  if (currentTab !== resolved.tab || currentSub !== nextSub) {
+    void router.replace({ query: canonicalQuery(resolved.tab, nextSub) })
+  }
+}
+
 function selectTab(value: string) {
   if (!viewMap[value]) return
   activeTab.value = value
   activeSub.value = resolveIaSub(value)
-  const query: Record<string, any> = { ...route.query, tab: value }
-  delete query.sub
-  router.replace({ query })
+  const query = canonicalQuery(value, activeSub.value)
+  if (route.query.tab !== value || route.query.sub !== activeSub.value) router.replace({ query })
 }
 
 function selectSub(value: string) {
@@ -96,17 +114,17 @@ function selectSub(value: string) {
   const subs = iaSubTabs[tab] || []
   if (!subs.some((sub) => sub.value === value)) return
   activeSub.value = value
-  router.replace({ query: { ...route.query, tab, sub: value } })
+  if (route.query.tab !== tab || route.query.sub !== value) {
+    router.replace({ query: canonicalQuery(tab, value) })
+  }
 }
 
 watch(
   () => [route.query.tab, route.query.sub],
-  ([tab, sub]) => {
-    const resolved = resolveIaRouteTab(tab, sub)
-    if (resolved.tab !== activeTab.value) activeTab.value = resolved.tab
-    activeSub.value = resolveIaSub(resolved.tab, resolved.sub ?? sub)
-  },
+  ([tab, sub]) => applyRoute(tab, sub),
 )
+
+onMounted(() => applyRoute(route.query.tab, route.query.sub))
 
 watch(activeTab, () => {
   nextTick(() => {

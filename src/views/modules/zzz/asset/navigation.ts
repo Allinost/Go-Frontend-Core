@@ -60,7 +60,7 @@ export const assetNavGroups: AssetNavGroup[] = [
     ],
   },
   {
-    label: '主体与资产',
+    label: '账户与资产',
     items: [
       {
         label: '账户主体',

@@ -7,8 +7,8 @@
       </div>
       <div class="asset-actions">
         <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
-        <NkButton v-if="can('asset.fx', 'update')" size="sm" variant="ghost" :loading="fxSyncing" @click="syncFx">同步汇率</NkButton>
-        <NkButton v-if="can('asset.report', 'update')" size="sm" @click="snapshot">生成快照</NkButton>
+        <NkButton v-if="can('asset.fx', 'update') && showFxSync" size="sm" variant="ghost" :loading="fxSyncing" @click="syncFx">同步汇率</NkButton>
+        <NkButton v-if="can('asset.report', 'update') && showSnapshot" size="sm" @click="snapshot">生成快照</NkButton>
       </div>
     </div>
 
@@ -250,7 +250,9 @@ import { assetNavGroups, assetNavItems, assetSubTabs, resolveAssetRouteTab, reso
 
 const navGroups = assetNavGroups
 const validTabs = new Set(assetNavItems.map((item) => item.value))
-const embeddedTabs = ['wealth', 'financehealth', 'goals', 'rebalance', 'retirement', 'entities', 'items', 'ledger', 'budget']
+const embeddedTabs = ['wealth', 'financehealth', 'goals', 'rebalance', 'retirement']
+const showFxSync = computed(() => ['wealth', 'entities', 'items'].includes(activeTab.value))
+const showSnapshot = computed(() => activeTab.value === 'wealth')
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
@@ -258,21 +260,40 @@ const can = (resource: string, action: string) => auth.hasPermission(resource, a
 const initialResolved = resolveAssetRouteTab(route.query.tab, route.query.sub)
 const activeTab = ref(initialResolved.tab)
 const activeSub = ref(resolveAssetSub(initialResolved.tab, initialResolved.sub ?? route.query.sub))
+
+function canonicalQuery(tab: string, sub: string) {
+  const query: Record<string, any> = { ...route.query, tab }
+  if (sub) query.sub = sub
+  else delete query.sub
+  return query
+}
+
+function applyRoute(tabValue: unknown, subValue: unknown) {
+  const resolved = resolveAssetRouteTab(tabValue, subValue)
+  if (resolved.tab !== activeTab.value) activeTab.value = resolved.tab
+  const nextSub = resolveAssetSub(resolved.tab, resolved.sub ?? subValue)
+  activeSub.value = nextSub
+  const currentTab = typeof route.query.tab === 'string' ? route.query.tab : ''
+  const currentSub = typeof route.query.sub === 'string' ? route.query.sub : ''
+  if (currentTab !== resolved.tab || currentSub !== nextSub) {
+    void router.replace({ query: canonicalQuery(resolved.tab, nextSub) })
+  }
+}
+
 watch(
   () => [route.query.tab, route.query.sub],
-  ([tab, sub]) => {
-    const resolved = resolveAssetRouteTab(tab, sub)
-    if (resolved.tab !== activeTab.value) activeTab.value = resolved.tab
-    activeSub.value = resolveAssetSub(resolved.tab, resolved.sub ?? sub)
-  },
+  ([tab, sub]) => applyRoute(tab, sub),
 )
+
+onMounted(() => applyRoute(route.query.tab, route.query.sub))
+
 function selectTab(value: string) {
   if (!validTabs.has(value)) return
   activeTab.value = value
   activeSub.value = resolveAssetSub(value)
-  const query: Record<string, any> = { ...route.query, tab: value }
-  delete query.sub
-  if (route.query.tab !== value || route.query.sub !== undefined) router.replace({ query })
+  if (route.query.tab !== value || route.query.sub !== activeSub.value) {
+    router.replace({ query: canonicalQuery(value, activeSub.value) })
+  }
 }
 function selectSub(value: string) {
   const tab = activeTab.value
@@ -280,7 +301,7 @@ function selectSub(value: string) {
   if (!subs.some((sub) => sub.value === value)) return
   activeSub.value = value
   if (route.query.tab !== tab || route.query.sub !== value) {
-    router.replace({ query: { ...route.query, tab, sub: value } })
+    router.replace({ query: canonicalQuery(tab, value) })
   }
 }
 const loading = ref(false)
@@ -905,7 +926,7 @@ function categoryName(id?: number | null) { return categories.value.find((c) => 
 onMounted(loadAll)
 // 将 Tab 需要的状态与操作集中提供给子组件，壳只保留弹窗与生命周期。
 provide('assetTabState', reactive({
-  overview, accounts, items, categories, subjects, fxStatus, ledger, ledgerTotal, ledgerPage, ledgerMonth,
+  loading, overview, accounts, items, categories, subjects, fxStatus, ledger, ledgerTotal, ledgerPage, ledgerMonth,
   ledgerCategoryID, accountKeyword, itemKeyword, bill, trend, journals, journalTotal, trash,
   liquidityDonut, accountStack, categoryOptions,
   money, dateOnly, dateTime, liquidityColor, liquidityLabel, accountTypeLabel, itemTypeLabel,
@@ -927,6 +948,8 @@ provide('assetTabState', reactive({
 .asset-hub__header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .asset-hub__title { margin: 0; font-size: 20px; font-weight: 600; color: $nk-color-neutral-900; }
 .asset-hub__subtitle { margin-top: 4px; font-size: 13px; color: $nk-color-neutral-500; }
+.asset-hub__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.asset-stat__hint { margin-top: 2px; font-size: 12px; color: $nk-color-neutral-400; line-height: 1.4; }
 .asset-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .asset-title { margin: 0; font-size: $nk-font-size-xl; font-weight: $nk-font-weight-semibold; color: $nk-color-neutral-900; }
 .asset-subtitle { margin-top: 4px; color: $nk-color-neutral-500; font-size: $nk-font-size-sm; }

@@ -1,5 +1,5 @@
 <template>
-  <div class="wealth-page">
+  <div class="wealth-page" :class="{ 'wealth-page--embedded': embedded }">
     <div class="wealth-header">
       <div v-if="!embedded">
         <h2 class="wealth-title">综合财富总览</h2>
@@ -25,7 +25,7 @@
         <div v-for="(w, i) in overview.warnings" :key="i">⚠ {{ w }}</div>
       </div>
 
-      <div class="wealth-stats">
+      <div v-if="!hideStats" class="wealth-stats">
         <NkCard class="wealth-stat">
           <div class="wealth-stat__label">总资产</div>
           <div class="wealth-stat__value">{{ money(overview.totals.total_assets) }}</div>
@@ -247,8 +247,6 @@
 import { computed, onMounted, ref } from 'vue'
 import { NKMessage } from '@nkui/vue'
 import { getWealthOverview } from '@/api/wealth'
-
-withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 import { listAssetSubjects } from '@/api/asset'
 import type { AssetSubject } from '@/types/asset'
 import type {
@@ -257,6 +255,10 @@ import type {
   WealthOverview,
   WealthReconciliationItem,
 } from '@/types/wealth'
+
+const props = withDefaults(defineProps<{ embedded?: boolean; hideStats?: boolean }>(), { embedded: false, hideStats: false })
+const emit = defineEmits<{ loaded: [overview: WealthOverview | null] }>()
+void props
 
 const loading = ref(false)
 const overview = ref<WealthOverview | null>(null)
@@ -355,8 +357,10 @@ async function load() {
   try {
     const res = await getWealthOverview({ subject_id: subjectId.value > 0 ? subjectId.value : undefined })
     overview.value = res.data
+    emit('loaded', overview.value)
   } catch (e: any) {
     overview.value = null
+    emit('loaded', null)
     NKMessage.error(e?.message || '加载财富总览失败')
   } finally {
     loading.value = false
@@ -444,6 +448,9 @@ onMounted(() => {
 <style lang="scss" scoped>
 .wealth-page {
   padding: $nk-spacing-lg;
+}
+.wealth-page--embedded {
+  padding: 0;
 }
 .wealth-header {
   display: flex;

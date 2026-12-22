@@ -1,25 +1,7 @@
 <template>
   <div class="asset-overview">
-    <div class="asset-stats">
-      <NkCard class="asset-stat">
-        <div class="asset-stat__label">总资产</div>
-        <div class="asset-stat__value">{{ money(overview?.total_assets) }}</div>
-      </NkCard>
-      <NkCard class="asset-stat">
-        <div class="asset-stat__label">总负债</div>
-        <div class="asset-stat__value asset-stat__value--danger">{{ money(overview?.total_liabilities) }}</div>
-      </NkCard>
-      <NkCard class="asset-stat">
-        <div class="asset-stat__label">净资产</div>
-        <div class="asset-stat__value asset-stat__value--primary">{{ money(overview?.net_worth) }}</div>
-      </NkCard>
-      <NkCard class="asset-stat">
-        <div class="asset-stat__label">账户 / 条目</div>
-        <div class="asset-stat__value">{{ (accounts || []).length }} / {{ (items || []).length }}</div>
-      </NkCard>
-    </div>
-
-    <div class="asset-grid asset-grid--overview">
+    <NkLoading v-if="loading && !overview" />
+    <div v-else class="asset-grid asset-grid--overview">
       <NkCard class="asset-card">
       <div class="asset-card__title">流动性</div>
       <div class="asset-donut-wrap">
@@ -99,9 +81,8 @@
 import { computed, inject } from 'vue'
 
 const s: any = inject('assetTabState')
+const loading = computed(() => !!s.loading)
 const overview = computed(() => s.overview)
-const accounts = computed(() => s.accounts)
-const items = computed(() => s.items)
 const trend = computed(() => s.trend)
 const staleFx = computed(() => (s.fxStatus || []).filter((x: any) => x.stale))
 const staleFxText = computed(() => staleFx.value.map((x: any) => `${x.currency} ${x.age_hours}h`).join('、'))
