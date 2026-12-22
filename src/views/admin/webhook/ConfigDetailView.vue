@@ -172,7 +172,12 @@ async function handleTest() {
   testing.value = true
   try {
     const res = await testSendConfig(configId.value)
-    NKMessage.success(res.data?.message || '测试消息已发送')
+    const result = res.data
+    if (result?.status === 'success') {
+      NKMessage.success('测试消息已发送')
+    } else {
+      NKMessage.warning(result?.error || '测试消息发送失败')
+    }
   } catch (err: any) {
     NKMessage.error(err.message || '测试发送失败')
   } finally {

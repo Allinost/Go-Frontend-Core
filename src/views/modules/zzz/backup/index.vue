@@ -191,6 +191,12 @@
                 <NkTag :type="dryRunReport.checksum_verified ? 'success' : 'danger'">{{ dryRunReport.checksum_verified ? '通过' : '失败' }}</NkTag>
               </div>
               <div>
+                <span>manifest 签名校验</span>
+                <NkTag :type="dryRunReport.signature_verified ? 'success' : 'info'">
+                  {{ dryRunReport.signature_verified ? '已验签' : '未验签（旧备份或未配置签名密钥）' }}
+                </NkTag>
+              </div>
+              <div>
                 <span>迁移版本兼容</span>
                 <NkTag :type="dryRunReport.migration_compatible ? 'success' : 'danger'">{{ dryRunReport.migration_compatible ? '兼容' : '不兼容' }}</NkTag>
                 <em>备份 {{ dryRunReport.backup_migration_version }} / 目标 {{ dryRunReport.target_migration_version }}</em>

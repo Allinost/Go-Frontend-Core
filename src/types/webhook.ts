@@ -4,40 +4,45 @@ export interface WebhookConfig {
   type: 'feishu' | 'dingtalk' | 'wecom' | 'github' | 'generic'
   url: string
   status: 'active' | 'paused' | 'disabled'
-  tags: string[]
+  tags?: string[]
+  description?: string
   source: string
+  app?: string
   signing_key?: string
-  auth_type?: 'basic' | 'bearer' | 'header'
+  access_token?: string
+  auth_type?: 'basic' | 'bearer' | 'header' | ''
   auth_value?: string
-  custom_headers: Record<string, string>
-  whitelist_keywords: string[]
-  whitelist_mode: 'any' | 'all'
+  custom_headers?: Record<string, string>
+  whitelist_keywords?: string[]
+  whitelist_mode?: 'any' | 'all'
   max_per_minute: number
   max_per_hour: number
   dedup_window: number
+  max_retries?: number
+  retry_interval?: number
   timeout_ms: number
   last_sent_at?: string
-  last_error: string
+  last_success_at?: string
+  last_error?: string
   total_sent: number
   total_failed: number
   created_at: string
+  updated_at?: string
 }
 
 export interface WebhookDeliveryLog {
-  id: string
+  id: number
   webhook_id: string
-  webhook_name: string
-  webhook_type: string
-  url: string
-  status: 'success' | 'failed' | 'rate_limited' | 'deduped'
   source: string
-  title: string
-  content: string
-  msg_type: string
-  status_code: number
-  response_body: string
+  title?: string
+  content_hash: string
+  status: 'pending' | 'success' | 'failed' | 'rate_limited' | 'deduped'
+  request_body?: string
+  response_code: number
+  response_body?: string
+  error_msg?: string
+  retry_count: number
   duration_ms: number
-  error: string
   created_at: string
 }
 
@@ -48,14 +53,14 @@ export interface SendReq {
   title: string
   content: string
   msg_type: 'text' | 'markdown' | 'card' | 'interactive'
-  data?: Record<string, any>
+  data?: Record<string, unknown>
 }
 
 export interface WebhookResult {
   webhook_id: string
   webhook_name: string
   status: 'success' | 'failed' | 'rate_limited' | 'deduped'
-  error: string
+  error?: string
   duration_ms: number
 }
 
@@ -74,6 +79,14 @@ export interface StatsResp {
   rate_limited_today: number
   by_type: Record<string, number>
   by_source: Record<string, number>
+}
+
+export interface ConfigStatsResp {
+  total_sent: number
+  total_failed: number
+  last_sent_at?: string
+  last_success_at?: string
+  last_error?: string
 }
 
 export interface PaginatedResp<T> {

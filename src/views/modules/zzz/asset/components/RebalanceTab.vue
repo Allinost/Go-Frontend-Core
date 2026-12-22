@@ -206,6 +206,9 @@
             <div v-if="worksheet.warnings?.length" class="rb-warnings">
               <div v-for="(w, i) in worksheet.warnings" :key="i">⚠ {{ w }}</div>
             </div>
+            <div class="rb-muted rb-hint" style="margin-top: 0; margin-bottom: 10px">
+              估值日非今日时仅作为估值日标签，历史日期不会回溯重算，当前值仍按最新价格/余额计算；存在缺失汇率等警告时数据质量会标记为 partial（部分可用）。
+            </div>
 
             <div class="rb-stats">
               <div class="rb-stat">
@@ -369,6 +372,9 @@
           <span>创建时间：{{ formatTime(draftDetail.created_at) }}</span>
         </div>
         <template v-if="draftPayload?.rows">
+          <div v-if="draftPayload.warnings?.length" class="rb-warnings">
+            <div v-for="(w, i) in draftPayload.warnings" :key="i">⚠ {{ w }}</div>
+          </div>
           <div class="rb-stats">
             <div class="rb-stat">
               <span>总资产（CNY）</span>

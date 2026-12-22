@@ -124,7 +124,7 @@ function formatDate(s?: string) {
 }
 async function loadAccounts() {
   try {
-    const res = await listAccounts({ page: 1, page_size: 200 })
+    const res = await listAccounts({ page: 1, page_size: 100 })
     const map: Record<string, string> = {}
     for (const a of res.data?.items || []) map[a.id] = a.name
     accountNames.value = map

@@ -11,8 +11,8 @@
       <NkSelect v-model="filters.type" placeholder="类型" :options="typeOptions" clearable size="sm" style="width: min(140px, 100%)" />
       <NkSelect v-model="filters.status" placeholder="状态" :options="statusOptions" clearable size="sm" style="width: min(140px, 100%)" />
       <NkInput v-model="filters.source" placeholder="来源" size="sm" style="width: min(160px, 100%)" />
-      <NkInput v-model="filters.keyword" placeholder="名称/URL" size="sm" style="width: min(200px, 100%)" />
-      <NkButton size="sm" @click="loadConfigs">搜索</NkButton>
+      <NkInput v-model="filters.keyword" placeholder="名称/URL" size="sm" style="width: min(200px, 100%)" @keyup.enter="handleSearch" />
+      <NkButton size="sm" @click="handleSearch">搜索</NkButton>
       <NkButton size="sm" variant="ghost" @click="resetFilters">重置</NkButton>
     </div>
 
@@ -151,6 +151,11 @@ async function loadConfigs() {
   }
 }
 
+function handleSearch() {
+  page.value = 1
+  loadConfigs()
+}
+
 function resetFilters() {
   filters.type = ''
   filters.status = ''
@@ -198,7 +203,12 @@ async function handleQuickSend(item: WebhookConfig) {
   sendingId.value = item._id
   try {
     const res = await testSendConfig(item._id)
-    NKMessage.success(res.data?.message || '测试消息已发送')
+    const result = res.data
+    if (result?.status === 'success') {
+      NKMessage.success('测试消息已发送')
+    } else {
+      NKMessage.warning(result?.error || '测试消息发送失败')
+    }
   } catch (err: any) {
     NKMessage.error(err.message || '发送失败')
   } finally {

@@ -10,8 +10,8 @@
     <div class="sc-products__filters">
       <NkSelect v-model="filters.platform" placeholder="平台" :options="platformOptions" clearable size="sm" style="width: min(120px, 100%)" />
       <NkSelect v-model="filters.enabled" placeholder="状态" :options="enabledOptions" clearable size="sm" style="width: min(120px, 100%)" />
-      <NkInput v-model="filters.keyword" placeholder="名称/URL" size="sm" style="width: min(200px, 100%)" @keyup.enter="loadProducts" />
-      <NkButton size="sm" @click="loadProducts">搜索</NkButton>
+      <NkInput v-model="filters.keyword" placeholder="名称/URL" size="sm" style="width: min(200px, 100%)" @keyup.enter="handleSearch" />
+      <NkButton size="sm" @click="handleSearch">搜索</NkButton>
       <NkButton size="sm" variant="ghost" @click="resetFilters">重置</NkButton>
     </div>
 
@@ -56,7 +56,7 @@
             </td>
           </tr>
           <tr v-if="!items.length && !loading">
-            <td colspan="10" class="sc-table__empty"><NkEmpty description="暂无商品" /></td>
+            <td colspan="11" class="sc-table__empty"><NkEmpty description="暂无商品" /></td>
           </tr>
         </tbody>
       </table>
@@ -103,6 +103,7 @@ const platformOptions = [
   { label: '拼多多', value: 'pdd' },
   { label: '美团团购', value: 'meituan' },
   { label: '美团酒店', value: 'meituan_hotel' },
+  { label: '美团团购（独立平台）', value: 'meituan_groupbuy' },
 ]
 
 const enabledOptions = [
@@ -125,6 +126,11 @@ async function loadProducts() {
   } finally {
     loading.value = false
   }
+}
+
+function handleSearch() {
+  page.value = 1
+  loadProducts()
 }
 
 function resetFilters() {

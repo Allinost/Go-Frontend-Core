@@ -140,11 +140,37 @@ function applyWhitelist() {
 }
 
 async function handleSave() {
+  if (saving.value) return
+  applyTags()
+  applyWhitelist()
+  const name = form.name.trim()
+  const url = form.url.trim()
+  if (!name || !form.type || !url) {
+    NKMessage.warning('请填写配置名称、类型和 Webhook URL')
+    return
+  }
+  let customHeaders: Record<string, string> = {}
+  if (customHeadersStr.value.trim()) {
+    try {
+      const parsed = JSON.parse(customHeadersStr.value)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('invalid')
+      }
+      customHeaders = Object.fromEntries(
+        Object.entries(parsed).map(([key, value]) => [key, String(value)]),
+      )
+    } catch {
+      NKMessage.error('自定义 Headers JSON 格式无效，请检查后重试')
+      return
+    }
+  }
   saving.value = true
   try {
-    const payload: any = { ...form }
-    if (customHeadersStr.value) {
-      try { payload.custom_headers = JSON.parse(customHeadersStr.value) } catch { NKMessage.warning('自定义 Headers JSON 格式无效') }
+    const payload: Record<string, any> = {
+      ...form,
+      name,
+      url,
+      custom_headers: customHeaders,
     }
     if (!payload.signing_key) delete payload.signing_key
     if (!payload.auth_type) { delete payload.auth_type; delete payload.auth_value }
@@ -179,7 +205,8 @@ const rules: FormRules = {
 }
 
 async function onSaveClick() {
-  if (await formRef.value?.validate()) handleSave()
+  if (saving.value) return
+  if (await formRef.value?.validate()) await handleSave()
 }
 </script>
 

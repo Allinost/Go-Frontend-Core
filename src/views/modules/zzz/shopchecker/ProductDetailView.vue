@@ -74,7 +74,16 @@
     </NkCard>
 
     <div class="sc-detail__section">
-      <h3 class="sc-detail__section-title">价格记录</h3>
+      <div class="sc-detail__section-head">
+        <h3 class="sc-detail__section-title">价格记录</h3>
+        <div class="sc-detail__filters">
+          <NkInput v-model="priceStart" type="datetime-local" size="sm" style="width: 190px" />
+          <span class="sc-detail__filter-sep">至</span>
+          <NkInput v-model="priceEnd" type="datetime-local" size="sm" style="width: 190px" />
+          <NkButton size="sm" @click="applyPriceRange">筛选</NkButton>
+          <NkButton size="sm" variant="ghost" :disabled="!priceStart && !priceEnd" @click="resetPriceRange">重置</NkButton>
+        </div>
+      </div>
       <NkLoading v-if="priceLoading" />
       <table v-else class="sc-table">
         <thead>
@@ -101,7 +110,7 @@
             <td>{{ formatTime(r.created_at) }}</td>
           </tr>
           <tr v-if="!priceRecords.length && !priceLoading">
-            <td colspan="7" class="sc-table__empty"><NkEmpty description="暂无价格记录" /></td>
+            <td colspan="7" class="sc-table__empty"><NkEmpty :description="hasPriceRange ? '该时间范围内暂无价格记录' : '暂无价格记录'" /></td>
           </tr>
         </tbody>
       </table>
@@ -136,7 +145,7 @@
             <td>{{ formatTime(n.created_at) }}</td>
           </tr>
           <tr v-if="!notifLogs.length && !notifLoading">
-            <td colspan="5" class="sc-table__empty"><NkEmpty description="暂无通知记录" /></td>
+            <td colspan="6" class="sc-table__empty"><NkEmpty description="暂无通知记录" /></td>
           </tr>
         </tbody>
       </table>
@@ -165,6 +174,10 @@ const priceRecords = ref<PriceRecord[]>([])
 const priceLoading = ref(false)
 const pricePage = ref(1)
 const priceTotal = ref(0)
+const priceStart = ref('')
+const priceEnd = ref('')
+const appliedPriceRange = ref<{ start?: string; end?: string }>({})
+const hasPriceRange = computed(() => !!(appliedPriceRange.value.start || appliedPriceRange.value.end))
 
 const notifLogs = ref<NotificationLog[]>([])
 const notifLoading = ref(false)
@@ -201,14 +214,45 @@ async function handleCheck() {
 async function loadPriceRecords() {
   priceLoading.value = true
   try {
-    const res = await listPriceRecords(productId.value, { page: pricePage.value, page_size: 10 })
-    priceRecords.value = res.data.items
+    const res = await listPriceRecords(productId.value, {
+      page: pricePage.value,
+      page_size: 10,
+      ...appliedPriceRange.value,
+    })
+    priceRecords.value = res.data.items || []
     priceTotal.value = res.data.total
   } catch (err: any) {
     NKMessage.error(err.message || '加载价格记录失败')
   } finally {
     priceLoading.value = false
   }
+}
+
+function applyPriceRange() {
+  const start = priceStart.value ? new Date(priceStart.value) : null
+  const end = priceEnd.value ? new Date(priceEnd.value) : null
+  if ((start && Number.isNaN(start.getTime())) || (end && Number.isNaN(end.getTime()))) {
+    NKMessage.warning('时间格式无效')
+    return
+  }
+  if (start && end && start.getTime() > end.getTime()) {
+    NKMessage.warning('开始时间不能晚于结束时间')
+    return
+  }
+  const range: { start?: string; end?: string } = {}
+  if (start) range.start = start.toISOString()
+  if (end) range.end = end.toISOString()
+  appliedPriceRange.value = range
+  pricePage.value = 1
+  loadPriceRecords()
+}
+
+function resetPriceRange() {
+  priceStart.value = ''
+  priceEnd.value = ''
+  appliedPriceRange.value = {}
+  pricePage.value = 1
+  loadPriceRecords()
 }
 
 async function loadNotifLogs() {
@@ -265,6 +309,7 @@ function resultLabel(summary?: string): string {
 function formatTime(t?: string): string {
   if (!t) return '-'
   const d = new Date(t)
+  if (Number.isNaN(d.getTime())) return t
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
@@ -319,6 +364,27 @@ onMounted(() => {
   }
   &__section {
     margin-bottom: $nk-spacing-xl;
+  }
+  &__section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: $nk-spacing-md;
+    flex-wrap: wrap;
+    margin-bottom: $nk-spacing-md;
+    .sc-detail__section-title {
+      margin-bottom: 0;
+    }
+  }
+  &__filters {
+    display: flex;
+    align-items: center;
+    gap: $nk-spacing-xs;
+    flex-wrap: wrap;
+  }
+  &__filter-sep {
+    font-size: $nk-font-size-xs;
+    color: $nk-color-neutral-500;
   }
   &__section-title {
     font-size: $nk-font-size-lg;

@@ -28,13 +28,15 @@ export function deleteProduct(id: string): Promise<ApiResponse<void>> {
   return deleteResponse(`/shopchecker/products/${id}`)
 }
 
-export function manualCheck(id: string): Promise<ApiResponse<any>> {
+export function manualCheck(id: string): Promise<ApiResponse<PriceRecord>> {
   return postResponse(`/shopchecker/products/${id}/check`)
 }
 
 export function listPriceRecords(id: string, params?: {
   page?: number
   page_size?: number
+  start?: string
+  end?: string
 }): Promise<ApiResponse<PaginatedResp<PriceRecord>>> {
   return getResponse(`/shopchecker/products/${id}/price-records`, params)
 }

@@ -100,6 +100,7 @@ const platformOptions = [
   { label: '拼多多', value: 'pdd' },
   { label: '美团团购', value: 'meituan' },
   { label: '美团酒店', value: 'meituan_hotel' },
+  { label: '美团团购（独立平台）', value: 'meituan_groupbuy' },
 ]
 
 const intervalOptions = [
@@ -110,8 +111,8 @@ const intervalOptions = [
   { label: '4 小时', value: '4h' },
   { label: '6 小时', value: '6h' },
   { label: '12 小时', value: '12h' },
-  { label: '1 天', value: '1d' },
-  { label: '7 天', value: '7d' },
+  { label: '1 天', value: '24h' },
+  { label: '7 天', value: '168h' },
 ]
 
 const webhookOptions = ref<{ label: string; value: string }[]>([])
@@ -139,7 +140,7 @@ async function loadProduct() {
 
 async function loadWebhooks() {
   try {
-    const res = await listConfigs({ page_size: 200 })
+    const res = await listConfigs({ page_size: 100 })
     webhookOptions.value = res.data.items.map((w: WebhookConfig) => ({ label: w.name, value: w._id }))
   } catch {
     // webhook 加载失败不阻塞
@@ -147,6 +148,7 @@ async function loadWebhooks() {
 }
 
 async function handleSave() {
+  if (saving.value) return
   saving.value = true
   try {
     const payload: any = {

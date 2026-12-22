@@ -281,7 +281,7 @@ watch(() => form.value.account_id, () => {
 
 async function loadAccounts() {
   try {
-    const res = await listAccounts({ status: 'active', page: 1, page_size: 200 })
+    const res = await listAccounts({ status: 'active', page: 1, page_size: 100 })
     accountList.value = res.data?.items || []
     accountOptions.value = accountList.value.map((a) => ({
       label: `${a.name}${a.commission_rate ? ` · 佣金 ${commissionLabel(a.commission_rate)}` : ''}${a.etf_commission_rate ? ` · ETF ${commissionLabel(a.etf_commission_rate)}` : ''}${a.extra_fee_rate ? ` · 额外 ${commissionLabel(a.extra_fee_rate)}` : ''}`,

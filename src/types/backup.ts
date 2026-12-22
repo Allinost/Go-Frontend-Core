@@ -47,6 +47,7 @@ export interface RestoreDryRunReport {
   target_migration_version: number
   migration_compatible: boolean
   checksum_verified: boolean
+  signature_verified: boolean
   archive_size: number
   archive_sha256: string
   total_tables: number

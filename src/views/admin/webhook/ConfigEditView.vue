@@ -88,7 +88,7 @@
 
         <div class="wh-edit__actions">
           <NkButton variant="ghost" @click="$router.push(`/webhook/${configId}`)">取消</NkButton>
-          <NkButton :loading="saving" :disabled="!form.name || !form.url" @click="handleSave">保存</NkButton>
+          <NkButton :loading="saving" :disabled="saving || !form.name.trim() || !form.url.trim()" @click="handleSave">保存</NkButton>
         </div>
       </div>
     </NkCard>
@@ -149,25 +149,28 @@ async function loadConfig() {
   try {
     const res = await getConfig(configId.value)
     const c = res.data
+    const tags = c.tags || []
+    const whitelistKeywords = c.whitelist_keywords || []
+    const customHeaders = c.custom_headers || {}
     form.name = c.name
     form.type = c.type
     form.url = c.url
-    form.source = c.source
-    form.tags = [...c.tags]
+    form.source = c.source || ''
+    form.tags = [...tags]
     form.signing_key = ''
     form.auth_type = c.auth_type || ''
     form.auth_value = ''
-    form.custom_headers = { ...c.custom_headers }
-    form.whitelist_keywords = [...c.whitelist_keywords]
-    form.whitelist_mode = c.whitelist_mode
-    form.max_per_minute = c.max_per_minute
-    form.max_per_hour = c.max_per_hour
-    form.dedup_window = c.dedup_window
-    form.timeout_ms = c.timeout_ms
+    form.custom_headers = { ...customHeaders }
+    form.whitelist_keywords = [...whitelistKeywords]
+    form.whitelist_mode = c.whitelist_mode || 'any'
+    form.max_per_minute = c.max_per_minute ?? 60
+    form.max_per_hour = c.max_per_hour ?? 1000
+    form.dedup_window = c.dedup_window ?? 0
+    form.timeout_ms = c.timeout_ms ?? 10000
 
-    tagsInput.value = c.tags.join(', ')
-    whitelistInput.value = c.whitelist_keywords.join(', ')
-    customHeadersStr.value = Object.keys(c.custom_headers).length ? JSON.stringify(c.custom_headers) : ''
+    tagsInput.value = tags.join(', ')
+    whitelistInput.value = whitelistKeywords.join(', ')
+    customHeadersStr.value = Object.keys(customHeaders).length ? JSON.stringify(customHeaders) : ''
   } catch (err: any) {
     NKMessage.error(err.message || '加载配置失败')
   } finally {
@@ -184,29 +187,47 @@ function applyWhitelist() {
 }
 
 async function handleSave() {
+  if (saving.value) return
+  applyTags()
+  applyWhitelist()
+  let customHeaders: Record<string, string> = {}
+  if (customHeadersStr.value.trim()) {
+    try {
+      const parsed = JSON.parse(customHeadersStr.value)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('invalid')
+      }
+      customHeaders = Object.fromEntries(
+        Object.entries(parsed).map(([key, value]) => [key, String(value)]),
+      )
+    } catch {
+      NKMessage.error('自定义 Headers JSON 格式无效，请检查后重试')
+      return
+    }
+  }
   saving.value = true
   try {
-    const payload: any = {
-      name: form.name,
-      url: form.url,
+    const payload: Record<string, any> = {
+      name: form.name.trim(),
+      url: form.url.trim(),
       source: form.source,
       tags: form.tags,
+      custom_headers: customHeaders,
       whitelist_keywords: form.whitelist_keywords,
       whitelist_mode: form.whitelist_mode,
       max_per_minute: form.max_per_minute,
       max_per_hour: form.max_per_hour,
       dedup_window: form.dedup_window,
       timeout_ms: form.timeout_ms,
-    }
-
-    if (customHeadersStr.value) {
-      try { payload.custom_headers = JSON.parse(customHeadersStr.value) } catch { NKMessage.warning('自定义 Headers JSON 格式无效') }
+      auth_type: form.auth_type || '',
     }
 
     if (form.signing_key) payload.signing_key = form.signing_key
-    if (form.auth_type) {
-      payload.auth_type = form.auth_type
-      if (form.auth_value) payload.auth_value = form.auth_value
+    if (form.auth_value) {
+      payload.auth_value = form.auth_value
+    } else if (!form.auth_type) {
+      // 清空认证方式时同时清空历史认证值，避免残留旧凭据。
+      payload.auth_value = ''
     }
 
     await updateConfig(configId.value, payload)

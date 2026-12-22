@@ -8,9 +8,13 @@
 
     <!-- Tab: 账号管理 -->
     <div v-show="activeTab === 'accounts'" class="l3-page__tab-content">
+      <div class="l3-page__notice">
+        <strong>账号管理说明：</strong>
+        京东 / 京东移动版 / 七鲜（qixian）等电商账号统一在此维护：先点击「新增账号」保存账号信息，再点击「远程登录」打开浏览器完成登录，后端会自动抓取并保存 Cookie；配置中心不再提供京东账号密码配置项。
+      </div>
       <div class="l3-page__toolbar">
-        <NkSelect v-model="filterPlatform" placeholder="全部平台" :options="platformOptions" clearable style="width: min(180px, 100%)" @change="loadAccounts" />
-        <NkButton size="sm" variant="ghost" @click="loadAccounts">刷新</NkButton>
+        <NkSelect v-model="filterPlatform" placeholder="全部平台" :options="platformOptions" clearable style="width: min(180px, 100%)" @change="handleFilterPlatform" />
+        <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAccounts">刷新</NkButton>
         <div class="l3-page__spacer" />
         <NkButton size="sm" @click="showCreateDialog">新增账号</NkButton>
       </div>
@@ -33,12 +37,13 @@
         <tbody>
           <tr v-for="acc in accounts" :key="acc.id">
             <td><span class="l3-table__label">{{ acc.label }}</span></td>
-            <td><NkTag size="xs">{{ acc.platform_name || acc.platform_id }}</NkTag></td>
-            <td>{{ acc.username }}</td>
+            <td><NkTag size="xs">{{ platformName(acc) }}</NkTag></td>
+            <td>{{ acc.username || '-' }}</td>
             <td>
               <NkTag v-if="statusMap[acc.id] === 'valid'" type="success" size="xs">有效</NkTag>
               <NkTag v-else-if="statusMap[acc.id] === 'expired'" type="warning" size="xs">已过期</NkTag>
-              <NkTag v-else-if="statusMap[acc.id] === 'error'" type="danger" size="xs">异常</NkTag>
+              <NkTag v-else-if="statusMap[acc.id] === 'disabled'" type="info" size="xs">已停用</NkTag>
+              <NkTag v-else-if="statusMap[acc.id] === 'error'" type="danger" size="xs" :title="acc.last_error || ''">异常</NkTag>
               <NkTag v-else-if="statusMap[acc.id] === 'unverified'" type="info" size="xs">待验证</NkTag>
               <NkTag v-else size="xs" variant="outline">未登录</NkTag>
             </td>
@@ -95,6 +100,7 @@
             <td>
               <NkTag v-if="task.status === 'active'" type="success" size="xs">运行中</NkTag>
               <NkTag v-else-if="task.status === 'paused'" type="warning" size="xs">已暂停</NkTag>
+              <NkTag v-else-if="task.status === 'finished'" type="info" size="xs">已完成</NkTag>
               <NkTag v-else size="xs" variant="outline">已停用</NkTag>
             </td>
             <td class="l3-table__time">{{ formatDate(task.last_run_at) }}</td>
@@ -124,12 +130,12 @@
           <NkInput v-model="form.label" placeholder="如：我的京东主号" />
         </div>
         <div class="l3-form__field">
-          <label class="l3-form__label">用户名 *</label>
+          <label class="l3-form__label">用户名 <span class="l3-form__hint">（远程登录场景可留空）</span></label>
           <NkInput v-model="form.username" placeholder="手机号 / 邮箱" />
         </div>
         <div class="l3-form__field">
-          <label class="l3-form__label">密码 <span v-if="editingAccount" class="l3-form__hint">（留空不修改）</span></label>
-          <NkInput v-model="form.password" type="password" :placeholder="editingAccount ? '留空不修改' : '请输入密码'" />
+          <label class="l3-form__label">密码 <span v-if="editingAccount" class="l3-form__hint">（留空不修改）</span><span v-else class="l3-form__hint">（仅自动登录需要）</span></label>
+          <NkInput v-model="form.password" type="password" :placeholder="editingAccount ? '留空不修改' : '远程登录可留空'" />
         </div>
         <div class="l3-form__field">
           <label class="l3-form__label">Webhook</label>
@@ -138,7 +144,7 @@
       </div>
       <template #footer>
         <NkButton variant="ghost" @click="showFormDialog = false">取消</NkButton>
-        <NkButton :loading="saving" :disabled="!form.platform_id || !form.label" @click="handleSave">保存</NkButton>
+        <NkButton :loading="saving" :disabled="!form.platform_id || !form.label.trim()" @click="handleSave">保存</NkButton>
       </template>
     </NkDialog>
 
@@ -164,6 +170,22 @@
         <div class="l3-status__row">
           <span class="l3-status__label">自动登录</span>
           <span>{{ currentStatus.can_auto_login ? '支持' : '不支持' }}</span>
+        </div>
+        <div class="l3-status__row">
+          <span class="l3-status__label">账号状态</span>
+          <span>{{ accountStatusLabel(currentStatus.account) }}</span>
+        </div>
+        <div v-if="currentStatus.account.verified_status" class="l3-status__row">
+          <span class="l3-status__label">验证状态</span>
+          <span>{{ verifiedStatusLabel(currentStatus.account.verified_status) }}</span>
+        </div>
+        <div v-if="currentStatus.account.last_login_at" class="l3-status__row">
+          <span class="l3-status__label">最近登录</span>
+          <span>{{ formatDate(currentStatus.account.last_login_at) }}</span>
+        </div>
+        <div v-if="currentStatus.account.last_error" class="l3-status__row">
+          <span class="l3-status__label">最后错误</span>
+          <span class="l3-status__error">{{ currentStatus.account.last_error }}</span>
         </div>
       </div>
       <template #footer>
@@ -196,9 +218,10 @@
             <td>
               <NkTag v-if="log.status === 'success'" type="success" size="xs">成功</NkTag>
               <NkTag v-else-if="log.status === 'failed'" type="danger" size="xs">失败</NkTag>
+              <NkTag v-else-if="log.status === 'timeout'" type="warning" size="xs">超时</NkTag>
               <NkTag v-else size="xs" variant="outline">运行中</NkTag>
             </td>
-            <td>{{ log.message || log.error || '-' }}</td>
+            <td>{{ log.message || log.error || formatLogResult(log.result) || '-' }}</td>
             <td class="l3-table__time">{{ formatDate(log.started_at) }}</td>
             <td>{{ logDuration(log) }}</td>
           </tr>
@@ -268,6 +291,20 @@ const autoPlatforms = computed(() => new Set(platforms.value.filter(p => p.has_a
 const platformOptions = computed(() => platforms.value.map(p => ({ label: p.name, value: p.id })))
 const webhookOptions = ref<{ label: string; value: string }[]>([])
 
+function platformName(acc: Login3rdAccount): string {
+  return acc.platform_name || platforms.value.find(p => p.id === acc.platform_id)?.name || acc.platform_id
+}
+
+function accountStatusLabel(account: Login3rdAccount): string {
+  const labels: Record<string, string> = { active: '启用', expired: '已过期', disabled: '已停用' }
+  return account.status ? labels[account.status] || account.status : '-'
+}
+
+function verifiedStatusLabel(status: string): string {
+  const labels: Record<string, string> = { valid: '有效', expired: '已过期', unknown: '未验证' }
+  return labels[status] || status
+}
+
 // ---- Form Dialog ----
 const showFormDialog = ref(false)
 const editingAccount = ref<Login3rdAccount | null>(null)
@@ -290,15 +327,15 @@ const deletingAccount = ref<Login3rdAccount | null>(null)
 const deleting = ref(false)
 
 // ---- Auto Login ----
-const autoLoginingId = ref('')
-const verifyingId = ref('')
+const autoLoginingId = ref<number | string | null>(null)
+const verifyingId = ref<number | string | null>(null)
 
 // ---- Scheduler Tasks ----
 const tasksLoading = ref(false)
 const tasks = ref<SchedulerTask[]>([])
-const runningTaskId = ref('')
-const pausingTaskId = ref('')
-const resumingTaskId = ref('')
+const runningTaskId = ref<number | string | null>(null)
+const pausingTaskId = ref<number | string | null>(null)
+const resumingTaskId = ref<number | string | null>(null)
 
 // ---- Task Log Dialog ----
 const showTaskLogDialog = ref(false)
@@ -317,12 +354,35 @@ async function loadPlatforms() {
 
 async function loadWebhooks() {
   try {
-    const res = await listWebhooks({ page_size: 200 })
+    const res = await listWebhooks({ page_size: 100 })
     const items = res.data.items || []
     webhookOptions.value = items.map((w: WebhookConfig) => ({ label: w.name, value: w._id }))
   } catch {
     // silent
   }
+}
+
+function handleFilterPlatform() {
+  currentPage.value = 1
+  loadAccounts()
+}
+
+function resolveAccountStatus(acc: Login3rdAccount, status: AccountStatus): string {
+  const expires = status.session_expires_in || ''
+  const account = status.account || acc
+  if (account.status === 'disabled' || acc.status === 'disabled') return 'disabled'
+  if (status.session_valid) return 'valid'
+  if (
+    account.verified_status === 'expired' ||
+    account.status === 'expired' ||
+    acc.verified_status === 'expired' ||
+    acc.status === 'expired' ||
+    expires.startsWith('-')
+  ) {
+    return 'expired'
+  }
+  if (account.last_error || acc.last_error) return 'error'
+  return 'unverified'
 }
 
 async function loadAccounts() {
@@ -333,16 +393,17 @@ async function loadAccounts() {
     const res = await listAccounts(params)
     accounts.value = res.data.items
     total.value = res.data.total
+    statusMap.value = {}
+    expiresMap.value = {}
 
     for (const acc of accounts.value) {
+      statusMap.value[acc.id] = acc.status === 'disabled' ? 'disabled' : 'unverified'
       getAccountStatus(acc.id).then(s => {
         const expires = s.data.session_expires_in || ''
-        statusMap.value[acc.id] = s.data.session_valid
-          ? 'valid'
-          : expires.startsWith('-') ? 'expired' : 'unverified'
+        statusMap.value[acc.id] = resolveAccountStatus(acc, s.data)
         expiresMap.value[acc.id] = expires
       }).catch(() => {
-        statusMap.value[acc.id] = 'error'
+        statusMap.value[acc.id] = acc.status === 'disabled' ? 'disabled' : 'error'
       })
     }
   } catch (err: any) {
@@ -402,12 +463,18 @@ function onPlatformChange(pid: string) {
 }
 
 async function handleSave() {
+  if (saving.value) return
+  const label = form.label.trim()
+  if (!form.platform_id || !label) {
+    NKMessage.warning('请填写平台和标签')
+    return
+  }
   saving.value = true
   try {
     if (editingAccount.value) {
       const payload: Record<string, any> = {
-        label: form.label,
-        username: form.username,
+        label,
+        username: form.username.trim(),
         webhook_ids: form.webhook_ids,
       }
       if (form.password) payload.password = form.password
@@ -416,8 +483,8 @@ async function handleSave() {
     } else {
       await createAccount({
         platform_id: form.platform_id,
-        label: form.label,
-        username: form.username,
+        label,
+        username: form.username.trim(),
         password: form.password,
         webhook_ids: form.webhook_ids,
       })
@@ -562,8 +629,19 @@ async function showTaskLogs(task: SchedulerTask) {
 function formatDate(dateStr?: string): string {
   if (!dateStr) return '-'
   const d = new Date(dateStr)
+  if (Number.isNaN(d.getTime())) return dateStr
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function formatLogResult(value: unknown): string {
+  if (value == null || value === '') return ''
+  if (typeof value === 'string') return value
+  try {
+    return JSON.stringify(value)
+  } catch {
+    return String(value)
+  }
 }
 
 function formatExpires(value?: string): string {
@@ -615,6 +693,16 @@ onMounted(() => {
 
   &__tab-content {
     margin-top: $nk-spacing-lg;
+  }
+
+  &__notice {
+    margin-bottom: $nk-spacing-md;
+    padding: $nk-spacing-sm $nk-spacing-md;
+    border-radius: $nk-radius-md;
+    background: color-mix(in srgb, $nk-color-primary-500 8%, transparent);
+    color: $nk-color-neutral-700;
+    font-size: $nk-font-size-sm;
+    line-height: 1.6;
   }
 
   &__toolbar {
@@ -734,6 +822,11 @@ onMounted(() => {
     width: 80px;
     color: $nk-color-neutral-500;
     flex-shrink: 0;
+  }
+
+  &__error {
+    color: $nk-color-error;
+    word-break: break-all;
   }
 }
 </style>

@@ -1,6 +1,6 @@
 import { getResponse, postResponse, putResponse, deleteResponse } from './request'
 import type { ApiResponse } from '@/types/api'
-import type { WebhookConfig, WebhookDeliveryLog, SendReq, SendResult, StatsResp, PaginatedResp } from '@/types/webhook'
+import type { WebhookConfig, WebhookDeliveryLog, WebhookResult, SendReq, SendResult, StatsResp, ConfigStatsResp, PaginatedResp } from '@/types/webhook'
 
 export function listConfigs(params?: {
   page?: number
@@ -8,6 +8,7 @@ export function listConfigs(params?: {
   type?: string
   status?: string
   source?: string
+  tag?: string
   keyword?: string
 }): Promise<ApiResponse<PaginatedResp<WebhookConfig>>> {
   return getResponse('/webhook/configs', params)
@@ -33,7 +34,7 @@ export function updateConfigStatus(id: string, status: string): Promise<ApiRespo
   return postResponse(`/webhook/configs/${id}/status`, { status })
 }
 
-export function testSendConfig(id: string): Promise<ApiResponse<any>> {
+export function testSendConfig(id: string): Promise<ApiResponse<WebhookResult>> {
   return postResponse(`/webhook/configs/${id}/test`)
 }
 
@@ -51,11 +52,11 @@ export function listDeliveryLogs(params?: {
   return getResponse('/webhook/delivery-logs', params)
 }
 
-export function deleteDeliveryLog(id: string): Promise<ApiResponse<void>> {
+export function deleteDeliveryLog(id: number): Promise<ApiResponse<void>> {
   return deleteResponse(`/webhook/delivery-logs/${id}`)
 }
 
-export function batchDeleteDeliveryLogs(ids: string[]): Promise<ApiResponse<void>> {
+export function batchDeleteDeliveryLogs(ids: number[]): Promise<ApiResponse<void>> {
   return postResponse('/webhook/delivery-logs/batch-delete', { ids })
 }
 
@@ -63,6 +64,6 @@ export function getStats(): Promise<ApiResponse<StatsResp>> {
   return getResponse('/webhook/stats')
 }
 
-export function getConfigStats(id: string): Promise<ApiResponse<any>> {
+export function getConfigStats(id: string): Promise<ApiResponse<ConfigStatsResp>> {
   return getResponse(`/webhook/configs/${id}/stats`)
 }

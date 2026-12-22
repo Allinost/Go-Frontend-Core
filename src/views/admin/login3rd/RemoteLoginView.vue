@@ -70,6 +70,7 @@
       <template #footer>
         <NkButton @click="goBack">返回列表</NkButton>
         <NkButton v-if="!loginSuccess" variant="ghost" @click="showResultDialog = false">关闭</NkButton>
+        <NkButton v-if="!loginSuccess" :loading="starting" @click="restartSession">重新登录</NkButton>
       </template>
     </NkDialog>
   </div>
@@ -111,6 +112,7 @@ const cssValue = ref('')
 
 const wsConnected = ref(false)
 const wsError = ref(false)
+const sessionFailed = ref(false)
 
 const showResultDialog = ref(false)
 const resultMessage = ref('')
@@ -128,7 +130,7 @@ const currentPlatform = ref<Login3rdPlatform | null>(null)
 
 const connectionClass = computed(() => {
   if (loginSuccess.value) return 'l3-remote__dot--success'
-  if (wsError.value) return 'l3-remote__dot--error'
+  if (wsError.value || sessionFailed.value) return 'l3-remote__dot--error'
   if (wsConnected.value) return 'l3-remote__dot--connected'
   if (isLocalBrowser.value) return 'l3-remote__dot--connected'
   if (sessionStarted.value) return 'l3-remote__dot--connecting'
@@ -137,6 +139,7 @@ const connectionClass = computed(() => {
 
 const connectionText = computed(() => {
   if (loginSuccess.value) return '登录成功'
+  if (sessionFailed.value) return resultMessage.value || '登录失败'
   if (wsError.value) return '连接错误'
   if (wsConnected.value) return '已连接'
   if (isLocalBrowser.value) return '等待本机登录'
@@ -145,7 +148,6 @@ const connectionText = computed(() => {
 })
 
 let ws: WebSocket | null = null
-let screenshotTimer: ReturnType<typeof setInterval> | null = null
 let statusTimer: ReturnType<typeof setInterval> | null = null
 
 async function loadAccount() {
@@ -173,6 +175,18 @@ function getWsBaseUrl(httpUrl: string): string {
 }
 
 async function startSession() {
+  if (starting.value) return
+  cleanup()
+  sessionStarted.value = false
+  sessionToken.value = ''
+  screenshotUrl.value = ''
+  loginSuccess.value = false
+  wsConnected.value = false
+  wsError.value = false
+  sessionFailed.value = false
+  isLocalBrowser.value = false
+  resultMessage.value = ''
+  showResultDialog.value = false
   starting.value = true
   try {
     const res = await remoteLogin(accountId)
@@ -199,6 +213,11 @@ async function startSession() {
   }
 }
 
+function restartSession() {
+  showResultDialog.value = false
+  startSession()
+}
+
 function startLocalStatusPolling() {
   stopStatusPolling()
   statusTimer = setInterval(async () => {
@@ -208,9 +227,10 @@ function startLocalStatusPolling() {
       stopStatusPolling()
       if (res.data.success) {
         loginSuccess.value = true
+        sessionFailed.value = false
         resultMessage.value = '登录成功，Cookie 已保存到数据库'
       } else {
-        wsError.value = true
+        sessionFailed.value = true
         resultMessage.value = res.data.error || '登录失败或超时'
       }
       showResultDialog.value = true
@@ -243,15 +263,18 @@ function connectWebSocket(url: string) {
         screenshotUrl.value = `data:image/png;base64,${msg.data}`
       } else if (msg.type === 'success' || msg.type === 'login_success') {
         loginSuccess.value = true
+        sessionFailed.value = false
         resultMessage.value = msg.message || '登录成功'
         showResultDialog.value = true
         cleanup()
       } else if (msg.type === 'error' || msg.type === 'login_failed') {
-        wsError.value = true
+        sessionFailed.value = true
         resultMessage.value = msg.message || msg.error || '登录过程出错'
         showResultDialog.value = true
+        cleanup()
       } else if (msg.type === 'timeout') {
-        resultMessage.value = '登录超时，请重试'
+        sessionFailed.value = true
+        resultMessage.value = msg.message || msg.error || '登录超时，请重试'
         showResultDialog.value = true
         cleanup()
       }
@@ -267,7 +290,7 @@ function connectWebSocket(url: string) {
 
   ws.onclose = () => {
     wsConnected.value = false
-    if (!loginSuccess.value) {
+    if (!loginSuccess.value && !sessionFailed.value) {
       wsError.value = true
     }
   }
@@ -327,13 +350,12 @@ function cleanup() {
   stopStatusPolling()
   if (ws) {
     ws.onclose = null
+    ws.onerror = null
+    ws.onmessage = null
     ws.close()
     ws = null
   }
-  if (screenshotTimer) {
-    clearInterval(screenshotTimer)
-    screenshotTimer = null
-  }
+  wsConnected.value = false
 }
 
 function goBack() {

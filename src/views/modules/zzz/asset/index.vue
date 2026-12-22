@@ -711,7 +711,7 @@ async function openMembers(s: AssetSubject) {
 }
 async function loadMemberUsers() {
   try {
-    const res = await listUsers({ page: 1, page_size: 200 })
+    const res = await listUsers({ page: 1, page_size: 100 })
     memberUsers.value = res.data?.data || []
   } catch {
     memberUsers.value = []
