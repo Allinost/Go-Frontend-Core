@@ -203,6 +203,7 @@ const categoryLabels: Record<string, string> = {
   wellness: '个人健康',
   goals: '理财目标',
   rebalance: '资产再平衡',
+  budget: '预算执行',
   scheduler: '调度任务',
   auth: '认证与 API Key',
 }
@@ -256,6 +257,7 @@ const navigateMap: Record<string, string> = {
   '/asset?tab=financehealth': '/modules/zzz/asset?tab=financehealth',
   '/asset?tab=goals': '/modules/zzz/asset?tab=goals',
   '/asset?tab=rebalance': '/modules/zzz/asset?tab=rebalance',
+  '/asset?tab=budget': '/modules/zzz/asset?tab=budget',
   '/ia': '/modules/zzz/ia',
   '/goals': '/modules/zzz/asset?tab=goals',
   '/wealth': '/modules/zzz/asset?tab=wealth',
