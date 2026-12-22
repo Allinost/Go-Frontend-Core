@@ -10,10 +10,10 @@ import type {
 
 const STORAGE_KEY = 'go_admin_sidebar_config_v1'
 const DEFAULT_KEY = 'go_admin_sidebar_default_v1'
-const CONFIG_VERSION = 12
+const CONFIG_VERSION = 13
 export const OTHER_GROUP_ID = 'other'
-// v12：理财目标/财富总览/财务健康/再平衡并入资产管理 Tab，市场数据源并入投资分析数据工具，
-// 可观测性并入系统状态，备份恢复并入系统维护；旧独立菜单不再保留。
+// v13：个人健康管理独立为业务模块入口；v12：理财目标/财富总览/财务健康/再平衡并入资产管理 Tab，
+// 市场数据源并入投资分析数据工具，可观测性并入系统状态，备份恢复并入系统维护；旧独立菜单不再保留。
 const RETIRED_PATHS = new Set([
   '/modules/zzz/goals',
   '/modules/zzz/wealth',
@@ -64,6 +64,7 @@ function defaultConfig(): SidebarConfig {
           item('/modules/zzz/developmentmanager', '项目开发管理', '/modules/zzz/developmentmanager'),
           item('/modules/zzz/ia', '投资分析', '/modules/zzz/ia'),
           item('/modules/zzz/asset', '资产管理', '/modules/zzz/asset'),
+          item('/modules/zzz/wellness', '个人健康', '/modules/zzz/wellness'),
           item('/modules/zzz/food', '美食管理', '/modules/zzz/food'),
           item('/modules/zzz/goodser', 'Goodser', '/modules/zzz/goodser'),
           item('/modules/zzz/integration', '集成管理', '/modules/zzz/integration'),

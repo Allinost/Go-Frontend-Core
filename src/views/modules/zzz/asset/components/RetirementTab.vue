@@ -723,7 +723,11 @@
       <div v-if="healthAdoptLoading" class="rt-muted">正在加载健康档案与建议…</div>
       <template v-else>
         <div v-if="healthProfiles.length === 0" class="rt-muted">
-          暂无可访问的健康档案，请先在「资产 → 个人健康」中创建档案、预算与健康寿命情景。
+          暂无可访问的健康档案，请先前往
+          <router-link class="rt-health-link" :to="{ path: '/modules/zzz/wellness', query: { tab: 'profiles' } }">
+            个人健康模块
+          </router-link>
+          创建档案、预算与健康寿命情景。
         </div>
         <template v-else>
           <div class="rt-form-grid">
@@ -1527,6 +1531,7 @@ onMounted(async () => {
 .rt-status-date { font-size: 20px; font-weight: 700; color: var(--nk-color-neutral-900, #171717); }
 .rt-status-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .rt-muted { font-size: 12px; color: var(--nk-color-neutral-500, #737373); line-height: 1.5; word-break: break-word; }
+.rt-health-link { color: var(--nk-color-primary-600, #1677ff); text-decoration: underline; }
 .rt-health-warnings { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #fff7e6; color: #8a5a00; font-size: 12px; line-height: 1.6; }
 .rt-health-adopt .rt-table-wrap { max-height: 320px; overflow: auto; }
 .rt-metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }

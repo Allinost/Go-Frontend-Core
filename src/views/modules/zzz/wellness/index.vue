@@ -3,11 +3,11 @@
     <div class="wellness-header">
       <div>
         <h2 class="wellness-title">个人健康管理</h2>
-        <div class="wellness-subtitle">健康档案 · 医疗/长期照护预算 · 健康寿命情景 · 退休事件建议</div>
+        <div class="wellness-subtitle">独立业务模块 · 健康档案 / 医疗与长期照护预算 / 健康寿命情景 / 退休事件建议</div>
       </div>
       <div class="wellness-actions">
         <NkTag v-if="!canWrite" size="sm" type="info">只读视图</NkTag>
-        <NkButton v-if="activeSub === 'profiles' && can('wellness', 'create')" size="sm" type="primary" @click="openProfile()">新建档案</NkButton>
+        <NkButton v-if="activeTab === 'profiles' && can('wellness', 'create')" size="sm" type="primary" @click="openProfile()">新建档案</NkButton>
         <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
       </div>
     </div>
@@ -16,15 +16,82 @@
       仅作为财务与退休规划假设/预算建议，不构成临床诊断或治疗建议；不保存病历/影像原文；退休方案不会自动采用健康假设，需用户显式确认。
     </div>
 
-    <ModuleSubTabs :model-value="activeSub" :items="tabs" @update:model-value="setActiveSub" />
+    <div class="wellness-stats">
+      <NkCard class="wellness-stat">
+        <div class="wellness-stat__label">健康档案</div>
+        <div class="wellness-stat__value">{{ total }}</div>
+        <div class="wellness-stat__hint">当前档案：{{ selectedProfile?.name || '未选择' }}</div>
+      </NkCard>
+      <NkCard class="wellness-stat">
+        <div class="wellness-stat__label">当前档案年龄 / 性别</div>
+        <div class="wellness-stat__value">{{ selectedAgeText }}</div>
+        <div class="wellness-stat__hint">{{ selectedProfile ? genderLabel(selectedProfile.gender) : '—' }}</div>
+      </NkCard>
+      <NkCard class="wellness-stat">
+        <div class="wellness-stat__label">医疗 / 长期照护月预算</div>
+        <div class="wellness-stat__value wellness-stat__value--small">
+          {{ latestBudget ? formatMoney(latestBudget.medical_expense_monthly) + ' / ' + formatMoney(latestBudget.long_term_care_monthly) : '—' }}
+        </div>
+        <div class="wellness-stat__hint">
+          <template v-if="latestBudget">{{ latestBudget.name }} · {{ dataQualityLabel(latestBudget.data_quality) }} · 基准日 {{ latestBudget.as_of }}</template>
+          <template v-else>暂无预算假设</template>
+        </div>
+      </NkCard>
+      <NkCard class="wellness-stat">
+        <div class="wellness-stat__label">健康寿命情景</div>
+        <div class="wellness-stat__value">{{ enabledScenarios.length }} / {{ scenarios.length }}</div>
+        <div class="wellness-stat__hint">
+          <template v-if="defaultScenario">默认：{{ defaultScenario.name }} · 健康寿命 {{ defaultScenario.health_span_years }} 年 · 照护 {{ defaultScenario.care_duration_years }} 年</template>
+          <template v-else>暂无启用情景</template>
+        </div>
+      </NkCard>
+    </div>
 
-    <NkCard v-if="activeSub === 'profiles'">
+    <ModuleSubTabs :model-value="activeTab" :items="tabs" @update:model-value="setActiveTab" />
+
+    <NkCard v-if="activeTab !== 'profiles'" class="wellness-current-card">
+      <div class="wellness-current">
+        <div class="wellness-current__main">
+          <div class="wellness-current__label">当前健康档案</div>
+          <div class="wellness-current__name">{{ selectedProfile?.name || '未选择档案' }}</div>
+          <div v-if="selectedProfile" class="wellness-current__meta">
+            <span>{{ genderLabel(selectedProfile.gender) }}</span>
+            <span v-if="selectedProfile.birth_year">{{ selectedProfile.birth_year }} 年生</span>
+            <span v-if="selectedProfile.basic_coverage_note">保障备注：{{ selectedProfile.basic_coverage_note }}</span>
+          </div>
+        </div>
+        <NkSelect
+          :model-value="selectedProfileId || undefined"
+          :options="profileSelectOptions"
+          placeholder="切换健康档案"
+          size="sm"
+          filterable
+          style="width: min(240px, 100%)"
+          @update:model-value="onProfileSelect"
+        />
+      </div>
+    </NkCard>
+
+    <NkCard v-if="activeTab === 'profiles'">
       <template #header>
         <div class="wellness-card-head">
           <span>健康档案</span>
           <span class="wellness-muted">共 {{ total }} 个</span>
         </div>
       </template>
+      <div class="wellness-toolbar">
+        <NkInput
+          v-model="profileKeyword"
+          size="sm"
+          placeholder="搜索档案名称/备注"
+          clearable
+          style="width: min(240px, 100%)"
+          @keyup.enter="handleProfileSearch"
+        />
+        <NkButton size="sm" @click="handleProfileSearch">搜索</NkButton>
+        <NkButton size="sm" variant="ghost" @click="resetProfileSearch">重置</NkButton>
+        <span class="wellness-muted">当前搜索：{{ appliedKeyword || '全部' }}</span>
+      </div>
       <NkLoading v-if="loading && profiles.length === 0" />
       <template v-else>
         <div class="wellness-table-wrap">
@@ -70,7 +137,7 @@
       </template>
     </NkCard>
 
-    <NkCard v-if="activeSub === 'budgets'">
+    <NkCard v-if="activeTab === 'budgets'">
       <template #header>
         <div class="wellness-card-head">
           <span>医疗与长期照护预算{{ selectedProfile ? ' · ' + selectedProfile.name : '' }}</span>
@@ -81,7 +148,7 @@
         </div>
       </template>
       <NkEmpty v-if="!selectedProfile" description="请先在健康档案中选择档案">
-        <NkButton size="sm" @click="setActiveSub('profiles')">前往健康档案</NkButton>
+        <NkButton size="sm" @click="setActiveTab('profiles')">前往健康档案</NkButton>
       </NkEmpty>
       <NkLoading v-else-if="loadingDetail" />
       <div v-else class="wellness-table-wrap">
@@ -130,7 +197,7 @@
       </div>
     </NkCard>
 
-    <NkCard v-if="activeSub === 'scenarios'">
+    <NkCard v-if="activeTab === 'scenarios'">
       <template #header>
         <div class="wellness-card-head">
           <span>健康寿命情景{{ selectedProfile ? ' · ' + selectedProfile.name : '' }}</span>
@@ -141,7 +208,7 @@
         </div>
       </template>
       <NkEmpty v-if="!selectedProfile" description="请先在健康档案中选择档案">
-        <NkButton size="sm" @click="setActiveSub('profiles')">前往健康档案</NkButton>
+        <NkButton size="sm" @click="setActiveTab('profiles')">前往健康档案</NkButton>
       </NkEmpty>
       <NkLoading v-else-if="loadingDetail" />
       <div v-else class="wellness-table-wrap">
@@ -181,20 +248,27 @@
       </div>
     </NkCard>
 
-    <NkCard v-if="activeSub === 'suggestions'">
+    <NkCard v-if="activeTab === 'suggestions'">
       <template #header>
         <div class="wellness-card-head">
           <span>退休事件建议（只读）{{ selectedProfile ? ' · ' + selectedProfile.name : '' }}</span>
           <div class="wellness-inline">
-            <span class="wellness-muted">起始月 {{ startMonth }}</span>
-            <router-link class="wellness-link" :to="{ path: '/modules/zzz/asset', query: { tab: 'retirement' } }">
-              前往退休方案手工采用 →
+            <NkInput
+              v-model="suggestionStartMonth"
+              type="month"
+              size="sm"
+              placeholder="起始月 YYYY-MM"
+              style="width: 150px"
+              @change="loadSuggestionsForSelected"
+            />
+            <router-link class="wellness-link" :to="{ path: '/modules/zzz/asset', query: { tab: 'retirement', sub: 'assets' } }">
+              前往退休规划手工采用 →
             </router-link>
           </div>
         </div>
       </template>
       <NkEmpty v-if="!selectedProfile" description="请先在健康档案中选择档案">
-        <NkButton size="sm" @click="setActiveSub('profiles')">前往健康档案</NkButton>
+        <NkButton size="sm" @click="setActiveTab('profiles')">前往健康档案</NkButton>
       </NkEmpty>
       <NkLoading v-else-if="loadingDetail" />
       <div v-else>
@@ -323,6 +397,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { NKMessage } from '@nkui/vue'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -344,10 +419,10 @@ import {
   type WellnessRetirementSuggestionResp,
   type WellnessScenario,
 } from '@/api/wellness'
-import ModuleSubTabs from '../../shared/ModuleSubTabs.vue'
+import ModuleSubTabs from '../shared/ModuleSubTabs.vue'
 
-const props = defineProps<{ sub?: string }>()
-const emit = defineEmits<{ 'update:sub': [string] }>()
+const route = useRoute()
+const router = useRouter()
 
 const tabs = [
   { label: '健康档案', value: 'profiles' },
@@ -355,9 +430,18 @@ const tabs = [
   { label: '健康寿命情景', value: 'scenarios' },
   { label: '退休事件建议', value: 'suggestions' },
 ]
-const activeSub = computed(() => tabs.some((t) => t.value === props.sub) ? String(props.sub) : 'profiles')
-function setActiveSub(value: string) {
-  if (tabs.some((t) => t.value === value)) emit('update:sub', value)
+const activeTab = computed(() => {
+  const raw = typeof route.query.tab === 'string' ? route.query.tab : ''
+  if (tabs.some((t) => t.value === raw)) return raw
+  const sub = typeof route.query.sub === 'string' ? route.query.sub : ''
+  if (tabs.some((t) => t.value === sub)) return sub
+  return 'profiles'
+})
+function setActiveTab(value: string) {
+  if (!tabs.some((t) => t.value === value)) return
+  const query: Record<string, any> = { ...route.query, tab: value }
+  delete query.sub
+  void router.replace({ query })
 }
 
 const auth = useAuthStore()
@@ -380,6 +464,22 @@ const loading = ref(false)
 const loadingDetail = ref(false)
 const saving = ref(false)
 const error = ref('')
+const profileKeyword = ref('')
+const appliedKeyword = ref('')
+const suggestionStartMonth = ref(startMonth)
+
+const profileSelectOptions = computed(() =>
+  profiles.value.map((p) => ({ label: `${p.name} (#${p.id})`, value: p.id })),
+)
+const latestBudget = computed(() => budgets.value[0] || null)
+const enabledScenarios = computed(() => scenarios.value.filter((s) => s.enabled))
+const defaultScenario = computed(() => scenarios.value.find((s) => s.is_default) || enabledScenarios.value[0] || null)
+const selectedAgeText = computed(() => {
+  const birth = Number(selectedProfile.value?.birth_year || 0)
+  if (!birth) return '—'
+  const age = now.getFullYear() - birth
+  return age >= 0 ? `${age} 岁` : '—'
+})
 
 const profileDialog = ref(false)
 const budgetDialog = ref(false)
@@ -539,6 +639,23 @@ function openScenario(s?: WellnessScenario) {
   scenarioDialog.value = true
 }
 
+async function loadSuggestionsForSelected() {
+  if (!selectedProfile.value) {
+    suggestions.value = null
+    return
+  }
+  try {
+    const suggestionResp = await getWellnessRetirementSuggestions(
+      selectedProfile.value.id,
+      suggestionStartMonth.value || startMonth,
+    )
+    suggestions.value = suggestionResp.data || null
+  } catch {
+    // 兼容尚未部署建议接口的旧后端：预算/情景明细保持可用。
+    suggestions.value = null
+  }
+}
+
 async function loadDetail(profileId: number) {
   loadingDetail.value = true
   try {
@@ -548,13 +665,7 @@ async function loadDetail(profileId: number) {
     ])
     budgets.value = budgetResp.data?.items || []
     scenarios.value = scenarioResp.data?.items || []
-    try {
-      const suggestionResp = await getWellnessRetirementSuggestions(profileId, startMonth)
-      suggestions.value = suggestionResp.data || null
-    } catch {
-      // 兼容尚未部署建议接口的旧后端：预算/情景明细保持可用。
-      suggestions.value = null
-    }
+    await loadSuggestionsForSelected()
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -562,19 +673,29 @@ async function loadDetail(profileId: number) {
   }
 }
 
-async function selectProfile(profile: WellnessProfile) {
+async function selectProfile(profile: WellnessProfile, switchTab = true) {
   selectedProfile.value = profile
   selectedProfileId.value = profile.id
   error.value = ''
   await loadDetail(profile.id)
-  setActiveSub('budgets')
+  if (switchTab) setActiveTab('budgets')
+}
+
+async function onProfileSelect(value: number | string) {
+  const profile = profiles.value.find((p) => p.id === Number(value))
+  if (!profile) return
+  await selectProfile(profile, false)
 }
 
 async function loadAll() {
   loading.value = true
   error.value = ''
   try {
-    const resp = await listWellnessProfiles({ page: 1, page_size: 100 })
+    const resp = await listWellnessProfiles({
+      page: 1,
+      page_size: 100,
+      keyword: appliedKeyword.value.trim() || undefined,
+    })
     profiles.value = resp.data?.items || []
     total.value = resp.data?.total || 0
     if (profiles.value.length > 0) {
@@ -594,6 +715,17 @@ async function loadAll() {
   } finally {
     loading.value = false
   }
+}
+
+async function handleProfileSearch() {
+  appliedKeyword.value = profileKeyword.value
+  await loadAll()
+}
+
+async function resetProfileSearch() {
+  profileKeyword.value = ''
+  appliedKeyword.value = ''
+  await loadAll()
 }
 
 async function saveProfile() {
@@ -721,7 +853,14 @@ async function removeScenario(s: WellnessScenario) {
   }
 }
 
-onMounted(loadAll)
+onMounted(() => {
+  const query: Record<string, any> = { ...route.query, tab: activeTab.value }
+  delete query.sub
+  if (route.query.tab !== activeTab.value || route.query.sub !== undefined) {
+    void router.replace({ query })
+  }
+  void loadAll()
+})
 </script>
 
 <style scoped lang="scss">
@@ -731,6 +870,19 @@ onMounted(loadAll)
 .wellness-subtitle { font-size: 13px; color: $nk-color-neutral-500; }
 .wellness-actions { display: flex; gap: 8px; align-items: center; }
 .wellness-notice { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, $nk-color-warning 12%, #fff); color: $nk-color-neutral-800; font-size: 12px; line-height: 1.6; }
+.wellness-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.wellness-stat { padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.wellness-stat__label { color: $nk-color-neutral-500; font-size: 12px; }
+.wellness-stat__value { color: $nk-color-neutral-900; font-size: 22px; font-weight: 600; line-height: 1.25; }
+.wellness-stat__value--small { font-size: 17px; }
+.wellness-stat__hint { color: $nk-color-neutral-500; font-size: 12px; line-height: 1.5; word-break: break-word; }
+.wellness-current-card { padding: 12px 14px; }
+.wellness-current { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.wellness-current__main { min-width: 0; }
+.wellness-current__label { color: $nk-color-neutral-500; font-size: 12px; }
+.wellness-current__name { margin-top: 2px; color: $nk-color-neutral-900; font-weight: 600; font-size: 15px; }
+.wellness-current__meta { margin-top: 4px; display: flex; gap: 12px; flex-wrap: wrap; color: $nk-color-neutral-500; font-size: 12px; }
+.wellness-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .wellness-card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .wellness-muted { color: $nk-color-neutral-500; font-size: 12px; }
 .wellness-strong { font-weight: 600; color: $nk-color-neutral-900; }
@@ -753,8 +905,13 @@ onMounted(loadAll)
 .wellness-field__label { font-size: 12px; color: $nk-color-neutral-600; }
 .wellness-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: $nk-color-neutral-800; min-height: 32px; }
 .text-right { text-align: right; }
+@media (max-width: 1100px) {
+  .wellness-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 768px) {
   .wellness-actions { width: 100%; justify-content: space-between; }
   .wellness-form { grid-template-columns: 1fr; }
+  .wellness-stats { grid-template-columns: 1fr; }
+  .wellness-current { align-items: flex-start; }
 }
 </style>

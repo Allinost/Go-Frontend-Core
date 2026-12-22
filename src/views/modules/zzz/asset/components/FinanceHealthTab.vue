@@ -253,7 +253,9 @@ function formatTime(v?: string) {
 const navigateMap: Record<string, string> = {
   '/asset': '/modules/zzz/asset',
   '/asset?tab=retirement': '/modules/zzz/asset?tab=retirement',
-  '/asset?tab=wellness': '/modules/zzz/asset?tab=wellness',
+  '/asset?tab=wellness': '/modules/zzz/wellness',
+  '/wellness': '/modules/zzz/wellness',
+  '/modules/zzz/wellness': '/modules/zzz/wellness',
   '/asset?tab=financehealth': '/modules/zzz/asset?tab=financehealth',
   '/asset?tab=goals': '/modules/zzz/asset?tab=goals',
   '/asset?tab=rebalance': '/modules/zzz/asset?tab=rebalance',

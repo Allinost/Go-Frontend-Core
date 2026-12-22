@@ -14,8 +14,8 @@ export interface AssetNavGroup {
   items: AssetNavItem[]
 }
 
-// 资产管理二级导航：总览 / 规划健康 / 账户资产 / 账务预算 / 保障提醒。
-// 复合页面（再平衡、退休、健康、预算）统一通过 ?tab=&sub= 定位内部子页签。
+// 资产管理二级导航：总览 / 规划与退休 / 账户资产 / 账务预算 / 保障提醒。
+// 复合页面（再平衡、退休、预算）统一通过 ?tab=&sub= 定位内部子页签。
 export const assetNavGroups: AssetNavGroup[] = [
   {
     label: '资产总览',
@@ -26,7 +26,7 @@ export const assetNavGroups: AssetNavGroup[] = [
     ],
   },
   {
-    label: '规划与健康',
+    label: '规划与退休',
     items: [
       { label: '理财目标', value: 'goals' },
       {
@@ -49,16 +49,6 @@ export const assetNavGroups: AssetNavGroup[] = [
           { label: '资产与事件', value: 'assets' },
           { label: '情景对比', value: 'scenarios' },
           { label: '风险与记录', value: 'risk' },
-        ],
-      },
-      {
-        label: '个人健康',
-        value: 'wellness',
-        subs: [
-          { label: '健康档案', value: 'profiles' },
-          { label: '预算假设', value: 'budgets' },
-          { label: '健康寿命情景', value: 'scenarios' },
-          { label: '退休事件建议', value: 'suggestions' },
         ],
       },
     ],

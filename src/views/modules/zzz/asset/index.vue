@@ -3,7 +3,7 @@
     <div class="asset-header">
       <div>
         <h2 class="asset-title">资产管理</h2>
-        <div class="asset-subtitle">资产总览 · 规划与健康 · 账户与资产 · 账务与预算 · 保障与提醒</div>
+        <div class="asset-subtitle">资产总览 · 规划与退休 · 账户与资产 · 账务与预算 · 保障与提醒</div>
       </div>
       <div class="asset-actions">
         <NkButton size="sm" variant="ghost" :loading="loading" @click="loadAll">刷新</NkButton>
@@ -44,7 +44,6 @@
           <LedgerTab v-else-if="activeTab === 'ledger'" />
           <BillsTab v-else-if="activeTab === 'bills'" />
           <RetirementTab v-else-if="activeTab === 'retirement'" :sub="activeSub" @update:sub="selectSub" />
-          <WellnessTab v-else-if="activeTab === 'wellness'" :sub="activeSub" @update:sub="selectSub" />
           <JournalsTab v-else-if="activeTab === 'journals'" />
           <BudgetTab v-else-if="activeTab === 'budget'" :sub="activeSub" @update:sub="selectSub" />
           <ReportTab v-else-if="activeTab === 'report'" />
@@ -234,7 +233,6 @@ import ItemsTab from './components/ItemsTab.vue'
 import LedgerTab from './components/LedgerTab.vue'
 import BillsTab from './components/BillsTab.vue'
 import RetirementTab from './components/RetirementTab.vue'
-import WellnessTab from './components/WellnessTab.vue'
 import JournalsTab from './components/JournalsTab.vue'
 import BudgetTab from './components/BudgetTab.vue'
 import ReportTab from './components/ReportTab.vue'
@@ -266,7 +264,7 @@ import { assetNavGroups, assetNavItems, assetSubTabs, resolveAssetSub } from './
 
 const navGroups = assetNavGroups
 const validTabs = new Set(assetNavItems.map((item) => item.value))
-const embeddedTabs = ['wealth', 'financehealth', 'goals', 'rebalance', 'retirement', 'wellness']
+const embeddedTabs = ['wealth', 'financehealth', 'goals', 'rebalance', 'retirement']
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()

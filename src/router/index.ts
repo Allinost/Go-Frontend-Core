@@ -2,6 +2,17 @@ import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import AdminLayout from '@/components/AdminLayout.vue'
 
+const WELLNESS_TABS = new Set(['profiles', 'budgets', 'scenarios', 'suggestions'])
+
+function wellnessRedirectQuery(query: Record<string, any>) {
+  const rawTab = typeof query.tab === 'string' ? query.tab : ''
+  const rawSub = typeof query.sub === 'string' ? query.sub : ''
+  const tab = WELLNESS_TABS.has(rawTab) ? rawTab : WELLNESS_TABS.has(rawSub) ? rawSub : 'profiles'
+  const next: Record<string, any> = { ...query, tab }
+  delete next.sub
+  return next
+}
+
 const routes: RouteRecordRaw[] = [
   {
     path: '/login',
@@ -78,6 +89,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/modules/zzz/asset/index.vue'),
         meta: { title: '资产管理' },
       },
+      {
+        path: 'modules/zzz/wellness',
+        name: 'Wellness',
+        component: () => import('@/views/modules/zzz/wellness/index.vue'),
+        meta: { title: '个人健康' },
+      },
       { path: 'ia', redirect: '/modules/zzz/ia' },
       { path: 'asset', redirect: '/modules/zzz/asset' },
       // 兼容旧入口：原独立业务模块已融合进资产管理 / 投资分析 / 系统运维页面
@@ -115,11 +132,7 @@ const routes: RouteRecordRaw[] = [
       },
       {
         path: 'wellness',
-        redirect: (to) => ({ path: '/modules/zzz/asset', query: { ...to.query, tab: 'wellness' } }),
-      },
-      {
-        path: 'modules/zzz/wellness',
-        redirect: (to) => ({ path: '/modules/zzz/asset', query: { ...to.query, tab: 'wellness' } }),
+        redirect: (to) => ({ path: '/modules/zzz/wellness', query: wellnessRedirectQuery(to.query) }),
       },
       {
         path: 'marketdata',
@@ -296,6 +309,16 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
+})
+
+// 兼容旧链接：资产管理页的个人健康 Tab 已独立为业务模块
+router.beforeEach((to) => {
+  if (to.path === '/asset' || to.path === '/modules/zzz/asset') {
+    if (to.query.tab === 'wellness') {
+      return { path: '/modules/zzz/wellness', query: wellnessRedirectQuery(to.query) }
+    }
+  }
+  return true
 })
 
 export default router
